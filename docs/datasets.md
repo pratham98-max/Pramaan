@@ -1,3 +1,69 @@
-# Pramaan Datasets & Cards
+# Pramaan Datasets & Schemas
 
-> Placeholder created in Phase 0. Populated with verified licences, dataset cards, and unified schemas in **Phase 1** (`docs/IMPLEMENTATION_PLAN.md`).
+> Phase 1 specification per `PRD.md`, `ARCHITECTURE.md`, and `docs/IMPLEMENTATION_PLAN.md`.
+> **Policy (`PRD PS3` & `AGENTS.md §8`):** Every dataset licence must be verified at download time before training or redistribution. Unknown or unverified fields are marked `TBD (verify before download)`.
+
+---
+
+## 1. Unified Schemas
+
+### 1.1 Raw Scraper JSONL (`data/raw/*.jsonl`)
+| Field | Type | Description |
+|---|---|---|
+| `url` | `str` | Public source or fact-check URL |
+| `platform` | `str` | Source identifier (e.g. `boom_live`, `alt_news`, `reddit`, `youtube`, `telegram`, `mastodon`, `bluesky`) |
+| `fetched_at` | `str` | UTC ISO-8601 timestamp when collected |
+| `lang` | `str` | ISO 639-1 code (`mr`, `hi`, `ta`, `bn`, `en`, or `unk`) |
+| `text` | `str` | Claim/caption excerpt with emails & phone numbers scrubbed |
+| `image_urls` | `list[str]` | Public media URLs referenced by the item (optional) |
+| `timestamp` | `str \| null` | Published/claimed ISO-8601 timestamp if available |
+| `author_hash` | `str` | Salted SHA-256 hex digest of original author/handle (never raw PII) |
+| `verdict_hint` | `str \| null` | Original fact-check rating slug if scraped from a fact-check article |
+
+### 1.2 Gold & Training Text Schema (`data/gold/*.jsonl`, `ml/text/`)
+| Field | Type | Description |
+|---|---|---|
+| `id` | `str` | Deterministic item ID |
+| `text` | `str` | Normalized claim/post text ($\le 5,000$ chars) |
+| `lang` | `mr \| hi \| ta \| bn \| en` | Verified language code |
+| `label` | `credible \| misleading \| unverifiable` | Unified 3-class label (mapped to binary `0/1` for text classifiers; `unverifiable` excluded from binary loss or kept for 3-class/gate eval) |
+| `source` | `str` | Origin dataset or scraper source name |
+| `image_reused` | `bool \| null` | Whether attached image is stale/out-of-context |
+| `url` | `str \| null` | Source reference URL (dehydrated release) |
+
+---
+
+## 2. Benchmark Dataset Inventory & Licence Gate
+
+| Dataset | Branch | Languages | Approx. Size | Original Labels | Licence & Status | Known Risks / Limitations |
+|---|---|---|---|---|---|---|
+| **HinFakeNews** | Text | `hi` | `TBD (verify)` | Fake / Real | `TBD (verify repo licence)` | Domain bias toward political news |
+| **FactDrill** | Text, Retrieval, Fusion | 13 Indian langs (`hi, mr, ta, bn, en…`) | `TBD (verify)` | Fact-check verdicts | `TBD (verify academic licence)` | Fact-check article framing vs. raw social post style |
+| **Combined Indic Set (IEEE DataPort)** | Text | `mr, hi, ta, bn` + code-mixed | `TBD (verify)` | Fake / Real | `TBD — IEEE DataPort terms; check redistribution before use` | Requires explicit licence check (`PRD PS3`) |
+| **X-Fact** | Text | Multilingual (incl. `hi, bn, ta`) | `TBD (verify)` | Multi-way veracity | `TBD (verify GitHub/EMNLP licence)` | Sparse Marathi coverage |
+| **BanFakeNews** | Text | `bn` | `TBD (verify)` | Authentic / Fake | `TBD (verify Kaggle/paper licence)` | Class imbalance (authentic majority) |
+| **IFND (translated)** | Text, Fusion | `en` $\rightarrow$ `mr/hi/ta/bn` | `TBD (verify)` | True / Fake | `TBD (verify)` | Translation artefacts |
+| **CASIA v2.0** | Image forensics (train) | N/A | `TBD (verify)` | Authentic / Tampered | Research-only (verify mirror) | High risk of JPEG compression shortcut overfitting |
+| **CASIA v1.0 / Columbia / COVER** | Image forensics (test) | N/A | `TBD (verify)` | Authentic / Tampered | Research-only | Cross-dataset drop expected; report honestly |
+| **COSMOS** | Image–text consistency (test) | `en` (translated pairs for Indic) | `TBD (verify)` | Out-of-context / In-context | `TBD (verify academic licence)` | English-centric; Indic requires translation |
+| **NewsCLIPpings** | Image–text consistency | `en` | `TBD (verify)` | Pristine / Falsified | `TBD (verify)` | Synthetic mismatch distribution |
+| **MuMiN (Indic subset)** | Fusion, Retrieval | 41 langs | `TBD (verify)` | Factuality / Veracity | `TBD (verify academic/Twitter dehydrated IDs)` | Many tweet IDs may be stale/deleted |
+| **Pramaan Gold v1 (custom)** | Text, Image, Fusion | `mr` ($\ge 500$ target), `hi` ($\ge 500$ target) | `0` (Phase 1 pipeline ready) | `credible`, `misleading`, `unverifiable` | Internal research (dehydrated IDs/URLs + labels only) | Annotator calibration ($\kappa$) required before training |
+
+---
+
+## 3. Dataset Justification (Summary for Report)
+
+1. **Multilingual & regional breadth**: Existing English benchmarks fail on regional scripts and code-mixed social text. Combining `HinFakeNews`, `BanFakeNews`, `FactDrill`, `X-Fact`, and the Indic set covers Hindi, Bengali, Tamil, Marathi, and English.
+2. **Professional fact-checker ground truth**: `FactDrill`, `X-Fact`, `MuMiN`, and scraped fact-check articles rely on editorial fact-checks rather than noisy keyword heuristics.
+3. **Cross-modal alignment & forgery generalization**: `COSMOS` / `NewsCLIPpings` and synthetic out-of-context pairs directly train/test caption–image contradictions (`PRD R3`), while evaluating CASIA v2 models across `CASIA v1 / Columbia / COVER` prevents overclaiming from single-dataset accuracy.
+4. **Addressing Marathi scarcity**: Public Marathi fact-check datasets are small, motivating the offline `scraper/` pipeline targeting regional fact-checkers and public APIs with two-annotator review ($\kappa$).
+
+---
+
+## 4. Ethics & Dehydration Rules (`PRD PS2`, `AGENTS.md §6`)
+
+- Scrape **public content only**; never scrape private groups, login-walled feeds, or user profiles.
+- Respect `robots.txt` and enforce $\ge 1.5\text{ s}$ delay per domain with `User-Agent: PramaanResearchBot/0.1`.
+- Scrub emails and phone numbers; hash author handles with a secret salt before persisting to disk.
+- Do not publish raw copyrighted article bodies or third-party social posts; release dehydrated manifests (IDs, URLs, labels, hashes) only.
