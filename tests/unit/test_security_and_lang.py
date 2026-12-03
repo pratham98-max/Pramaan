@@ -1,0 +1,37 @@
+"""Unit tests for language detection, normalization, and SSRF URL validation."""
+
+from __future__ import annotations
+
+from apps.api.core.lang import detect_language, normalize_text
+from apps.api.core.security import hash_text, is_safe_public_url
+
+
+def test_detect_language_scripts() -> None:
+    assert detect_language("पुणे शहरात आज पाऊस झाला आहे.") == "mr"
+    assert detect_language("आज दिल्ली में मौसम साफ है।") == "hi"
+    assert detect_language("சென்னையில் இன்று மழை பெய்தது.") == "ta"
+    assert detect_language("কলকাতায় আজ বৃষ্টি হয়েছে।") == "bn"
+    assert detect_language("Official statement released today.") == "en"
+
+
+def test_normalize_text_nfc() -> None:
+    raw = "  caf\u0065\u0301  "
+    assert normalize_text(raw) == "caf\u00e9"
+
+
+def test_hash_text_is_salted_and_deterministic() -> None:
+    h1 = hash_text("hello", "salt-a")
+    h2 = hash_text("hello", "salt-a")
+    h3 = hash_text("hello", "salt-b")
+    assert h1 == h2
+    assert h1 != h3
+    assert len(h1) == 64
+
+
+def test_ssrf_guard_blocks_private_and_loopback() -> None:
+    assert is_safe_public_url("http://localhost:8000/test") is False
+    assert is_safe_public_url("http://127.0.0.1/admin") is False
+    assert is_safe_public_url("http://169.254.169.254/latest/meta-data/") is False
+    assert is_safe_public_url("http://10.0.0.1/internal") is False
+    assert is_safe_public_url("file:///etc/passwd") is False
+    assert is_safe_public_url("https://8.8.8.8/dns") is True

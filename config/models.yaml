@@ -1,0 +1,21 @@
+# Model registry configuration (loaded once at API lifespan startup)
+version: "0.1.0-stub"
+
+text:
+  primary: "xlm-roberta-base"
+  baseline: "bert-base-multilingual-cased"
+  indic_optional: "google/muril-base-cased"
+
+image:
+  forensics: "google/vit-base-patch16-224"
+
+consistency:
+  mclip: "sentence-transformers/clip-ViT-B-32-multilingual-v1"
+
+retrieval:
+  embedder: "sentence-transformers/LaBSE"
+  stance_nli: "joeddav/xlm-roberta-large-xnli"
+
+llm:
+  enabled_by_default: false
+  model: "gemini-2.5-flash"

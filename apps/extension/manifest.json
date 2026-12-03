@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Pramaan",
+  "version": "0.1.0",
+  "description": "Multilingual multimodal social-media post verifier with evidence and explanations.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Verify with Pramaan"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*", "https://x.com/*", "https://www.facebook.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
