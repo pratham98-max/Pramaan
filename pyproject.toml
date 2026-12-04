@@ -34,6 +34,8 @@ module = [
     "wandb.*",
     "sentence_transformers.*",
     "faiss.*",
+    "shap.*",
+    "pytorch_grad_cam.*",
 ]
 ignore_missing_imports = true
 

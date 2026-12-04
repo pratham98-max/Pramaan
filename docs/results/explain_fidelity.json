@@ -1,0 +1,14 @@
+{
+  "shap": {
+    "support": 10.0,
+    "mean_deletion_drop": 0.077,
+    "mean_insertion_gain": 0.1514,
+    "mean_latency_ms": 27.459
+  },
+  "lime": {
+    "support": 10.0,
+    "mean_deletion_drop": 0.076,
+    "mean_insertion_gain": 0.1517,
+    "mean_latency_ms": 142.107
+  }
+}
