@@ -33,6 +33,7 @@ module = [
     "torch.*",
     "wandb.*",
     "sentence_transformers.*",
+    "faiss.*",
 ]
 ignore_missing_imports = true
 
