@@ -1,0 +1,151 @@
+"""Unit tests for Phase 4 multimodal fusion: feature cache, calibration, and ablations."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+from numpy.typing import NDArray
+
+from apps.api.fusion.calibrate import score_to_band
+from ml.fusion.ablations import render_ablation_markdown, run_ablation_suite
+from ml.fusion.build_features import (
+    FeatureBundle,
+    FusionSample,
+    build_and_cache_features,
+    slice_ablation_features,
+)
+from ml.fusion.train_fusion import (
+    calibrate_prob_to_score,
+    train_pytorch_fusion,
+    train_sklearn_fusion,
+)
+
+
+class _StubFrozenEncoders:
+    """Deterministic frozen-encoder stub producing 4D text/image embeddings."""
+
+    def encode_texts(self, texts: list[str]) -> NDArray[np.float32]:
+        rows = []
+        for text in texts:
+            is_fake = 1.0 if "fake" in text.lower() else -1.0
+            rows.append([is_fake, 0.2 * is_fake, 0.1, -0.1])
+        return np.asarray(rows, dtype=np.float32)
+
+    def encode_images(self, image_paths: list[Path | None]) -> NDArray[np.float32]:
+        rows = []
+        for path in image_paths:
+            tag = 1.0 if (path is not None and "stale" in path.name) else -1.0
+            rows.append([tag, -0.3 * tag, 0.05, 0.05])
+        return np.asarray(rows, dtype=np.float32)
+
+    def compute_clip_sims(
+        self,
+        texts: list[str],
+        image_paths: list[Path | None],
+    ) -> NDArray[np.float32]:
+        sims = []
+        for text, path in zip(texts, image_paths, strict=True):
+            mismatch = "fake" in text.lower() or (path is not None and "stale" in path.name)
+            sims.append([0.05 if mismatch else 0.35])
+        return np.asarray(sims, dtype=np.float32)
+
+
+def _make_samples(n: int = 24) -> list[FusionSample]:
+    samples: list[FusionSample] = []
+    langs = ["mr", "hi", "ta", "bn", "en"]
+    for idx in range(n):
+        is_fake = idx % 2 == 1
+        text = f"fake viral post {idx}" if is_fake else f"verified civic bulletin {idx}"
+        img = Path(f"stale_{idx}.jpg" if is_fake else f"clean_{idx}.jpg")
+        meta = [1.0, 0.8, 0.0, 0.0] if is_fake else [0.0, 0.1, 1.0, 1.0]
+        ev = [0.1, 0.9, 0.0, 0.2] if is_fake else [0.9, 0.0, 0.8, 0.9]
+        samples.append(
+            FusionSample(
+                id=f"s-{idx}",
+                text=text,
+                image_path=img,
+                lang=langs[idx % len(langs)],
+                label=1 if is_fake else 0,
+                meta_feats=meta,
+                evidence_feats=ev,
+            )
+        )
+    return samples
+
+
+def test_feature_cache_roundtrip_and_slicing(tmp_path: Path) -> None:
+    samples = _make_samples(10)
+    cache_path = tmp_path / "fusion_cache.npz"
+    bundle = build_and_cache_features(samples, _StubFrozenEncoders(), cache_path=cache_path)
+
+    loaded = FeatureBundle.load(cache_path)
+    assert loaded.ids == bundle.ids
+    assert loaded.langs == bundle.langs
+    assert np.array_equal(loaded.labels, bundle.labels)
+
+    assert slice_ablation_features(loaded, "text_only").shape == (10, 4)
+    assert slice_ablation_features(loaded, "image_only").shape == (10, 4)
+    assert slice_ablation_features(loaded, "text_image").shape == (10, 9)
+    assert slice_ablation_features(loaded, "text_image_meta").shape == (10, 13)
+    assert slice_ablation_features(loaded, "full_with_evidence").shape == (10, 17)
+
+
+def test_score_calibration_and_evidence_gate() -> None:
+    assert calibrate_prob_to_score(0.90) == (90, "credible")
+    assert calibrate_prob_to_score(0.68) == (68, "likely_credible")
+    assert calibrate_prob_to_score(0.50) == (50, "uncertain")
+    assert calibrate_prob_to_score(0.24) == (24, "likely_false")
+    assert calibrate_prob_to_score(0.10) == (10, "false")
+    assert calibrate_prob_to_score(0.95, insufficient_evidence=True) == (59, "uncertain")
+
+    assert score_to_band(0.84) == (84, "credible")
+    assert score_to_band(0.92, insufficient_evidence=True) == (59, "uncertain")
+
+
+def test_sklearn_fusion_and_ablation_runner() -> None:
+    train_b = build_and_cache_features(_make_samples(24), _StubFrozenEncoders())
+    val_b = build_and_cache_features(_make_samples(12), _StubFrozenEncoders())
+
+    res = train_sklearn_fusion(train_b, val_b, mode="full_with_evidence", seed=42)
+    assert res.metrics_by_lang["overall"]["macro_f1"] >= 0.80
+    assert 0.0 <= res.ece_calibrated <= 1.0
+
+    rows = run_ablation_suite(train_b, val_b, backend="sklearn", seed=42)
+    assert [row["mode"] for row in rows] == [
+        "text_only",
+        "image_only",
+        "text_image",
+        "text_image_meta",
+        "full_with_evidence",
+    ]
+    md = render_ablation_markdown(rows)
+    assert "| full_with_evidence |" in md
+
+
+def test_pytorch_fusion_when_torch_installed() -> None:
+    pytest.importorskip("torch")
+    train_b = build_and_cache_features(_make_samples(16), _StubFrozenEncoders())
+    val_b = build_and_cache_features(_make_samples(8), _StubFrozenEncoders())
+
+    early_res = train_pytorch_fusion(
+        train_b,
+        val_b,
+        arch="early_mlp",
+        mode="full_with_evidence",
+        epochs=2,
+        batch_size=8,
+        seed=42,
+    )
+    cross_res = train_pytorch_fusion(
+        train_b,
+        val_b,
+        arch="cross_attention",
+        mode="full_with_evidence",
+        epochs=2,
+        batch_size=8,
+        seed=42,
+    )
+    assert early_res.arch == "early_mlp"
+    assert cross_res.arch == "cross_attention"
