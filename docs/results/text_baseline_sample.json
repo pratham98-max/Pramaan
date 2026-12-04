@@ -1,0 +1,117 @@
+{
+  "model": "tfidf-lr",
+  "support": 10,
+  "temperature": 0.1711,
+  "ece_uncalibrated": 0.30613,
+  "ece_calibrated": 0.14145,
+  "metrics_by_lang": {
+    "overall": {
+      "support": 10,
+      "macro_f1": 0.899,
+      "fake_precision": 0.8333,
+      "fake_recall": 1.0,
+      "fake_f1": 0.9091,
+      "accuracy": 0.9,
+      "confusion_matrix": [
+        [
+          4,
+          1
+        ],
+        [
+          0,
+          5
+        ]
+      ]
+    },
+    "bn": {
+      "support": 2,
+      "macro_f1": 1.0,
+      "fake_precision": 1.0,
+      "fake_recall": 1.0,
+      "fake_f1": 1.0,
+      "accuracy": 1.0,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "en": {
+      "support": 2,
+      "macro_f1": 1.0,
+      "fake_precision": 1.0,
+      "fake_recall": 1.0,
+      "fake_f1": 1.0,
+      "accuracy": 1.0,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "hi": {
+      "support": 2,
+      "macro_f1": 1.0,
+      "fake_precision": 1.0,
+      "fake_recall": 1.0,
+      "fake_f1": 1.0,
+      "accuracy": 1.0,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "mr": {
+      "support": 2,
+      "macro_f1": 1.0,
+      "fake_precision": 1.0,
+      "fake_recall": 1.0,
+      "fake_f1": 1.0,
+      "accuracy": 1.0,
+      "confusion_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "ta": {
+      "support": 2,
+      "macro_f1": 0.3333,
+      "fake_precision": 0.5,
+      "fake_recall": 1.0,
+      "fake_f1": 0.6667,
+      "accuracy": 0.5,
+      "confusion_matrix": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    }
+  }
+}

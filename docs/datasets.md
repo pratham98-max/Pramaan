@@ -67,3 +67,16 @@
 - Respect `robots.txt` and enforce $\ge 1.5\text{ s}$ delay per domain with `User-Agent: PramaanResearchBot/0.1`.
 - Scrub emails and phone numbers; hash author handles with a secret salt before persisting to disk.
 - Do not publish raw copyrighted article bodies or third-party social posts; release dehydrated manifests (IDs, URLs, labels, hashes) only.
+
+---
+
+## 5. Cross-Dataset Binary Label Mapping (`ml/text/dataset.py`)
+
+For binary text classification (`0 = credible`, `1 = misleading`), source labels are normalized consistently:
+
+| Dataset | Mapped to `0` (`credible`) | Mapped to `1` (`misleading`) | Excluded (`None`) |
+|---|---|---|---|
+| **HinFakeNews** | `real`, `true`, `credible`, `0` | `fake`, `false`, `misleading`, `1` | — |
+| **IEEE Indic Set** | `real`, `credible`, `0` | `fake`, `misleading`, `1` | — |
+| **X-Fact** | `true`, `mostly-true` | `false`, `mostly-false`, `pants-on-fire`, `half-true`, `partly-false` | `unverifiable`, `other`, `complicated/hard to categorize` |
+| **Pramaan Gold v1** | `credible`, `0` | `misleading`, `1` | `unverifiable` |
