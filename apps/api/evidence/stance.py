@@ -66,18 +66,18 @@ class LexicalStanceClassifier:
         verdict_hint: str | None = None,
     ) -> EvidenceStance:
         """Classify stance without downloading large NLI weights."""
+        claim_tokens = {t.lower() for t in _WORD_RE.findall(claim) if len(t) > 2}
+        ev_tokens = {t.lower() for t in _WORD_RE.findall(evidence_text) if len(t) > 2}
+        overlap = (len(claim_tokens & ev_tokens) / max(1, len(claim_tokens))) if claim_tokens else 0
+
+        if overlap < 0.12:
+            return "unrelated"
+
         combined_hint = f"{verdict_hint or ''} {evidence_text}".lower()
         if verdict_hint and any(m in verdict_hint.lower() for m in _REFUTE_MARKERS):
             return "contradicts"
         if any(m in combined_hint for m in _REFUTE_MARKERS):
             return "contradicts"
-
-        claim_tokens = {t.lower() for t in _WORD_RE.findall(claim) if len(t) > 2}
-        ev_tokens = {t.lower() for t in _WORD_RE.findall(evidence_text) if len(t) > 2}
-        overlap = (len(claim_tokens & ev_tokens) / max(1, len(claim_tokens))) if claim_tokens else 0
-
-        if overlap < 0.15:
-            return "unrelated"
         if any(m in combined_hint for m in _SUPPORT_MARKERS) and overlap >= 0.25:
             return "supports"
         return "related"

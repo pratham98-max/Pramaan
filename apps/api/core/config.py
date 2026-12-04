@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./pramaan.db"
     use_mm_llm: bool = False
     hash_salt: str = "pramaan-dev-salt"
+    admin_bearer_token: str = "change_me_local_admin_token"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
     max_text_chars: int = Field(default=5000)

@@ -1,4 +1,4 @@
-"""Integration tests for Phase 0 FastAPI health and stub /v1/verify endpoints."""
+"""Integration tests for FastAPI health, upload validation, and empty-corpus gate."""
 
 from __future__ import annotations
 
@@ -33,58 +33,19 @@ async def test_health_endpoint() -> None:
 
 
 @pytest.mark.asyncio
-async def test_verify_stub_credible_text_only() -> None:
+async def test_verify_empty_corpus_returns_uncertain() -> None:
     app = create_app()
     async with app.router.lifespan_context(app):
+        app.state.db_session_factory = None
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             resp = await client.post(
                 "/v1/verify",
-                data={"text": "Official press note confirms new metro timetable."},
+                data={"text": "Unverified claim with no matching sources in corpus."},
             )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["score"] >= 80
-    assert body["band"] == "credible"
-    assert body["detected_lang"] == "en"
-    assert body["branches"]["image"]["status"] == "skipped"
-    assert len(body["reasons"]) >= 1
-    assert len(body["evidence"]) >= 1
-
-
-@pytest.mark.asyncio
-async def test_verify_stub_stale_flood_with_image_in_marathi() -> None:
-    png_bytes = _make_png_bytes()
-    app = create_app()
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post(
-                "/v1/verify",
-                data={"text": "पुणे येथे आज मोठा flood आला आहे viral video"},
-                files={"image": ("sample.png", png_bytes, "image/png")},
-            )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["detected_lang"] == "mr"
-    assert body["band"] == "likely_false"
-    assert body["branches"]["image"]["status"] == "ok"
-    assert body["explanations"]["stale_image_flag"] is True
-    assert body["explanations"]["image_compare"] is not None
-
-
-@pytest.mark.asyncio
-async def test_verify_stub_uncertain_insufficient_evidence() -> None:
-    app = create_app()
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post(
-                "/v1/verify",
-                data={"text": "uncertain"},
-            )
-    assert resp.status_code == 200
-    body = resp.json()
+    assert body["is_stub"] is False
     assert body["insufficient_evidence"] is True
     assert body["band"] == "uncertain"
     assert body["score"] <= 59

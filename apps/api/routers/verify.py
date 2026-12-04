@@ -1,264 +1,201 @@
-"""Verification endpoint (Phase 0 schema-valid stub)."""
+"""Verification router wiring parallel branches, evidence, fusion, and explainability."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+import numpy as np
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 
-from apps.api.core.config import Settings, get_settings
+from apps.api.branches.base import BranchResult
+from apps.api.core.config import get_settings
 from apps.api.core.lang import SupportedLang, detect_language, normalize_text
+from apps.api.core.logging import log_verification_event
+from apps.api.core.rate_limit import enforce_rate_limit
+from apps.api.core.security import hash_text
+from apps.api.db.models import VerificationRecord
+from apps.api.evidence.claim_extract import extract_claims
+from apps.api.evidence.link_check import validate_evidence_url
+from apps.api.evidence.live_lookup import (
+    dedupe_candidates,
+    lookup_allowlisted_news,
+    lookup_google_factcheck,
+)
+from apps.api.evidence.retrieve import EvidenceCandidate
+from apps.api.evidence.reverse_image import (
+    ReverseImageMatch,
+    evaluate_stale_image,
+)
+from apps.api.explain.gradcam import generate_gradcam_overlay
+from apps.api.explain.reasons import build_reasons
+from apps.api.explain.text_shap import explain_text_shap
+from apps.api.fusion.early import combine_branch_results
+from apps.api.llm.mm_verifier import verify_with_mm_llm
 from apps.api.schemas.verify import (
     BranchesOutput,
     BranchScore,
     EvidenceItem,
     ExplanationData,
     ImageComparison,
-    ReasonItem,
     TokenHighlight,
-    VerdictBand,
     VerifyMeta,
     VerifyResponse,
 )
+from ml.image.ela import compute_dhash
 
 router = APIRouter(prefix="/v1", tags=["verify"])
 
 
-def _score_to_band(score: int, insufficient_evidence: bool) -> VerdictBand:
-    if insufficient_evidence:
-        return "uncertain"
-    if score >= 80:
-        return "credible"
-    if score >= 60:
-        return "likely_credible"
-    if score >= 40:
-        return "uncertain"
-    if score >= 20:
-        return "likely_false"
-    return "false"
-
-
-def _build_stub_response(
-    *,
-    text: str,
-    has_image: bool,
-    detected_lang: SupportedLang,
-    settings: Settings,
-    start_ns: int,
-) -> VerifyResponse:
-    lowered = text.lower()
-    model_version = str(settings.models_config.get("version", "0.1.0-stub"))
-
-    if "uncertain" in lowered or len(text.strip()) < 12:
-        score = 50
-        insufficient = True
-        reasons = [
-            ReasonItem(
-                id="no-evidence",
-                icon="source",
-                text="Insufficient corroborating sources found in current corpus.",
-                detail="Try adding a source link, full post caption, or image for deeper lookup.",
-            )
-        ]
-        evidence: list[EvidenceItem] = []
-        highlights: list[TokenHighlight] = []
-        stale_flag = False
-        image_compare = None
-        branches = BranchesOutput(
-            text=BranchScore(score=0.50, status="ok", summary="Neutral text signal (stub)"),
-            image=BranchScore(
-                score=0.50 if has_image else 0.0,
-                status="ok" if has_image else "skipped",
-                summary="Image check stubbed" if has_image else "No image attached",
-            ),
-            consistency=BranchScore(
-                score=0.50 if has_image else 0.0,
-                status="ok" if has_image else "skipped",
-                summary="Consistency check stubbed" if has_image else "Requires image",
-            ),
-            metadata=BranchScore(score=0.50, status="ok", summary="Limited metadata supplied"),
-            retrieval=BranchScore(score=0.10, status="ok", summary="No matching evidence found"),
-        )
-    elif "flood" in lowered or "fake" in lowered or "viral" in lowered or "पुणे" in text:
-        score = 24
-        insufficient = False
-        reasons = [
-            ReasonItem(
-                id="stale-image",
-                icon="clock",
-                text="Attached visual matches an older flood report (>30 days earlier).",
-                detail="Stubbed reverse-image match indicates reuse of archival imagery.",
-            ),
-            ReasonItem(
-                id="contradicting-factcheck",
-                icon="mismatch",
-                text="Claim conflicts with published fact-checks from allowlisted sources.",
-                detail="Matched against BOOM Live & PIB Fact Check placeholder entries.",
-            ),
-            ReasonItem(
-                id="text-sensational",
-                icon="source",
-                text="Urgent sharing phrasing increases misinformation risk score.",
-                detail="Highlighted tokens reflect Phase 0 stub attribution weights.",
-            ),
-        ]
-        evidence = [
-            EvidenceItem(
-                title="Fact Check: Old flood visuals shared with misleading Pune claim",
-                url="https://www.boomlive.in/fact-check/placeholder-stub-entry",
-                publisher="BOOM Live",
-                date="2024-07-18",
-                stance="contradicts",
-                similarity=0.89,
-            ),
-            EvidenceItem(
-                title="PIB Fact Check: Official advisory on viral monsoon alerts",
-                url="https://pib.gov.in/PressReleasePage.aspx?PRID=000000",
-                publisher="PIB Fact Check",
-                date="2024-07-19",
-                stance="contradicts",
-                similarity=0.81,
-            ),
-        ]
-        first_word = text.split()[0] if text.split() else "viral"
-        idx = text.find(first_word)
-        highlights = [
-            TokenHighlight(
-                token=first_word,
-                weight=-0.75,
-                start=max(0, idx),
-                end=max(0, idx) + len(first_word),
-            )
-        ]
-        stale_flag = has_image
-        image_compare = (
-            ImageComparison(
-                earlier_url="https://www.boomlive.in/fact-check/placeholder-stub-image",
-                source="BOOM Live Archive",
-                first_seen_date="2021-11-12",
-            )
-            if has_image
-            else None
-        )
-        branches = BranchesOutput(
-            text=BranchScore(score=0.28, status="ok", summary="High misinformation phrasing"),
-            image=BranchScore(
-                score=0.35 if has_image else 0.0,
-                status="ok" if has_image else "skipped",
-                summary="Archival reuse suspected (stub)" if has_image else "No image attached",
-            ),
-            consistency=BranchScore(
-                score=0.22 if has_image else 0.0,
-                status="ok" if has_image else "skipped",
-                summary="Low caption-image match (stub)" if has_image else "Requires image",
-            ),
-            metadata=BranchScore(score=0.30, status="ok", summary="Date mismatch flagged"),
-            retrieval=BranchScore(score=0.18, status="ok", summary="Contradicted by 2 sources"),
-        )
-    else:
-        score = 84
-        insufficient = False
-        reasons = [
-            ReasonItem(
-                id="source-corroborated",
-                icon="match",
-                text="Claim aligns with reporting from allowlisted news outlets.",
-                detail="Two stubbed credible sources corroborate key entities and dates.",
-            ),
-            ReasonItem(
-                id="consistent-media",
-                icon="image" if has_image else "source",
-                text=(
-                    "Image context matches the stated event and timeframe."
-                    if has_image
-                    else "Language patterns show neutral, factual reporting."
-                ),
-            ),
-        ]
-        evidence = [
-            EvidenceItem(
-                title="Official release confirms regional infrastructure schedule",
-                url="https://www.thehindu.com/news/national/placeholder-stub-entry",
-                publisher="The Hindu",
-                date="2026-11-28",
-                stance="supports",
-                similarity=0.87,
-            ),
-            EvidenceItem(
-                title="Factly verification summary on recent civic announcement",
-                url="https://factly.in/placeholder-stub-entry",
-                publisher="Factly",
-                date="2026-11-29",
-                stance="related",
-                similarity=0.74,
-            ),
-        ]
-        first_word = text.split()[0] if text.split() else "official"
-        idx = text.find(first_word)
-        highlights = [
-            TokenHighlight(
-                token=first_word,
-                weight=0.65,
-                start=max(0, idx),
-                end=max(0, idx) + len(first_word),
-            )
-        ]
-        stale_flag = False
-        image_compare = None
-        branches = BranchesOutput(
-            text=BranchScore(score=0.86, status="ok", summary="Credible factual tone (stub)"),
-            image=BranchScore(
-                score=0.88 if has_image else 0.0,
-                status="ok" if has_image else "skipped",
-                summary="No manipulation detected (stub)" if has_image else "No image attached",
-            ),
-            consistency=BranchScore(
-                score=0.85 if has_image else 0.0,
-                status="ok" if has_image else "skipped",
-                summary="Caption aligns with visual (stub)" if has_image else "Requires image",
-            ),
-            metadata=BranchScore(score=0.82, status="ok", summary="Consistent post metadata"),
-            retrieval=BranchScore(score=0.84, status="ok", summary="Supported by allowlisted news"),
-        )
-
-    elapsed_ms = max(1, int((time.perf_counter_ns() - start_ns) / 1_000_000))
-    return VerifyResponse(
-        verification_id=f"stub-{uuid.uuid4().hex[:12]}",
-        detected_lang=detected_lang,
-        score=score,
-        band=_score_to_band(score, insufficient),
-        insufficient_evidence=insufficient,
-        branches=branches,
-        reasons=reasons,
-        evidence=evidence,
-        explanations=ExplanationData(
-            token_highlights=highlights,
-            gradcam_alt=(
-                "Placeholder Grad-CAM focus map (available in Phase 6)." if has_image else None
-            ),
-            stale_image_flag=stale_flag,
-            image_compare=image_compare,
-        ),
-        model_versions={
-            "pipeline": model_version,
-            "text": str(settings.models_config.get("text", {}).get("primary", "xlm-roberta-base")),
-            "image": str(settings.models_config.get("image", {}).get("forensics", "vit-base")),
-        },
-        latency_ms=elapsed_ms,
-        is_stub=True,
+def _to_branch_score(res: BranchResult) -> BranchScore:
+    status_val = res.status if res.status in {"ok", "skipped", "unavailable"} else "unavailable"
+    return BranchScore(
+        score=max(0.0, min(1.0, float(res.score))),
+        status=status_val,
+        summary=res.summary[:240],
     )
 
 
-@router.post("/verify", response_model=VerifyResponse)
+def _safe_branch_result(raw: Any, label: str) -> BranchResult:
+    if isinstance(raw, BaseException):
+        return BranchResult(score=0.5, status="unavailable", summary=f"{label} check unavailable")
+    if isinstance(raw, BranchResult):
+        return raw
+    return BranchResult(score=0.5, status="unavailable", summary=f"{label} check unavailable")
+
+
+async def _gather_evidence(
+    *,
+    request: Request,
+    claims: list[str],
+    lang: SupportedLang,
+    text: str,
+) -> list[EvidenceItem]:
+    query = claims[0] if claims else text[:200]
+    retriever = getattr(request.app.state, "retriever", None)
+    stance_clf = getattr(request.app.state, "stance_classifier", None)
+    fc_transport = getattr(request.app.state, "factcheck_transport", None)
+    news_transport = getattr(request.app.state, "news_transport", None)
+    link_transport = getattr(request.app.state, "link_transport", None)
+    require_public_dns = bool(getattr(request.app.state, "require_public_dns", True))
+    skip_link_http = bool(getattr(request.app.state, "skip_link_http_check", False))
+
+    local_task = (
+        asyncio.to_thread(retriever.retrieve, query, 5)
+        if retriever is not None
+        else asyncio.sleep(0, result=[])
+    )
+    fc_task = lookup_google_factcheck(query, lang=lang, transport=fc_transport)
+    news_task = lookup_allowlisted_news(query, lang=lang, transport=news_transport)
+
+    ev_batches: tuple[Any, ...] = await asyncio.gather(
+        local_task, fc_task, news_task, return_exceptions=True
+    )
+    candidates: list[EvidenceCandidate] = []
+    for batch in ev_batches:
+        if isinstance(batch, list):
+            candidates.extend(batch)
+
+    deduped = dedupe_candidates(candidates)[:6]
+    if not deduped:
+        return []
+
+    if skip_link_http:
+        valid_candidates = deduped
+    else:
+        checks = await asyncio.gather(
+            *[
+                validate_evidence_url(
+                    c.url,
+                    transport=link_transport,
+                    require_public_dns=require_public_dns,
+                )
+                for c in deduped
+            ],
+            return_exceptions=True,
+        )
+        valid_candidates = [
+            cand
+            for cand, chk in zip(deduped, checks, strict=True)
+            if not isinstance(chk, BaseException) and chk.ok
+        ]
+
+    items: list[EvidenceItem] = []
+    for cand in valid_candidates[:5]:
+        stance = (
+            stance_clf.classify(query, cand.snippet, verdict_hint=cand.verdict_hint)
+            if stance_clf is not None
+            else "related"
+        )
+        if stance == "unrelated":
+            continue
+        items.append(
+            EvidenceItem(
+                title=cand.title,
+                url=cand.url,
+                publisher=cand.publisher,
+                date=cand.date,
+                stance=stance,
+                similarity=cand.similarity,
+            )
+        )
+    return items
+
+
+async def _gather_reverse_matches(
+    request: Request,
+    image_bytes: bytes | None,
+    dhash: str | None,
+) -> list[ReverseImageMatch]:
+    if not image_bytes or not dhash:
+        return []
+    local_phash = getattr(request.app.state, "local_phash", None)
+    ext_rev = getattr(request.app.state, "external_reverse_image", None)
+
+    tasks = []
+    if local_phash is not None:
+        tasks.append(local_phash.search(image_bytes, dhash))
+    if ext_rev is not None:
+        tasks.append(ext_rev.search(image_bytes, dhash))
+    if not tasks:
+        return []
+
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    matches: list[ReverseImageMatch] = []
+    for res in results:
+        if isinstance(res, list):
+            matches.extend(res)
+    return matches
+
+
+def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str) -> None:
+    session_factory = getattr(request.app.state, "db_session_factory", None)
+    if session_factory is None:
+        return
+    with session_factory() as session:
+        rec = VerificationRecord(
+            id=resp.verification_id,
+            post_hash=post_hash,
+            lang=resp.detected_lang,
+            score=resp.score,
+            band=resp.band,
+            model_versions_json=json.dumps(resp.model_versions),
+        )
+        session.add(rec)
+        session.commit()
+
+
+@router.post("/verify", response_model=VerifyResponse, dependencies=[Depends(enforce_rate_limit)])
 async def verify_post(
+    request: Request,
     text: Annotated[str, Form()],
     image: Annotated[UploadFile | None, File()] = None,
     meta: Annotated[str | None, Form()] = None,
 ) -> VerifyResponse:
-    """Verify a social-media post (Phase 0 schema-valid stub)."""
+    """Verify a social-media post across parallel text, image, metadata, and evidence branches."""
     start_ns = time.perf_counter_ns()
     settings = get_settings()
 
@@ -274,16 +211,18 @@ async def verify_post(
             detail=f"Text exceeds maximum length of {settings.max_text_chars} characters.",
         )
 
+    parsed_meta = VerifyMeta()
     if meta:
         try:
-            VerifyMeta.model_validate(json.loads(meta))
+            parsed_meta = VerifyMeta.model_validate(json.loads(meta))
         except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Invalid meta JSON payload.",
             ) from exc
 
-    has_image = False
+    image_bytes: bytes | None = None
+    dhash: str | None = None
     if image is not None:
         content_type = (image.content_type or "").lower()
         if content_type not in settings.allowed_image_mime_types:
@@ -297,13 +236,197 @@ async def verify_post(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail="Image exceeds maximum allowed size of 5 MB.",
             )
-        has_image = len(raw_bytes) > 0
+        if len(raw_bytes) > 0:
+            image_bytes = raw_bytes
+            dhash = await asyncio.to_thread(compute_dhash, raw_bytes)
 
     detected_lang = detect_language(normalized_text)
-    return _build_stub_response(
-        text=normalized_text,
-        has_image=has_image,
+    reason_lang: SupportedLang = parsed_meta.ui_lang or detected_lang
+    post_hash = hash_text(normalized_text, settings.hash_salt)
+    cache_key = f"{post_hash}:{dhash or 'none'}:{reason_lang}:{parsed_meta.claimed_date or ''}"
+
+    verify_cache = getattr(request.app.state, "verify_cache", None)
+    if verify_cache is not None:
+        cached = verify_cache.get(cache_key)
+        if isinstance(cached, VerifyResponse):
+            log_verification_event(
+                verification_id=cached.verification_id,
+                post_hash=post_hash,
+                lang=cached.detected_lang,
+                score=cached.score,
+                band=cached.band,
+                latency_ms=1,
+                cache_hit=True,
+            )
+            return cached
+
+    text_branch = request.app.state.text_branch
+    image_branch = request.app.state.image_branch
+    consistency_branch = request.app.state.consistency_branch
+    metadata_branch = request.app.state.metadata_branch
+
+    claims = extract_claims(normalized_text)
+    meta_dict = parsed_meta.model_dump()
+
+    text_task = asyncio.to_thread(
+        text_branch.predict, {"text": normalized_text, "lang": detected_lang}
+    )
+    image_task = asyncio.to_thread(image_branch.predict, {"image_bytes": image_bytes})
+    cons_task = asyncio.to_thread(
+        consistency_branch.predict, {"text": normalized_text, "image_bytes": image_bytes}
+    )
+    meta_task = asyncio.to_thread(metadata_branch.predict, {"meta": meta_dict})
+    ev_task = _gather_evidence(
+        request=request, claims=claims, lang=detected_lang, text=normalized_text
+    )
+    rev_task = _gather_reverse_matches(request, image_bytes, dhash)
+
+    branch_raw: tuple[Any, ...] = await asyncio.gather(
+        text_task, image_task, cons_task, meta_task, ev_task, rev_task, return_exceptions=True
+    )
+    text_raw, img_raw, cons_raw, meta_raw, ev_raw, rev_raw = branch_raw
+
+    text_res = _safe_branch_result(text_raw, "Text")
+    image_res = _safe_branch_result(img_raw, "Image")
+    cons_res = _safe_branch_result(cons_raw, "Consistency")
+    meta_res = _safe_branch_result(meta_raw, "Metadata")
+    evidence_items: list[EvidenceItem] = ev_raw if isinstance(ev_raw, list) else []
+    rev_matches: list[ReverseImageMatch] = rev_raw if isinstance(rev_raw, list) else []
+
+    stale_res = evaluate_stale_image(
+        claimed_date=parsed_meta.claimed_date,
+        exif_date=image_res.features.get("exif_date"),
+        matches=rev_matches,
+    )
+
+    # Optional evidence-grounded MM-LLM verifier (off by default)
+    mm_candidates = [
+        EvidenceCandidate(
+            doc_id=f"ev-{i}",
+            title=ev.title,
+            url=str(ev.url),
+            publisher=ev.publisher,
+            date=ev.date,
+            snippet=ev.title,
+            similarity=ev.similarity,
+        )
+        for i, ev in enumerate(evidence_items)
+    ]
+    mm_output = await verify_with_mm_llm(
+        normalized_text,
+        mm_candidates,
+        image_bytes=image_res.features.get("clean_bytes") if image_bytes else None,
+        transport=getattr(request.app.state, "gemini_transport", None),
+    )
+
+    combined = combine_branch_results(
+        text_res=text_res,
+        image_res=image_res,
+        consistency_res=cons_res,
+        metadata_res=meta_res,
+        evidence=evidence_items,
+        stale_result=stale_res,
+        mm_output=mm_output,
+    )
+
+    # Generate explanations (SHAP + Grad-CAM + localized plain-language reasons)
+    predict_fn = text_res.features.get("predict_credible_fn")
+    token_highlights: list[TokenHighlight] = []
+    if callable(predict_fn):
+        token_highlights = await asyncio.to_thread(explain_text_shap, normalized_text, predict_fn)
+
+    gradcam_png: str | None = None
+    gradcam_alt: str | None = None
+    if image_bytes is not None:
+        gcam = await asyncio.to_thread(generate_gradcam_overlay, image_bytes)
+        gradcam_png = gcam.png_base64
+        gradcam_alt = gcam.alt_text
+
+    image_compare = (
+        ImageComparison(
+            earlier_url=stale_res.earliest_match.url,
+            source=stale_res.earliest_match.source,
+            first_seen_date=stale_res.earliest_match.first_seen_date[:10],
+        )
+        if stale_res.stale_image_flag and stale_res.earliest_match is not None
+        else None
+    )
+
+    reasons = build_reasons(
+        combined.reason_flags,
+        lang=reason_lang,
+        details=combined.reason_details,
+    )
+
+    explanation = ExplanationData(
+        token_highlights=token_highlights,
+        gradcam_png_base64=gradcam_png,
+        gradcam_alt=gradcam_alt,
+        stale_image_flag=stale_res.stale_image_flag,
+        image_compare=image_compare,
+    )
+
+    retrieval_branch_score = BranchScore(
+        score=combined.retrieval_score,
+        status="ok",
+        summary=combined.retrieval_summary,
+    )
+    elapsed_ms = max(1, int((time.perf_counter_ns() - start_ns) / 1_000_000))
+    ver_id = f"pramaan-{uuid.uuid4().hex[:12]}"
+
+    response = VerifyResponse(
+        verification_id=ver_id,
         detected_lang=detected_lang,
-        settings=settings,
-        start_ns=start_ns,
+        score=combined.score,
+        band=combined.band,
+        insufficient_evidence=combined.insufficient_evidence,
+        branches=BranchesOutput(
+            text=_to_branch_score(text_res),
+            image=_to_branch_score(image_res),
+            consistency=_to_branch_score(cons_res),
+            metadata=_to_branch_score(meta_res),
+            retrieval=retrieval_branch_score,
+        ),
+        reasons=reasons,
+        evidence=evidence_items,
+        explanations=explanation,
+        model_versions={
+            "pipeline": str(settings.models_config.get("version", "0.1.0")),
+            "text": str(settings.models_config.get("text", {}).get("primary", "xlm-roberta-base")),
+            "image": str(settings.models_config.get("image", {}).get("forensics", "vit-ela")),
+            "retrieval": str(np.asarray([1]).dtype),
+        },
+        latency_ms=elapsed_ms,
+        is_stub=False,
+    )
+
+    _persist_verification(request, response, post_hash)
+    if verify_cache is not None:
+        verify_cache.set(cache_key, response)
+    explain_cache = getattr(request.app.state, "explain_cache", None)
+    if explain_cache is not None:
+        explain_cache.set(ver_id, explanation)
+
+    log_verification_event(
+        verification_id=ver_id,
+        post_hash=post_hash,
+        lang=detected_lang,
+        score=response.score,
+        band=response.band,
+        latency_ms=elapsed_ms,
+        cache_hit=False,
+    )
+    return response
+
+
+@router.get("/verify/{verification_id}/explain", response_model=ExplanationData)
+async def get_explanation(request: Request, verification_id: str) -> ExplanationData:
+    """Retrieve cached explanation payload for a verification ID."""
+    explain_cache = getattr(request.app.state, "explain_cache", None)
+    cached = explain_cache.get(verification_id) if explain_cache is not None else None
+    if isinstance(cached, ExplanationData):
+        return cached
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Explanation not found or expired.",
     )

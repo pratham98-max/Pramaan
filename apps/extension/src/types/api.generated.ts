@@ -35,9 +35,89 @@ export interface paths {
         put?: never;
         /**
          * Verify Post
-         * @description Verify a social-media post (Phase 0 schema-valid stub).
+         * @description Verify a social-media post across parallel text, image, metadata, and evidence branches.
          */
         post: operations["verify_post_v1_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/verify/{verification_id}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Explanation
+         * @description Retrieve cached explanation payload for a verification ID.
+         */
+        get: operations["get_explanation_v1_verify__verification_id__explain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Feedback
+         * @description Persist a user verdict correction into the pending review queue.
+         */
+        post: operations["submit_feedback_v1_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Feedback
+         * @description List submitted feedback items (optionally filtered by status).
+         */
+        get: operations["list_feedback_v1_admin_feedback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/feedback/{feedback_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Feedback
+         * @description Approve or reject a pending feedback item.
+         */
+        post: operations["review_feedback_v1_admin_feedback__feedback_id__review_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -48,6 +128,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdminFeedbackItem
+         * @description Serialized feedback entry for admin review.
+         */
+        AdminFeedbackItem: {
+            /** Id */
+            id: string;
+            /** Verification Id */
+            verification_id: string;
+            /** User Label */
+            user_label: string;
+            /** Note */
+            note: string | null;
+            /** Status */
+            status: string;
+            /** Reviewer */
+            reviewer: string | null;
+        };
         /** Body_verify_post_v1_verify_post */
         Body_verify_post_v1_verify_post: {
             /** Text */
@@ -125,6 +223,34 @@ export interface components {
             stale_image_flag: boolean;
             image_compare?: components["schemas"]["ImageComparison"] | null;
         };
+        /**
+         * FeedbackRequest
+         * @description Request schema for POST /v1/feedback.
+         */
+        FeedbackRequest: {
+            /** Verification Id */
+            verification_id: string;
+            /**
+             * User Label
+             * @enum {string}
+             */
+            user_label: "credible" | "misleading" | "uncertain";
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * FeedbackResponse
+         * @description Response schema for POST /v1/feedback.
+         */
+        FeedbackResponse: {
+            /** Feedback Id */
+            feedback_id: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "pending";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -178,6 +304,22 @@ export interface components {
             text: string;
             /** Detail */
             detail?: string | null;
+        };
+        /**
+         * ReviewActionRequest
+         * @description Payload to approve or reject a feedback item.
+         */
+        ReviewActionRequest: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "rejected";
+            /**
+             * Reviewer
+             * @default admin
+             */
+            reviewer: string;
         };
         /**
          * TokenHighlight
@@ -293,6 +435,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_explanation_v1_verify__verification_id__explain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplanationData"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_feedback_v1_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_feedback_v1_admin_feedback_get: {
+        parameters: {
+            query?: {
+                status_filter?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFeedbackItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_feedback_v1_admin_feedback__feedback_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFeedbackItem"];
                 };
             };
             /** @description Validation Error */
