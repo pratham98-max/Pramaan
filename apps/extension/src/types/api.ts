@@ -93,3 +93,16 @@ export interface HealthResponse {
   models_loaded: boolean;
   use_mm_llm: boolean;
 }
+
+export type FeedbackLabel = "credible" | "misleading" | "uncertain";
+
+export interface FeedbackRequest {
+  verification_id: string;
+  user_label: FeedbackLabel;
+  note?: string | null;
+}
+
+export interface FeedbackResponse {
+  feedback_id: string;
+  status: "pending";
+}

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost";
 export type ButtonSize = "md" | "sm";
@@ -10,16 +10,19 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
-export function Button({
-  variant = "primary",
-  size = "md",
-  icon,
-  children,
-  className = "",
-  disabled,
-  type = "button",
-  ...rest
-}: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    size = "md",
+    icon,
+    children,
+    className = "",
+    disabled,
+    type = "button",
+    ...rest
+  },
+  ref
+) {
   const heightClass = size === "sm" ? "min-h-[32px] px-3 text-xs" : "min-h-[40px] px-4 text-sm";
 
   const variantStyle: Record<ButtonVariant, React.CSSProperties> = {
@@ -42,6 +45,7 @@ export function Button({
 
   return (
     <button
+      ref={ref}
       type={type}
       disabled={disabled}
       aria-disabled={disabled || undefined}
@@ -60,4 +64,4 @@ export function Button({
       <span>{children}</span>
     </button>
   );
-}
+});

@@ -1,4 +1,10 @@
-import type { HealthResponse, VerifyMeta, VerifyResponse } from "../types/api";
+import type {
+  FeedbackRequest,
+  FeedbackResponse,
+  HealthResponse,
+  VerifyMeta,
+  VerifyResponse,
+} from "../types/api";
 
 const DEFAULT_API_BASE = "http://localhost:8000";
 
@@ -69,4 +75,16 @@ export async function verifyPost({ text, image, meta, signal }: VerifyInput): Pr
   }
 
   return (await resp.json()) as VerifyResponse;
+}
+
+export async function submitFeedback(payload: FeedbackRequest): Promise<FeedbackResponse> {
+  const resp = await fetch(`${getApiBaseUrl()}/v1/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) {
+    throw new ApiError("unknown", `Feedback submission failed with ${resp.status}.`, resp.status);
+  }
+  return (await resp.json()) as FeedbackResponse;
 }

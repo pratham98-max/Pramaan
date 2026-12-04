@@ -1,15 +1,13 @@
-/** Pramaan content script (Phase 0 shell — DOM extraction added in Phase 8). */
+import { extractFromDocument, type ExtractedPost } from "./extractors";
 
-export interface ExtractedPost {
-  text: string;
-  imageUrls: string[];
-  sourceUrl: string;
-}
+export type { ExtractedPost };
 
-export function extractPlaceholderPost(): ExtractedPost {
-  return {
-    text: document.title || "",
-    imageUrls: [],
-    sourceUrl: window.location.origin,
-  };
+if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message && typeof message === "object" && message.type === "PRAMAAN_EXTRACT_POST") {
+      const payload = extractFromDocument(document, window.location.href);
+      sendResponse(payload);
+    }
+    return false;
+  });
 }

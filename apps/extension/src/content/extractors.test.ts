@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+
+import { extractFromDocument } from "./extractors";
+
+describe("content script DOM extractors", () => {
+  it("extracts X/Twitter post text, photo, author, and datetime", () => {
+    const doc = new DOMParser().parseFromString(
+      `<html><body>
+        <article>
+          <div data-testid="User-Name">PuneNews</div>
+          <div data-testid="tweetText">पुणे येथे आज पाऊस झाला आहे.</div>
+          <div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/abc.jpg" /></div>
+          <time datetime="2026-12-01T10:00:00Z">Dec 1</time>
+        </article>
+      </body></html>`,
+      "text/html"
+    );
+
+    const extracted = extractFromDocument(doc, "https://x.com/user/status/123");
+    expect(extracted.meta.platform).toBe("x");
+    expect(extracted.text).toContain("पुणे येथे आज पाऊस झाला आहे.");
+    expect(extracted.imageUrls).toEqual(["https://pbs.twimg.com/media/abc.jpg"]);
+    expect(extracted.meta.claimed_date).toBe("2026-12-01T10:00:00Z");
+  });
+
+  it("extracts Facebook web post message and image", () => {
+    const doc = new DOMParser().parseFromString(
+      `<html><body>
+        <div role="article">
+          <div data-ad-preview="message">Old flood video shared again</div>
+          <img src="https://scontent.fbcdn.net/photo.jpg" />
+        </div>
+      </body></html>`,
+      "text/html"
+    );
+
+    const extracted = extractFromDocument(doc, "https://www.facebook.com/post/456");
+    expect(extracted.meta.platform).toBe("facebook");
+    expect(extracted.text).toBe("Old flood video shared again");
+    expect(extracted.imageUrls).toEqual(["https://scontent.fbcdn.net/photo.jpg"]);
+  });
+
+  it("extracts generic OpenGraph article metadata", () => {
+    const doc = new DOMParser().parseFromString(
+      `<html><head>
+        <meta property="og:title" content="Official Metro Notice" />
+        <meta property="og:description" content="Sunday schedule updated." />
+        <meta property="og:image" content="https://news.example/img.png" />
+        <meta property="article:published_time" content="2026-11-28" />
+      </head><body></body></html>`,
+      "text/html"
+    );
+
+    const extracted = extractFromDocument(doc, "https://news.example/article");
+    expect(extracted.meta.platform).toBe("web");
+    expect(extracted.text).toBe("Official Metro Notice. Sunday schedule updated.");
+    expect(extracted.imageUrls).toEqual(["https://news.example/img.png"]);
+  });
+});
