@@ -6,17 +6,21 @@ import asyncio
 import json
 import time
 import uuid
+from io import BytesIO
 from typing import Annotated, Any
+from urllib.parse import urljoin
 
+import httpx
 import numpy as np
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from PIL import Image
 
 from apps.api.branches.base import BranchResult
-from apps.api.core.config import get_settings
+from apps.api.core.config import Settings, get_settings
 from apps.api.core.lang import SupportedLang, detect_language, normalize_text
 from apps.api.core.logging import log_verification_event
 from apps.api.core.rate_limit import enforce_rate_limit
-from apps.api.core.security import hash_text
+from apps.api.core.security import hash_text, is_safe_public_url
 from apps.api.db.models import VerificationRecord
 from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.link_check import validate_evidence_url
@@ -188,11 +192,59 @@ def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str
         session.commit()
 
 
+async def _fetch_image_from_url(
+    url: str,
+    settings: Settings,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    require_public_dns: bool = True,
+) -> bytes | None:
+    """Safely download a remote image (SSRF-checked, <= 5s, <= 5 MB, allowed MIME)."""
+    current_url = url.strip()
+    if not current_url:
+        return None
+    if require_public_dns and not await asyncio.to_thread(is_safe_public_url, current_url):
+        return None
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=5.0, follow_redirects=False, transport=transport
+        ) as client:
+            for _ in range(3):
+                resp = await client.get(current_url)
+                if resp.status_code in {301, 302, 303, 307, 308}:
+                    location = resp.headers.get("location", "").strip()
+                    if not location:
+                        return None
+                    current_url = urljoin(current_url, location)
+                    if require_public_dns and not await asyncio.to_thread(
+                        is_safe_public_url, current_url
+                    ):
+                        return None
+                    continue
+                if resp.status_code != 200:
+                    return None
+                raw = resp.content
+                if not raw or len(raw) > settings.max_image_bytes:
+                    return None
+                ctype = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+                if ctype and ctype not in settings.allowed_image_mime_types:
+                    return None
+                with Image.open(BytesIO(raw)) as im:
+                    if im.format not in {"JPEG", "PNG", "WEBP"}:
+                        return None
+                return raw
+    except (httpx.HTTPError, OSError, ValueError):
+        return None
+    return None
+
+
 @router.post("/verify", response_model=VerifyResponse, dependencies=[Depends(enforce_rate_limit)])
 async def verify_post(
     request: Request,
     text: Annotated[str, Form()],
     image: Annotated[UploadFile | None, File()] = None,
+    image_url: Annotated[str | None, Form()] = None,
     meta: Annotated[str | None, Form()] = None,
 ) -> VerifyResponse:
     """Verify a social-media post across parallel text, image, metadata, and evidence branches."""
@@ -239,6 +291,16 @@ async def verify_post(
         if len(raw_bytes) > 0:
             image_bytes = raw_bytes
             dhash = await asyncio.to_thread(compute_dhash, raw_bytes)
+    elif image_url:
+        fetched = await _fetch_image_from_url(
+            image_url,
+            settings,
+            transport=getattr(request.app.state, "image_transport", None),
+            require_public_dns=getattr(request.app.state, "require_public_dns", True),
+        )
+        if fetched:
+            image_bytes = fetched
+            dhash = await asyncio.to_thread(compute_dhash, fetched)
 
     detected_lang = detect_language(normalized_text)
     reason_lang: SupportedLang = parsed_meta.ui_lang or detected_lang

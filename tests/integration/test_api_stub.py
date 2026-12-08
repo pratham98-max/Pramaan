@@ -78,3 +78,46 @@ async def test_verify_rejects_empty_text_and_bad_image_type() -> None:
             )
     assert empty_resp.status_code == 422
     assert bad_img_resp.status_code == 415
+
+
+@pytest.mark.asyncio
+async def test_verify_fetches_public_image_url_and_blocks_ssrf() -> None:
+    png_bytes = _make_png_bytes()
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        app.state.db_session_factory = None
+        empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
+        app.state.factcheck_transport = empty_http
+        app.state.news_transport = empty_http
+        app.state.image_transport = httpx.MockTransport(
+            lambda _req: httpx.Response(
+                200, content=png_bytes, headers={"content-type": "image/png"}
+            )
+        )
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            # SSRF URL must be ignored cleanly without fetching
+            app.state.require_public_dns = True
+            blocked = await client.post(
+                "/v1/verify",
+                data={
+                    "text": "Post referencing internal loopback image.",
+                    "image_url": "http://127.0.0.1/internal.png",
+                },
+            )
+            assert blocked.status_code == 200
+            assert blocked.json()["branches"]["image"]["status"] == "skipped"
+
+            # Valid public image URL is downloaded when mock DNS is bypassed
+            app.state.require_public_dns = False
+            fetched = await client.post(
+                "/v1/verify",
+                data={
+                    "text": "Post with remote news hero image.",
+                    "image_url": "https://cdn.news.example/hero.png",
+                },
+            )
+            assert fetched.status_code == 200
+            body = fetched.json()
+            assert body["branches"]["image"]["status"] == "ok"
+            assert body["explanations"]["gradcam_png_base64"]

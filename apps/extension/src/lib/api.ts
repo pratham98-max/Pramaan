@@ -36,15 +36,24 @@ export async function checkHealth(signal?: AbortSignal): Promise<HealthResponse>
 export interface VerifyInput {
   text: string;
   image?: File | null;
+  imageUrl?: string | null;
   meta?: VerifyMeta;
   signal?: AbortSignal;
 }
 
-export async function verifyPost({ text, image, meta, signal }: VerifyInput): Promise<VerifyResponse> {
+export async function verifyPost({
+  text,
+  image,
+  imageUrl,
+  meta,
+  signal,
+}: VerifyInput): Promise<VerifyResponse> {
   const form = new FormData();
   form.append("text", text);
   if (image) {
     form.append("image", image);
+  } else if (imageUrl) {
+    form.append("image_url", imageUrl);
   }
   if (meta) {
     form.append("meta", JSON.stringify(meta));

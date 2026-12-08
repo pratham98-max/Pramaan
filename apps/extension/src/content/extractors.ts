@@ -59,26 +59,69 @@ export function extractFacebookPost(doc: Document, url: string): ExtractedPost {
   };
 }
 
+function resolveHttpUrl(raw: string | undefined, baseUrl: string): string | null {
+  if (!raw) return null;
+  try {
+    const resolved = new URL(raw, baseUrl);
+    if (resolved.protocol !== "http:" && resolved.protocol !== "https:") return null;
+    if (/\.svg(\?|$)/i.test(resolved.pathname) || /logo|icon|avatar|emoji/i.test(resolved.pathname)) {
+      return null;
+    }
+    return resolved.href;
+  } catch {
+    return null;
+  }
+}
+
 export function extractGenericArticle(doc: Document, url: string): ExtractedPost {
-  const ogTitle = getMetaContent(doc, 'meta[property="og:title"]');
+  const ogTitle =
+    getMetaContent(doc, 'meta[property="og:title"]') ??
+    getMetaContent(doc, 'meta[name="twitter:title"]');
   const ogDesc =
     getMetaContent(doc, 'meta[property="og:description"]') ??
+    getMetaContent(doc, 'meta[name="twitter:description"]') ??
     getMetaContent(doc, 'meta[name="description"]');
   const h1Text = cleanText(doc.querySelector("h1")?.textContent);
-  const firstPara = cleanText(doc.querySelector("article p, main p")?.textContent);
+  const articleParas = Array.from(
+    doc.querySelectorAll(
+      "article p, main p, [itemprop='articleBody'] p, .story-content p, .article-content p, .post-content p"
+    )
+  )
+    .map((el) => cleanText(el.textContent))
+    .filter((p) => p.length >= 40)
+    .slice(0, 2)
+    .join(" ");
 
   const headline = ogTitle || h1Text || cleanText(doc.title);
-  const body = ogDesc || firstPara;
-  const combined = cleanText(body && !headline.includes(body) ? `${headline}. ${body}` : headline);
+  const body = ogDesc || articleParas;
+  const withArticle =
+    articleParas && body && body !== articleParas && !articleParas.includes(body)
+      ? `${body} ${articleParas}`
+      : body;
+  const combined = cleanText(
+    withArticle && !headline.includes(withArticle) ? `${headline}. ${withArticle}` : headline
+  );
 
-  const ogImage = getMetaContent(doc, 'meta[property="og:image"]');
-  const articleImgs = Array.from(doc.querySelectorAll<HTMLImageElement>("article img"))
-    .map((img) => img.src)
-    .filter((src) => src.startsWith("http"));
-  const imageUrls = Array.from(new Set([...(ogImage ? [ogImage] : []), ...articleImgs])).slice(0, 3);
+  const metaImages = [
+    getMetaContent(doc, 'meta[property="og:image"]'),
+    getMetaContent(doc, 'meta[property="og:image:secure_url"]'),
+    getMetaContent(doc, 'meta[name="twitter:image"]'),
+    getMetaContent(doc, 'meta[itemprop="image"]'),
+  ]
+    .map((candidate) => resolveHttpUrl(candidate, url))
+    .filter((u): u is string => Boolean(u));
+
+  const articleImgs = Array.from(
+    doc.querySelectorAll<HTMLImageElement>("article img, main img, figure img")
+  )
+    .map((img) => resolveHttpUrl(img.getAttribute("src") ?? img.src, url))
+    .filter((u): u is string => Boolean(u));
+  const imageUrls = Array.from(new Set([...metaImages, ...articleImgs])).slice(0, 3);
 
   const claimedDate =
     getMetaContent(doc, 'meta[property="article:published_time"]') ??
+    getMetaContent(doc, 'meta[property="og:published_time"]') ??
+    getMetaContent(doc, 'meta[name="pubdate"]') ??
     doc.querySelector("time[datetime]")?.getAttribute("datetime") ??
     undefined;
   const author = getMetaContent(doc, 'meta[name="author"]');

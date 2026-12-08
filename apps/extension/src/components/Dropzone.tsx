@@ -8,10 +8,11 @@ const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 export interface DropzoneProps {
   file: File | null;
   previewUrl: string | null;
+  previewLabel?: string | null;
   onSelect: (file: File | null) => void;
 }
 
-export function Dropzone({ file, previewUrl, onSelect }: DropzoneProps) {
+export function Dropzone({ file, previewUrl, previewLabel, onSelect }: DropzoneProps) {
   const { t } = useTranslation();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -39,7 +40,7 @@ export function Dropzone({ file, previewUrl, onSelect }: DropzoneProps) {
     handleFile(dropped);
   };
 
-  if (file && previewUrl) {
+  if ((file || previewLabel) && previewUrl) {
     return (
       <div
         style={{
@@ -55,7 +56,7 @@ export function Dropzone({ file, previewUrl, onSelect }: DropzoneProps) {
             alt={t("dropzone.previewAlt")}
             className="h-10 w-10 shrink-0 rounded object-cover"
           />
-          <span className="truncate text-xs font-medium">{file.name}</span>
+          <span className="truncate text-xs font-medium">{file?.name ?? previewLabel}</span>
         </div>
         <button
           type="button"
