@@ -10,6 +10,7 @@ import httpx
 import pytest
 from PIL import Image, ImageDraw
 
+from apps.api.core.config import get_settings
 from apps.api.core.rate_limit import SlidingWindowRateLimiter
 from apps.api.db.models import VerificationRecord
 from apps.api.db.session import init_db
@@ -111,6 +112,9 @@ async def test_four_required_pipeline_scenarios(tmp_path: Path) -> None:
             app.state.retriever = retriever
             app.state.local_phash = phash_backend
             app.state.link_transport = httpx.MockTransport(link_handler)
+            empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
+            app.state.factcheck_transport = empty_http
+            app.state.news_transport = empty_http
             app.state.require_public_dns = False
 
             transport = httpx.ASGITransport(app=app)
@@ -211,7 +215,7 @@ async def test_four_required_pipeline_scenarios(tmp_path: Path) -> None:
                 unauth = await client.get("/v1/admin/feedback")
                 assert unauth.status_code == 401
 
-                auth_headers = {"Authorization": "Bearer change_me_local_admin_token"}
+                auth_headers = {"Authorization": f"Bearer {get_settings().admin_bearer_token}"}
                 listed = await client.get("/v1/admin/feedback", headers=auth_headers)
                 assert listed.status_code == 200
                 assert any(item["id"] == fb_id for item in listed.json())
@@ -232,6 +236,9 @@ async def test_rate_limiter_enforces_429() -> None:
     app = create_app()
     async with app.router.lifespan_context(app):
         app.state.db_session_factory = None
+        empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
+        app.state.factcheck_transport = empty_http
+        app.state.news_transport = empty_http
         app.state.rate_limiter = SlidingWindowRateLimiter(max_requests=2, window_seconds=60)
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

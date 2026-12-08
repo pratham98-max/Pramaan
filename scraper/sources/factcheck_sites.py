@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ import httpx
 from scraper.pipeline.lang_filter import detect_lang
 from scraper.pipeline.pii_hash import hash_author_id, scrub_pii
 from scraper.schema import RawPost
+
+logger = logging.getLogger(__name__)
 
 USER_AGENT = "PramaanResearchBot/0.1 (+https://github.com/pramaan)"
 DEFAULT_DELAY_SECONDS = 1.5
@@ -118,13 +121,46 @@ def parse_altnews_listing_html(html: str, base_url: str) -> list[str]:
     urls: list[str] = []
     seen: set[str] = set()
     base_host = urlparse(base_url).netloc
+    skip_tokens = (
+        "/tag/",
+        "/category/",
+        "/author/",
+        "/page/",
+        "/type/",
+        "/hindi/",
+        "/topics/",
+        "/about",
+        "/contact",
+        "/donate",
+    )
     for href in parsed.links:
         full = urljoin(base_url, href)
         p = urlparse(full)
-        if p.netloc == base_host and p.path.count("/") >= 2 and full not in seen:
-            if not any(skip in p.path for skip in ("/tag/", "/category/", "/author/", "/page/")):
-                seen.add(full)
-                urls.append(full)
+        stripped_path = p.path.strip("/")
+        if (
+            p.netloc == base_host
+            and p.path.count("/") >= 2
+            and len(stripped_path) >= 12
+            and full not in seen
+            and not any(skip in p.path for skip in skip_tokens)
+        ):
+            seen.add(full)
+            urls.append(full)
+    return urls
+
+
+def parse_vishvas_listing_html(html: str, base_url: str) -> list[str]:
+    """Extract fact-check article URLs from a Vishvas News listing page HTML."""
+    parsed = _parse_html(html)
+    urls: list[str] = []
+    seen: set[str] = set()
+    base_host = urlparse(base_url).netloc
+    for href in parsed.links:
+        full = urljoin(base_url, href)
+        p = urlparse(full)
+        if p.netloc == base_host and "/fact-check-" in p.path and full not in seen:
+            seen.add(full)
+            urls.append(full)
     return urls
 
 
@@ -200,9 +236,21 @@ DEFAULT_SITES: dict[str, SiteConfig] = {
         default_lang="mr",
         listing_parser=parse_boom_listing_html,
     ),
+    "vishvas_marathi": SiteConfig(
+        platform="vishvas_marathi",
+        listing_url="https://www.vishvasnews.com/marathi/",
+        default_lang="mr",
+        listing_parser=parse_vishvas_listing_html,
+    ),
+    "vishvas_hindi": SiteConfig(
+        platform="vishvas_hindi",
+        listing_url="https://www.vishvasnews.com/hindi/",
+        default_lang="hi",
+        listing_parser=parse_vishvas_listing_html,
+    ),
     "alt_news": SiteConfig(
         platform="alt_news",
-        listing_url="https://www.altnews.in/",
+        listing_url="https://www.altnews.in/type/fact-check/",
         default_lang="en",
         listing_parser=parse_altnews_listing_html,
     ),
@@ -297,7 +345,11 @@ def crawl_site(
         if not guard.can_fetch(site.listing_url, http):
             return []
         limiter.wait(site.listing_url)
-        listing_resp = http.get(site.listing_url)
+        try:
+            listing_resp = http.get(site.listing_url)
+        except httpx.HTTPError as exc:
+            logger.warning("Failed to fetch listing %s: %s", site.listing_url, exc)
+            return []
         if listing_resp.status_code != 200:
             return []
         article_urls = site.listing_parser(listing_resp.text, site.listing_url)[:max_items]
@@ -305,7 +357,11 @@ def crawl_site(
             if not guard.can_fetch(article_url, http):
                 continue
             limiter.wait(article_url)
-            resp = http.get(article_url)
+            try:
+                resp = http.get(article_url)
+            except httpx.HTTPError as exc:
+                logger.warning("Failed to fetch article %s: %s", article_url, exc)
+                continue
             if resp.status_code != 200:
                 continue
             post = parse_factcheck_article_html(

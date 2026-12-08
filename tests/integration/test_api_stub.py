@@ -5,10 +5,14 @@ from __future__ import annotations
 from io import BytesIO
 
 import httpx
+import numpy as np
 import pytest
 from PIL import Image
 
+from apps.api.evidence.retrieve import LocalCorpusRetriever
 from apps.api.main import create_app
+from retrieval.build_index import VectorIndex
+from retrieval.embed import HashingDenseEmbedder
 
 
 def _make_png_bytes() -> bytes:
@@ -37,6 +41,14 @@ async def test_verify_empty_corpus_returns_uncertain() -> None:
     app = create_app()
     async with app.router.lifespan_context(app):
         app.state.db_session_factory = None
+        embedder = HashingDenseEmbedder()
+        app.state.retriever = LocalCorpusRetriever(
+            VectorIndex(np.zeros((0, embedder.dim), dtype=np.float32), []),
+            embedder,
+        )
+        empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
+        app.state.factcheck_transport = empty_http
+        app.state.news_transport = empty_http
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             resp = await client.post(
