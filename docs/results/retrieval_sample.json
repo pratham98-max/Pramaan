@@ -1,0 +1,7 @@
+{
+  "support": 2,
+  "backend": "numpy",
+  "recall@1": 1.0,
+  "recall@3": 1.0,
+  "recall@5": 1.0
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "support": 8,
+    "macro_f1": 1.0,
+    "fake_precision": 1.0,
+    "fake_recall": 1.0,
+    "fake_f1": 1.0,
+    "accuracy": 1.0,
+    "confusion_matrix": [
+      [
+        4,
+        0
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "dataset": "casia_v1_sample"
+  }
+]

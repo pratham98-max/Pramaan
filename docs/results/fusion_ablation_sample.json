@@ -1,0 +1,52 @@
+[
+  {
+    "mode": "text_only",
+    "arch": "sklearn_mlp",
+    "support": 12,
+    "macro_f1": 1.0,
+    "fake_recall": 1.0,
+    "ece_calibrated": 0.27432,
+    "delta_vs_best_single_f1": 0.0,
+    "fusion_hurts": false
+  },
+  {
+    "mode": "image_only",
+    "arch": "sklearn_mlp",
+    "support": 12,
+    "macro_f1": 1.0,
+    "fake_recall": 1.0,
+    "ece_calibrated": 0.27432,
+    "delta_vs_best_single_f1": 0.0,
+    "fusion_hurts": false
+  },
+  {
+    "mode": "text_image",
+    "arch": "sklearn_mlp",
+    "support": 12,
+    "macro_f1": 1.0,
+    "fake_recall": 1.0,
+    "ece_calibrated": 0.32055,
+    "delta_vs_best_single_f1": 0.0,
+    "fusion_hurts": false
+  },
+  {
+    "mode": "text_image_meta",
+    "arch": "sklearn_mlp",
+    "support": 12,
+    "macro_f1": 1.0,
+    "fake_recall": 1.0,
+    "ece_calibrated": 0.16455,
+    "delta_vs_best_single_f1": 0.0,
+    "fusion_hurts": false
+  },
+  {
+    "mode": "full_with_evidence",
+    "arch": "sklearn_mlp",
+    "support": 12,
+    "macro_f1": 1.0,
+    "fake_recall": 1.0,
+    "ece_calibrated": 0.20376,
+    "delta_vs_best_single_f1": 0.0,
+    "fusion_hurts": false
+  }
+]

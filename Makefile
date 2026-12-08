@@ -31,7 +31,11 @@ train-text:
 	$(PYTHON) -m ml.text.train --config ml/text/configs/text_$(LANG).yaml
 
 eval:
-	$(PYTHON) -m ml.text.eval && $(PYTHON) -m ml.image.eval_crossdataset && $(PYTHON) -m retrieval.eval_retrieval
+	$(PYTHON) scripts/run_eval_suite.py
+
+package-extension:
+	cd apps/extension && npm run build
+	$(PYTHON) scripts/package_extension.py
 
 index:
 	$(PYTHON) -m retrieval.build_index
