@@ -42,6 +42,30 @@ allowlist:
     - domain: "indianexpress.com"
       name: "The Indian Express"
       languages: ["en"]
+    - domain: "ndtv.com"
+      name: "NDTV"
+      languages: ["en", "hi"]
+    - domain: "timesofindia.indiatimes.com"
+      name: "Times of India"
+      languages: ["en"]
+    - domain: "hindustantimes.com"
+      name: "Hindustan Times"
+      languages: ["en"]
+    - domain: "livemint.com"
+      name: "Mint"
+      languages: ["en"]
+    - domain: "theprint.in"
+      name: "ThePrint"
+      languages: ["en", "hi"]
+    - domain: "scroll.in"
+      name: "Scroll.in"
+      languages: ["en"]
+    - domain: "ptinews.com"
+      name: "PTI News"
+      languages: ["en"]
+    - domain: "bbc.co.uk"
+      name: "BBC UK"
+      languages: ["en"]
     - domain: "lokmat.com"
       name: "Lokmat"
       languages: ["mr"]

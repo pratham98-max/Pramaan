@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from apps.api.core.config import get_settings
 from apps.api.evidence.retrieve import LocalCorpusRetriever
 from apps.api.main import create_app
 from retrieval.build_index import VectorIndex
@@ -33,7 +34,7 @@ async def test_health_endpoint() -> None:
     data = resp.json()
     assert data["status"] == "ok"
     assert data["models_loaded"] is True
-    assert data["use_mm_llm"] is False
+    assert data["use_mm_llm"] is get_settings().use_mm_llm
 
 
 @pytest.mark.asyncio
@@ -49,6 +50,7 @@ async def test_verify_empty_corpus_returns_uncertain() -> None:
         empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
         app.state.factcheck_transport = empty_http
         app.state.news_transport = empty_http
+        app.state.gemini_transport = empty_http
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             resp = await client.post(
@@ -89,6 +91,7 @@ async def test_verify_fetches_public_image_url_and_blocks_ssrf() -> None:
         empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
         app.state.factcheck_transport = empty_http
         app.state.news_transport = empty_http
+        app.state.gemini_transport = empty_http
         app.state.image_transport = httpx.MockTransport(
             lambda _req: httpx.Response(
                 200, content=png_bytes, headers={"content-type": "image/png"}

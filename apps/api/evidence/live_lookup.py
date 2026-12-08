@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
+from typing import Any
 from urllib.parse import urlparse
 
 import httpx
@@ -17,10 +19,69 @@ from apps.api.evidence.retrieve import EvidenceCandidate
 
 GOOGLE_FACTCHECK_ENDPOINT = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
 NEWSAPI_ENDPOINT = "https://newsapi.org/v2/everything"
+_KEYWORD_RE = re.compile(r"\w+", re.UNICODE)
+_QUERY_STOPWORDS = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "that",
+        "this",
+        "with",
+        "from",
+        "are",
+        "was",
+        "were",
+        "has",
+        "have",
+        "had",
+        "not",
+        "but",
+        "today",
+        "news",
+        "video",
+        "photo",
+        "image",
+        "report",
+        "reported",
+        "says",
+        "said",
+        "share",
+        "shared",
+        "claim",
+        "claims",
+        "viral",
+        "after",
+        "before",
+        "near",
+        "over",
+        "into",
+        "about",
+        "update",
+        "latest",
+        "breaking",
+    }
+)
 
 
 def _doc_id_from_url(url: str) -> str:
     return f"live-{hashlib.sha256(url.encode()).hexdigest()[:12]}"
+
+
+def build_search_keywords(text: str, max_terms: int = 6) -> str:
+    """Extract concise non-stopword search keywords suitable for live API queries."""
+    tokens = _KEYWORD_RE.findall(text)
+    selected: list[str] = []
+    seen: set[str] = set()
+    for tok in tokens:
+        lower = tok.lower()
+        if len(lower) < 3 or lower in _QUERY_STOPWORDS or lower in seen:
+            continue
+        seen.add(lower)
+        selected.append(tok)
+        if len(selected) >= max_terms:
+            break
+    return " ".join(selected) if selected else " ".join(text.split())[:120]
 
 
 async def lookup_google_factcheck(
@@ -38,16 +99,25 @@ async def lookup_google_factcheck(
     if not key or not query.strip():
         return []
 
-    params: dict[str, str | int] = {"query": query[:200], "key": key, "pageSize": max_results}
-    if lang:
-        params["languageCode"] = lang
+    kw_query = build_search_keywords(query, max_terms=6)
+    search_terms = [query[:200]]
+    if kw_query and kw_query.lower() != query[:200].strip().lower() and len(query.split()) > 6:
+        search_terms.append(kw_query)
 
+    payload: dict[str, Any] = {}
     try:
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
-            resp = await client.get(GOOGLE_FACTCHECK_ENDPOINT, params=params)
-        if resp.status_code != 200:
-            return []
-        payload = resp.json()
+            for term in search_terms:
+                params: dict[str, str | int] = {"query": term, "key": key, "pageSize": max_results}
+                if lang:
+                    params["languageCode"] = lang
+                resp = await client.get(GOOGLE_FACTCHECK_ENDPOINT, params=params)
+                if resp.status_code != 200:
+                    continue
+                data = resp.json()
+                if isinstance(data, dict) and data.get("claims"):
+                    payload = data
+                    break
     except (httpx.HTTPError, ValueError):
         return []
 
@@ -99,19 +169,22 @@ async def lookup_allowlisted_news(
     if not key or not query.strip():
         return []
 
-    domains = allowlist if allowlist is not None else get_allowlisted_domains()
+    domains = allowlist if allowlist is not None else get_allowlisted_domains(("news_outlets",))
+    if not domains:
+        domains = get_allowlisted_domains()
     if not domains:
         return []
 
+    news_query = build_search_keywords(query, max_terms=6)
     params: dict[str, str | int] = {
-        "q": query[:200],
+        "q": news_query[:200],
         "domains": ",".join(sorted(domains)[:20]),
         "pageSize": max_results,
         "sortBy": "relevancy",
         "apiKey": key,
     }
-    if lang in {"en", "hi", "mr", "ta", "bn"}:
-        params["language"] = lang
+    if lang == "en":
+        params["language"] = "en"
 
     try:
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:

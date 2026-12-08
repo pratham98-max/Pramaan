@@ -36,14 +36,16 @@ class LinkCheckResult:
     reason: str
 
 
-def get_allowlisted_domains() -> set[str]:
+def get_allowlisted_domains(
+    groups: tuple[str, ...] = ("fact_checkers", "news_outlets"),
+) -> set[str]:
     """Read allowlisted fact-checker and news domains from config/sources.yaml."""
     settings = get_settings()
     allowlist = settings.sources_config.get("allowlist", {})
     domains: set[str] = set()
     if not isinstance(allowlist, dict):
         return domains
-    for group in ("fact_checkers", "news_outlets"):
+    for group in groups:
         entries = allowlist.get(group, [])
         if isinstance(entries, list):
             for entry in entries:
