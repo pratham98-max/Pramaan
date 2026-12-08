@@ -1,0 +1,53 @@
+# Allowlisted credible fact-checkers and news domains for evidence retrieval & link validation
+allowlist:
+  fact_checkers:
+    - domain: "boomlive.in"
+      name: "BOOM Live"
+      languages: ["en", "hi", "bn", "mr"]
+    - domain: "marathi.boomlive.in"
+      name: "BOOM Marathi"
+      languages: ["mr"]
+    - domain: "altnews.in"
+      name: "Alt News"
+      languages: ["en", "hi"]
+    - domain: "factly.in"
+      name: "Factly"
+      languages: ["en"]
+    - domain: "newschecker.in"
+      name: "Newschecker"
+      languages: ["en", "hi", "mr", "ta", "bn"]
+    - domain: "vishvasnews.com"
+      name: "Vishvas News"
+      languages: ["en", "hi", "mr", "ta", "bn"]
+    - domain: "factcrescendo.com"
+      name: "Fact Crescendo"
+      languages: ["en", "hi", "mr", "ta", "bn"]
+    - domain: "pib.gov.in"
+      name: "PIB Fact Check"
+      languages: ["en", "hi", "mr", "ta", "bn"]
+
+  news_outlets:
+    - domain: "reuters.com"
+      name: "Reuters"
+      languages: ["en"]
+    - domain: "apnews.com"
+      name: "Associated Press"
+      languages: ["en"]
+    - domain: "bbc.com"
+      name: "BBC News"
+      languages: ["en", "hi", "mr", "ta", "bn"]
+    - domain: "thehindu.com"
+      name: "The Hindu"
+      languages: ["en"]
+    - domain: "indianexpress.com"
+      name: "The Indian Express"
+      languages: ["en"]
+    - domain: "lokmat.com"
+      name: "Lokmat"
+      languages: ["mr"]
+    - domain: "maharashtratimes.com"
+      name: "Maharashtra Times"
+      languages: ["mr"]
+    - domain: "anandabazar.com"
+      name: "Anandabazar Patrika"
+      languages: ["bn"]

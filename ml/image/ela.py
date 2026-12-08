@@ -1,0 +1,107 @@
+"""Error Level Analysis (ELA), perceptual dHash, and EXIF extraction for image forensics."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from io import BytesIO
+
+import numpy as np
+from numpy.typing import NDArray
+from PIL import ExifTags, Image, ImageChops
+
+_TAG_NAMES: dict[int, str] = {tag_id: name for tag_id, name in ExifTags.TAGS.items()}
+
+
+@dataclass(frozen=True)
+class ExifMetadata:
+    """Extracted EXIF metadata fields relevant to provenance and manipulation."""
+
+    date_taken: str | None = None
+    software: str | None = None
+    has_gps: bool = False
+    raw_tags: dict[str, str] = field(default_factory=dict)
+
+
+def parse_exif_datetime(raw_dt: str) -> str | None:
+    """Convert EXIF timestamp ('YYYY:MM:DD HH:MM:SS' or ISO) into ISO-8601 UTC date."""
+    cleaned = raw_dt.strip()
+    for fmt in ("%Y:%m:%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(cleaned[:19], fmt).replace(tzinfo=UTC)
+            return dt.isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def extract_exif_metadata(image_bytes: bytes) -> ExifMetadata:
+    """Extract DateTimeOriginal/DateTime, Software, and GPS presence from image bytes.
+
+    Must be called before stripping EXIF metadata from user uploads.
+    """
+    with Image.open(BytesIO(image_bytes)) as img:
+        exif = img.getexif()
+        if not exif:
+            return ExifMetadata()
+
+        parsed: dict[str, str] = {}
+        has_gps = False
+        for tag_id, value in exif.items():
+            name = _TAG_NAMES.get(int(tag_id), str(tag_id))
+            if name == "GPSInfo":
+                has_gps = True
+                continue
+            parsed[name] = str(value).strip()
+
+        # Check ExifIFD sub-directory (0x8769) where DateTimeOriginal often lives
+        if hasattr(exif, "get_ifd"):
+            exif_ifd = exif.get_ifd(0x8769)
+            for tag_id, value in exif_ifd.items():
+                name = _TAG_NAMES.get(int(tag_id), str(tag_id))
+                parsed[name] = str(value).strip()
+
+    raw_date = (
+        parsed.get("DateTimeOriginal") or parsed.get("DateTimeDigitized") or parsed.get("DateTime")
+    )
+    iso_date = parse_exif_datetime(raw_date) if raw_date else None
+    software = parsed.get("Software") or None
+    return ExifMetadata(date_taken=iso_date, software=software, has_gps=has_gps, raw_tags=parsed)
+
+
+def compute_ela_map(image_bytes: bytes, quality: int = 90) -> NDArray[np.float32]:
+    """Compute Error Level Analysis absolute pixel residual map scaled to [0, 255]."""
+    with Image.open(BytesIO(image_bytes)) as img:
+        rgb = img.convert("RGB")
+        buf = BytesIO()
+        rgb.save(buf, format="JPEG", quality=quality)
+        buf.seek(0)
+        with Image.open(buf) as resaved:
+            diff = ImageChops.difference(rgb, resaved.convert("RGB"))
+            arr = np.asarray(diff, dtype=np.float32)
+    return arr
+
+
+def compute_ela_features(image_bytes: bytes, quality: int = 90) -> dict[str, float]:
+    """Summarize ELA map residuals into tabular features for fusion and baseline models."""
+    arr = compute_ela_map(image_bytes, quality=quality)
+    gray_mag = np.mean(arr, axis=2)
+    return {
+        "ela_mean": round(float(np.mean(gray_mag)), 4),
+        "ela_std": round(float(np.std(gray_mag)), 4),
+        "ela_max": round(float(np.max(gray_mag)), 4),
+        "ela_p95": round(float(np.percentile(gray_mag, 95)), 4),
+    }
+
+
+def compute_dhash(image_bytes: bytes, hash_size: int = 8) -> str:
+    """Compute a 64-bit difference hash (dHash) hex string from image bytes."""
+    with Image.open(BytesIO(image_bytes)) as img:
+        gray = img.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
+        pixels = list(gray.getdata())
+    bits = 0
+    for row in range(hash_size):
+        offset = row * (hash_size + 1)
+        for col in range(hash_size):
+            bits = (bits << 1) | int(pixels[offset + col] > pixels[offset + col + 1])
+    return f"{bits:0{hash_size * hash_size // 4}x}"

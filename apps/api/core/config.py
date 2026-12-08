@@ -1,0 +1,65 @@
+"""Application configuration loaded from environment and YAML config files."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+CONFIG_DIR = REPO_ROOT / "config"
+
+
+def _load_yaml(filename: str) -> dict[str, Any]:
+    path = CONFIG_DIR / filename
+    if not path.exists():
+        return {}
+    with path.open("r", encoding="utf-8") as fh:
+        data = yaml.safe_load(fh)
+    return data if isinstance(data, dict) else {}
+
+
+class Settings(BaseSettings):
+    """Runtime settings for the Pramaan FastAPI application."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    log_level: str = "INFO"
+    database_url: str = "sqlite:///./pramaan.db"
+    use_mm_llm: bool = False
+    hash_salt: str = "pramaan-dev-salt"
+    admin_bearer_token: str = "change_me_local_admin_token"
+    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+
+    max_text_chars: int = Field(default=5000)
+    max_image_bytes: int = Field(default=5 * 1024 * 1024)
+    allowed_image_mime_types: tuple[str, ...] = (
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+    )
+
+    models_config: dict[str, Any] = Field(default_factory=lambda: _load_yaml("models.yaml"))
+    thresholds_config: dict[str, Any] = Field(default_factory=lambda: _load_yaml("thresholds.yaml"))
+    sources_config: dict[str, Any] = Field(default_factory=lambda: _load_yaml("sources.yaml"))
+    languages_config: dict[str, Any] = Field(default_factory=lambda: _load_yaml("languages.yaml"))
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Return configured CORS origin strings."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()

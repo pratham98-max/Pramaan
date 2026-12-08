@@ -1,0 +1,8 @@
+- Never commit secrets. `.env` is gitignored; add new variables to `.env.example` with dummy values.
+- Never log post content, full URLs of user pages, or API keys. Log hashes and ids.
+- API keys (Fact Check Tools, news APIs, Gemini, reverse-image) live only on the backend; never ship them in the extension bundle.
+- Validate and size-limit uploads (images <= 5 MB, jpeg/png/webp only; text <= 5,000 chars). Strip EXIF only after extracting it.
+- Fetching URLs: block private/loopback IPs (SSRF), 5 s timeout, max 5 MB, domain allowlist for evidence.
+- CORS: allow only the extension origin and localhost in dev.
+- Extension permissions: minimum required (`activeTab`, `scripting`, `storage`); no `<all_urls>` host permission without approval.
+- Scraper: public content only; obey robots.txt; rate limit; hash author IDs; never scrape private groups or logged-in-only content.

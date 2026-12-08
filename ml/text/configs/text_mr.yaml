@@ -1,0 +1,19 @@
+# Text training config — Marathi primary (XLM-RoBERTa-base)
+lang: "mr"
+model_name: "xlm-roberta-base"
+baseline_model_name: "bert-base-multilingual-cased"
+seed: 42
+max_length: 256
+batch_size: 16
+learning_rate: 2.0e-5
+num_epochs: 3
+weight_decay: 0.01
+warmup_ratio: 0.1
+fp16: true
+use_class_weights: true
+train_path: "data/samples/text_sample.jsonl"
+val_path: "data/samples/text_sample.jsonl"
+output_dir: "models/text_mr_xlmr"
+results_path: "docs/results/text_mr.json"
+hf_repo_id: ""
+wandb_project: "pramaan-text"

@@ -1,0 +1,469 @@
+import { Flag, FileText, Moon, Search, Sun } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { BranchBreakdown } from "../components/BranchBreakdown";
+import { Button } from "../components/Button";
+import { Card } from "../components/Card";
+import { Dropzone } from "../components/Dropzone";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorState } from "../components/ErrorState";
+import { EvidenceItem } from "../components/EvidenceItem";
+import { FeedbackSheet } from "../components/FeedbackSheet";
+import { HeatmapOverlay } from "../components/HeatmapOverlay";
+import { ImageCompare } from "../components/ImageCompare";
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { ReasonList } from "../components/ReasonList";
+import { ScoreGauge } from "../components/ScoreGauge";
+import { Skeleton } from "../components/Skeleton";
+import { Tabs, type TabOption } from "../components/Tabs";
+import { TextHighlight } from "../components/TextHighlight";
+import { Toast } from "../components/Toast";
+import type { ExtractedPost } from "../content/extractors";
+import { ApiError, type ApiErrorKind, submitFeedback, verifyPost } from "../lib/api";
+import { DEMO_PRESETS, type DemoPreset, MOCK_MISLEADING_RESPONSE } from "../lib/mock";
+import type { FeedbackLabel, SupportedLang, VerifyMeta, VerifyResponse } from "../types/api";
+
+type ViewState = "empty" | "loading" | "result" | "error";
+type ResultTab = "result" | "why" | "sources";
+
+export function Popup() {
+  const { t, i18n } = useTranslation();
+
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+    return "light";
+  });
+  const [uiLang, setUiLang] = useState<SupportedLang>("en");
+  const [postText, setPostText] = useState<string>("");
+  const [postMeta, setPostMeta] = useState<VerifyMeta>({ platform: "manual" });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [viewState, setViewState] = useState<ViewState>("empty");
+  const [activeTab, setActiveTab] = useState<ResultTab>("result");
+  const [result, setResult] = useState<VerifyResponse | null>(null);
+  const [errorKind, setErrorKind] = useState<ApiErrorKind>("unknown");
+  const [feedbackOpen, setFeedbackOpen] = useState<boolean>(false);
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState<boolean>(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const feedbackTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("lang", uiLang);
+    void i18n.changeLanguage(uiLang);
+  }, [uiLang, i18n]);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
+    };
+  }, [imagePreviewUrl]);
+
+  const handleSelectImage = (file: File | null) => {
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setImageFile(file);
+    setImagePreviewUrl(file ? URL.createObjectURL(file) : null);
+  };
+
+  const handleReadCurrentPage = () => {
+    if (typeof chrome === "undefined" || !chrome.tabs?.query) {
+      setToastMsg(t("extract.unavailableToast"));
+      return;
+    }
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tabId = tabs?.[0]?.id;
+      if (tabId === undefined) {
+        setToastMsg(t("extract.unavailableToast"));
+        return;
+      }
+      chrome.tabs.sendMessage(tabId, { type: "PRAMAAN_EXTRACT_POST" }, (resp?: ExtractedPost) => {
+        if (chrome.runtime.lastError || !resp?.text) {
+          setToastMsg(t("extract.unavailableToast"));
+          return;
+        }
+        setPostText(resp.text);
+        setPostMeta(resp.meta);
+        setToastMsg(t("extract.loadedToast"));
+      });
+    });
+  };
+
+  const handleVerify = async (overrideText?: string) => {
+    const candidate = (overrideText ?? postText).trim();
+    if (!candidate) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setViewState("loading");
+    setActiveTab("result");
+
+    try {
+      const response = await verifyPost({
+        text: candidate,
+        image: imageFile,
+        meta: { ...postMeta, ui_lang: uiLang },
+        signal: controller.signal,
+      });
+      setResult(response);
+      setViewState("result");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorKind(err.kind);
+      } else {
+        setErrorKind("unknown");
+      }
+      setViewState("error");
+    }
+  };
+
+  const handleCancel = () => {
+    abortRef.current?.abort();
+    setViewState(result ? "result" : "empty");
+  };
+
+  const handleLoadPreset = (preset: DemoPreset) => {
+    setPostText(preset.sampleText);
+    setResult(preset.response);
+    setActiveTab("result");
+    setViewState("result");
+  };
+
+  const handleCloseFeedback = () => {
+    setFeedbackOpen(false);
+    feedbackTriggerRef.current?.focus();
+  };
+
+  const handleSubmitFeedback = async (label: FeedbackLabel, note: string) => {
+    if (!result) return;
+    if (result.is_stub) {
+      setFeedbackOpen(false);
+      setToastMsg(t("feedback.successToast"));
+      feedbackTriggerRef.current?.focus();
+      return;
+    }
+
+    setFeedbackSubmitting(true);
+    try {
+      await submitFeedback({
+        verification_id: result.verification_id,
+        user_label: label,
+        note: note.trim() || null,
+      });
+      setFeedbackOpen(false);
+      setToastMsg(t("feedback.successToast"));
+      feedbackTriggerRef.current?.focus();
+    } catch {
+      setToastMsg(t("feedback.errorToast"));
+    } finally {
+      setFeedbackSubmitting(false);
+    }
+  };
+
+  const tabs: Array<TabOption<ResultTab>> = [
+    { id: "result", label: t("tabs.result") },
+    { id: "why", label: t("tabs.why") },
+    { id: "sources", label: t("tabs.sources") },
+  ];
+
+  return (
+    <div
+      style={{ backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}
+      className="flex min-h-[600px] w-full min-w-[360px] max-w-[400px] flex-col"
+    >
+      {/* Fixed Header */}
+      <header
+        style={{
+          backgroundColor: "var(--color-surface)",
+          borderColor: "var(--color-border)",
+          padding: "var(--space-3) var(--space-4)",
+        }}
+        className="flex items-center justify-between border-b"
+      >
+        <div className="flex flex-col">
+          <h1
+            style={{
+              fontFamily: "var(--font-serif)",
+              fontSize: "var(--text-h1-size)",
+              lineHeight: "var(--text-h1-lh)",
+            }}
+            className="m-0 font-semibold"
+          >
+            {t("app.name")}
+          </h1>
+          <span style={{ color: "var(--color-text-muted)" }} className="text-xs">
+            {t("app.tagline")}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher value={uiLang} onChange={setUiLang} />
+          <button
+            type="button"
+            aria-label={theme === "dark" ? t("header.themeLight") : t("header.themeDark")}
+            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            style={{
+              backgroundColor: "var(--color-surface-2)",
+              color: "var(--color-text)",
+              borderColor: "var(--color-border)",
+              borderRadius: "var(--radius-sm)",
+            }}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center border"
+          >
+            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+        </div>
+      </header>
+
+      {/* Scrollable Body */}
+      <main
+        style={{ padding: "var(--space-4)", gap: "var(--space-3)" }}
+        className="flex flex-1 flex-col overflow-y-auto"
+      >
+        <Card>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="post-input" className="text-xs font-semibold">
+              {t("input.label")}
+            </label>
+            <button
+              type="button"
+              onClick={handleReadCurrentPage}
+              style={{ color: "var(--color-primary)" }}
+              className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium underline"
+            >
+              <FileText size={12} aria-hidden="true" />
+              <span>{t("input.readPageBtn")}</span>
+            </button>
+          </div>
+          <textarea
+            id="post-input"
+            rows={3}
+            maxLength={5000}
+            value={postText}
+            onChange={(e) => setPostText(e.target.value)}
+            placeholder={t("input.placeholder")}
+            style={{
+              backgroundColor: "var(--color-bg)",
+              color: "var(--color-text)",
+              borderColor: "var(--color-border)",
+              borderRadius: "var(--radius-sm)",
+              padding: "var(--space-3)",
+            }}
+            className="w-full resize-none border text-sm"
+          />
+
+          <Dropzone file={imageFile} previewUrl={imagePreviewUrl} onSelect={handleSelectImage} />
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span style={{ color: "var(--color-text-muted)" }}>
+              {t("input.chars", { count: postText.length })}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {DEMO_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleLoadPreset(preset)}
+                  style={{ color: "var(--color-primary)" }}
+                  className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium underline"
+                >
+                  {t(preset.labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Card>
+
+        {viewState === "empty" ? <EmptyState /> : null}
+
+        {viewState === "loading" ? <Skeleton onCancel={handleCancel} /> : null}
+
+        {viewState === "error" ? (
+          <ErrorState
+            kind={errorKind}
+            onRetry={() => void handleVerify()}
+            onUseMock={() =>
+              handleLoadPreset({
+                id: "misleading",
+                labelKey: "demo.misleading",
+                sampleText: "पुणे येथे आज मोठा flood आला आहे viral video",
+                response: MOCK_MISLEADING_RESPONSE,
+              })
+            }
+          />
+        ) : null}
+
+        {viewState === "result" && result ? (
+          <div aria-live="polite" className="flex flex-col gap-3">
+            <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} />
+
+            {activeTab === "result" ? (
+              <>
+                <Card className="flex flex-col items-center gap-3">
+                  <ScoreGauge score={result.score} band={result.band} />
+                  {result.insufficient_evidence ? (
+                    <p
+                      style={{
+                        backgroundColor: "var(--verdict-uncertain-bg)",
+                        color: "var(--verdict-uncertain)",
+                        borderRadius: "var(--radius-sm)",
+                      }}
+                      className="m-0 w-full px-3 py-2 text-center text-xs font-medium"
+                    >
+                      {t("uncertain.notice")}
+                    </p>
+                  ) : null}
+                  <div
+                    style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}
+                    className="flex w-full items-center justify-between text-xs"
+                  >
+                    <span>{t("meta.detectedLang", { lang: result.detected_lang.toUpperCase() })}</span>
+                    <span>{t("meta.latency", { ms: result.latency_ms })}</span>
+                  </div>
+                </Card>
+
+                <Card>
+                  <h2
+                    style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
+                    className="m-0 mb-2 font-semibold"
+                  >
+                    {t("result.reasonsTitle")}
+                  </h2>
+                  <ReasonList reasons={result.reasons} />
+                  {result.is_stub ? (
+                    <p style={{ color: "var(--color-text-muted)" }} className="m-0 mt-2 text-xs">
+                      {t("result.stubNotice")}
+                    </p>
+                  ) : null}
+                  <div className="mt-3 flex justify-end">
+                    <Button
+                      ref={feedbackTriggerRef}
+                      variant="ghost"
+                      size="sm"
+                      icon={<Flag size={13} />}
+                      onClick={() => setFeedbackOpen(true)}
+                    >
+                      {t("feedback.trigger")}
+                    </Button>
+                  </div>
+                </Card>
+              </>
+            ) : null}
+
+            {activeTab === "why" ? (
+              <>
+                <Card>
+                  <h2
+                    style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
+                    className="m-0 mb-2 font-semibold"
+                  >
+                    {t("why.branchesTitle")}
+                  </h2>
+                  <BranchBreakdown branches={result.branches} />
+                </Card>
+
+                <Card>
+                  <h2
+                    style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
+                    className="m-0 mb-2 font-semibold"
+                  >
+                    {t("why.highlightsTitle")}
+                  </h2>
+                  <TextHighlight
+                    text={postText}
+                    highlights={result.explanations.token_highlights}
+                  />
+                </Card>
+
+                {result.explanations.gradcam_png_base64 ? (
+                  <Card>
+                    <h2
+                      style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
+                      className="m-0 mb-2 font-semibold"
+                    >
+                      {t("heatmap.title")}
+                    </h2>
+                    <HeatmapOverlay
+                      originalUrl={imagePreviewUrl}
+                      overlayBase64={result.explanations.gradcam_png_base64}
+                      altText={result.explanations.gradcam_alt}
+                    />
+                  </Card>
+                ) : null}
+
+                {result.explanations.stale_image_flag && result.explanations.image_compare ? (
+                  <ImageCompare
+                    userImageUrl={imagePreviewUrl}
+                    comparison={result.explanations.image_compare}
+                  />
+                ) : null}
+              </>
+            ) : null}
+
+            {activeTab === "sources" ? (
+              <div className="flex flex-col gap-2">
+                <h2
+                  style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
+                  className="m-0 font-semibold"
+                >
+                  {t("sources.title")}
+                </h2>
+                {result.evidence.length > 0 ? (
+                  result.evidence.map((ev) => <EvidenceItem key={ev.url} item={ev} />)
+                ) : (
+                  <Card>
+                    <p style={{ color: "var(--color-text-muted)" }} className="m-0 text-xs">
+                      {t("sources.empty")}
+                    </p>
+                  </Card>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </main>
+
+      {/* Sticky Footer */}
+      <footer
+        style={{
+          backgroundColor: "var(--color-surface)",
+          borderColor: "var(--color-border)",
+          padding: "var(--space-3) var(--space-4)",
+        }}
+        className="sticky bottom-0 border-t"
+      >
+        <Button
+          variant="primary"
+          className="w-full"
+          disabled={!postText.trim() || viewState === "loading"}
+          icon={<Search size={16} />}
+          onClick={() => void handleVerify()}
+        >
+          {viewState === "loading" ? t("input.verifyingBtn") : t("input.verifyBtn")}
+        </Button>
+      </footer>
+
+      <FeedbackSheet
+        open={feedbackOpen}
+        submitting={feedbackSubmitting}
+        onClose={handleCloseFeedback}
+        onSubmit={(label, note) => void handleSubmitFeedback(label, note)}
+      />
+
+      <Toast message={toastMsg} onDismiss={() => setToastMsg(null)} />
+    </div>
+  );
+}

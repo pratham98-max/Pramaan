@@ -1,0 +1,38 @@
+# Score bands & decision thresholds (mirrored in apps/extension/src/lib/bands.ts)
+bands:
+  credible:
+    min: 80
+    max: 100
+    label: "Credible"
+  likely_credible:
+    min: 60
+    max: 79
+    label: "Likely credible"
+  uncertain:
+    min: 40
+    max: 59
+    label: "Uncertain"
+  likely_false:
+    min: 20
+    max: 39
+    label: "Likely misleading"
+  false:
+    min: 0
+    max: 19
+    label: "Misleading"
+
+evidence_gate:
+  min_evidence_count: 1
+  uncertain_score_cap: 59
+
+stale_image:
+  stale_days: 30
+
+limits:
+  max_text_chars: 5000
+  max_image_bytes: 5242880 # 5 MB
+  allowed_image_mime_types:
+    - "image/jpeg"
+    - "image/png"
+    - "image/webp"
+  fetch_timeout_seconds: 5

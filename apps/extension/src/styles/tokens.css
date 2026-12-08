@@ -1,0 +1,119 @@
+:root {
+  color-scheme: light;
+
+  /* Colors — Light ("warm paper" editorial palette) */
+  --color-bg: #faf7f2;
+  --color-surface: #ffffff;
+  --color-surface-2: #f2eee7;
+  --color-border: #e3ddd2;
+  --color-text: #1b1f24;
+  --color-text-muted: #5b6470;
+  --color-primary: #1f4e8c;
+  --color-primary-hover: #193f72;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #c8791a;
+  --color-focus: #1f4e8c;
+
+  --verdict-credible: #1e7b4f;
+  --verdict-credible-bg: rgba(30, 123, 79, 0.12);
+  --verdict-likely-credible: #5a8f2e;
+  --verdict-likely-credible-bg: rgba(90, 143, 46, 0.12);
+  --verdict-uncertain: #8a6d00;
+  --verdict-uncertain-bg: rgba(138, 109, 0, 0.12);
+  --verdict-likely-false: #c2570c;
+  --verdict-likely-false-bg: rgba(194, 87, 12, 0.12);
+  --verdict-false: #b3261e;
+  --verdict-false-bg: rgba(179, 38, 30, 0.12);
+
+  --color-highlight-risk: #f9d9d4;
+  --color-highlight-safe: #d8eedf;
+
+  /* Typography */
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --line-height-scale: 1;
+
+  --text-display-size: 40px;
+  --text-display-lh: 44px;
+  --text-h1-size: 20px;
+  --text-h1-lh: 28px;
+  --text-h2-size: 16px;
+  --text-h2-lh: 24px;
+  --text-body-size: 14px;
+  --text-body-lh: 22px;
+  --text-small-size: 12px;
+  --text-small-lh: 18px;
+  --text-mono-size: 12px;
+  --text-mono-lh: 18px;
+
+  /* Spacing (4px base scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Shadows */
+  --shadow-1: 0 1px 2px rgb(20 24 30 / 0.08);
+  --shadow-2: 0 6px 20px rgb(20 24 30 / 0.14);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #14161a;
+  --color-surface: #1d2026;
+  --color-surface-2: #262a32;
+  --color-border: #343944;
+  --color-text: #eceff3;
+  --color-text-muted: #a3acb8;
+  --color-primary: #7fb0f0;
+  --color-primary-hover: #6fa3e6;
+  --color-primary-contrast: #0b1220;
+  --color-accent: #e8a24a;
+  --color-focus: #7fb0f0;
+
+  --verdict-credible: #5cc48f;
+  --verdict-credible-bg: rgba(92, 196, 143, 0.14);
+  --verdict-likely-credible: #9ccb68;
+  --verdict-likely-credible-bg: rgba(156, 203, 104, 0.14);
+  --verdict-uncertain: #e0c04a;
+  --verdict-uncertain-bg: rgba(224, 192, 74, 0.14);
+  --verdict-likely-false: #f0924f;
+  --verdict-likely-false-bg: rgba(240, 146, 79, 0.14);
+  --verdict-false: #f28b82;
+  --verdict-false-bg: rgba(242, 139, 130, 0.14);
+
+  --color-highlight-risk: #4a2623;
+  --color-highlight-safe: #1f3a2b;
+
+  /* Dark mode uses borders for elevation; shadows off */
+  --shadow-1: none;
+  --shadow-2: none;
+}
+
+/* Regional scripts get first-class font stacks & 1.15x line-height */
+:lang(mr),
+:lang(hi) {
+  --font-sans: "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
+  --line-height-scale: 1.15;
+}
+
+:lang(ta) {
+  --font-sans: "Noto Sans Tamil", "Inter", system-ui, sans-serif;
+  --line-height-scale: 1.15;
+}
+
+:lang(bn) {
+  --font-sans: "Noto Sans Bengali", "Inter", system-ui, sans-serif;
+  --line-height-scale: 1.15;
+}

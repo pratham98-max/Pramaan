@@ -1,0 +1,917 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Pramaan API",
+    "description": "Multilingual multimodal misinformation verification backend.",
+    "version": "0.1.0-stub"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Check",
+        "description": "Return service health and startup model status.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/verify": {
+      "post": {
+        "tags": [
+          "verify"
+        ],
+        "summary": "Verify Post",
+        "description": "Verify a social-media post across parallel text, image, metadata, and evidence branches.",
+        "operationId": "verify_post_v1_verify_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_verify_post_v1_verify_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/verify/{verification_id}/explain": {
+      "get": {
+        "tags": [
+          "verify"
+        ],
+        "summary": "Get Explanation",
+        "description": "Retrieve cached explanation payload for a verification ID.",
+        "operationId": "get_explanation_v1_verify__verification_id__explain_get",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Verification Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationData"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Submit Feedback",
+        "description": "Persist a user verdict correction into the pending review queue.",
+        "operationId": "submit_feedback_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/feedback": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Feedback",
+        "description": "List submitted feedback items (optionally filtered by status).",
+        "operationId": "list_feedback_v1_admin_feedback_get",
+        "parameters": [
+          {
+            "name": "status_filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status Filter"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminFeedbackItem"
+                  },
+                  "title": "Response List Feedback V1 Admin Feedback Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/feedback/{feedback_id}/review": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Review Feedback",
+        "description": "Approve or reject a pending feedback item.",
+        "operationId": "review_feedback_v1_admin_feedback__feedback_id__review_post",
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Feedback Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminFeedbackItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminFeedbackItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "verification_id": {
+            "type": "string",
+            "title": "Verification Id"
+          },
+          "user_label": {
+            "type": "string",
+            "title": "User Label"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "reviewer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "verification_id",
+          "user_label",
+          "note",
+          "status",
+          "reviewer"
+        ],
+        "title": "AdminFeedbackItem",
+        "description": "Serialized feedback entry for admin review."
+      },
+      "Body_verify_post_v1_verify_post": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Body_verify_post_v1_verify_post"
+      },
+      "BranchScore": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "skipped",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "status",
+          "summary"
+        ],
+        "title": "BranchScore",
+        "description": "Output summary from a single verification branch."
+      },
+      "BranchesOutput": {
+        "properties": {
+          "text": {
+            "$ref": "#/components/schemas/BranchScore"
+          },
+          "image": {
+            "$ref": "#/components/schemas/BranchScore"
+          },
+          "consistency": {
+            "$ref": "#/components/schemas/BranchScore"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/BranchScore"
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/BranchScore"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "image",
+          "consistency",
+          "metadata",
+          "retrieval"
+        ],
+        "title": "BranchesOutput",
+        "description": "All five verification branches returned by the pipeline."
+      },
+      "EvidenceItem": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2083,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Url"
+          },
+          "publisher": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Publisher"
+          },
+          "date": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Date"
+          },
+          "stance": {
+            "type": "string",
+            "enum": [
+              "supports",
+              "contradicts",
+              "related",
+              "unrelated"
+            ],
+            "title": "Stance"
+          },
+          "similarity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Similarity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "publisher",
+          "date",
+          "stance",
+          "similarity"
+        ],
+        "title": "EvidenceItem",
+        "description": "Allowlisted, link-checked credible source item."
+      },
+      "ExplanationData": {
+        "properties": {
+          "token_highlights": {
+            "items": {
+              "$ref": "#/components/schemas/TokenHighlight"
+            },
+            "type": "array",
+            "title": "Token Highlights"
+          },
+          "gradcam_png_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradcam Png Base64"
+          },
+          "gradcam_alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradcam Alt"
+          },
+          "stale_image_flag": {
+            "type": "boolean",
+            "title": "Stale Image Flag",
+            "default": false
+          },
+          "image_compare": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ExplanationData",
+        "description": "Detailed explanation payload revealed in the 'Why?' view."
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "verification_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Verification Id"
+          },
+          "user_label": {
+            "type": "string",
+            "enum": [
+              "credible",
+              "misleading",
+              "uncertain"
+            ],
+            "title": "User Label"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verification_id",
+          "user_label"
+        ],
+        "title": "FeedbackRequest",
+        "description": "Request schema for POST /v1/feedback."
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "feedback_id": {
+            "type": "string",
+            "title": "Feedback Id"
+          },
+          "status": {
+            "type": "string",
+            "const": "pending",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feedback_id",
+          "status"
+        ],
+        "title": "FeedbackResponse",
+        "description": "Response schema for POST /v1/feedback."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "models_loaded": {
+            "type": "boolean",
+            "title": "Models Loaded"
+          },
+          "use_mm_llm": {
+            "type": "boolean",
+            "title": "Use Mm Llm"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "models_loaded",
+          "use_mm_llm"
+        ],
+        "title": "HealthResponse",
+        "description": "Response schema for GET /health."
+      },
+      "ImageComparison": {
+        "properties": {
+          "earlier_url": {
+            "type": "string",
+            "maxLength": 2083,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Earlier Url"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "first_seen_date": {
+            "type": "string",
+            "title": "First Seen Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "earlier_url",
+          "source",
+          "first_seen_date"
+        ],
+        "title": "ImageComparison",
+        "description": "Earlier-seen image match for stale/out-of-context image inspection."
+      },
+      "ReasonItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "match",
+              "mismatch",
+              "clock",
+              "source",
+              "image"
+            ],
+            "title": "Icon"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "icon",
+          "text"
+        ],
+        "title": "ReasonItem",
+        "description": "Plain-language explanation bullet shown on the main result view."
+      },
+      "ReviewActionRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "reviewer": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Reviewer",
+            "default": "admin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ReviewActionRequest",
+        "description": "Payload to approve or reject a feedback item."
+      },
+      "TokenHighlight": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "weight": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Weight"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "weight",
+          "start",
+          "end"
+        ],
+        "title": "TokenHighlight",
+        "description": "Token-level text attribution span for SHAP/LIME rendering."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerifyResponse": {
+        "properties": {
+          "verification_id": {
+            "type": "string",
+            "title": "Verification Id"
+          },
+          "detected_lang": {
+            "type": "string",
+            "enum": [
+              "en",
+              "mr",
+              "hi",
+              "ta",
+              "bn"
+            ],
+            "title": "Detected Lang"
+          },
+          "score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "credible",
+              "likely_credible",
+              "uncertain",
+              "likely_false",
+              "false"
+            ],
+            "title": "Band"
+          },
+          "insufficient_evidence": {
+            "type": "boolean",
+            "title": "Insufficient Evidence",
+            "default": false
+          },
+          "branches": {
+            "$ref": "#/components/schemas/BranchesOutput"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonItem"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Reasons"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "explanations": {
+            "$ref": "#/components/schemas/ExplanationData"
+          },
+          "model_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Model Versions"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Latency Ms"
+          },
+          "is_stub": {
+            "type": "boolean",
+            "title": "Is Stub",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "verification_id",
+          "detected_lang",
+          "score",
+          "band",
+          "branches",
+          "reasons",
+          "model_versions",
+          "latency_ms"
+        ],
+        "title": "VerifyResponse",
+        "description": "Response schema for POST /v1/verify (PRD FR2)."
+      }
+    }
+  }
+}
