@@ -27,6 +27,62 @@ import type { FeedbackLabel, SupportedLang, VerifyMeta, VerifyResponse } from ".
 type ViewState = "empty" | "loading" | "result" | "error";
 type ResultTab = "result" | "why" | "sources";
 
+const MAX_AUTO_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+async function tryLoadImageFromUrl(imageUrl: string): Promise<File | null> {
+  try {
+    const resp = await fetch(imageUrl, { mode: "cors" });
+    if (!resp.ok) return null;
+    const rawType = (resp.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const blob = await resp.blob();
+    const mimeType = ALLOWED_IMAGE_MIME_TYPES.has(rawType) ? rawType : blob.type;
+    if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType) || blob.size === 0 || blob.size > MAX_AUTO_IMAGE_BYTES) {
+      return null;
+    }
+    const ext = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
+    return new File([blob], `page-image.${ext}`, { type: mimeType });
+  } catch {
+    return null;
+  }
+}
+
+function sendExtractMessage(tabId: number): Promise<ExtractedPost | null> {
+  return new Promise((resolve) => {
+    chrome.tabs.sendMessage(tabId, { type: "PRAMAAN_EXTRACT_POST" }, (resp?: ExtractedPost) => {
+      if (chrome.runtime.lastError || !resp) {
+        resolve(null);
+        return;
+      }
+      resolve(resp);
+    });
+  });
+}
+
+async function extractFromActiveTab(tabId: number): Promise<ExtractedPost | null> {
+  const existing = await sendExtractMessage(tabId);
+  if (existing) return existing;
+  if (!chrome.scripting?.executeScript) return null;
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ["content.js"],
+    });
+    return await sendExtractMessage(tabId);
+  } catch {
+    return null;
+  }
+}
+
+function formatImageHostLabel(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
+
 export function Popup() {
   const { t, i18n } = useTranslation();
 
@@ -41,6 +97,7 @@ export function Popup() {
   const [postMeta, setPostMeta] = useState<VerifyMeta>({ platform: "manual" });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [extractedImageUrl, setExtractedImageUrl] = useState<string | null>(null);
   const [viewState, setViewState] = useState<ViewState>("empty");
   const [activeTab, setActiveTab] = useState<ResultTab>("result");
   const [result, setResult] = useState<VerifyResponse | null>(null);
@@ -75,32 +132,15 @@ export function Popup() {
     }
     setImageFile(file);
     setImagePreviewUrl(file ? URL.createObjectURL(file) : null);
+    setExtractedImageUrl(null);
   };
 
-  const handleReadCurrentPage = () => {
-    if (typeof chrome === "undefined" || !chrome.tabs?.query) {
-      setToastMsg(t("extract.unavailableToast"));
-      return;
-    }
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const tabId = tabs?.[0]?.id;
-      if (tabId === undefined) {
-        setToastMsg(t("extract.unavailableToast"));
-        return;
-      }
-      chrome.tabs.sendMessage(tabId, { type: "PRAMAAN_EXTRACT_POST" }, (resp?: ExtractedPost) => {
-        if (chrome.runtime.lastError || !resp?.text) {
-          setToastMsg(t("extract.unavailableToast"));
-          return;
-        }
-        setPostText(resp.text);
-        setPostMeta(resp.meta);
-        setToastMsg(t("extract.loadedToast"));
-      });
-    });
-  };
-
-  const handleVerify = async (overrideText?: string) => {
+  const runVerification = async (
+    overrideText?: string,
+    overrideFile?: File | null,
+    overrideImageUrl?: string | null,
+    overrideMeta?: VerifyMeta
+  ) => {
     const candidate = (overrideText ?? postText).trim();
     if (!candidate) return;
 
@@ -111,11 +151,18 @@ export function Popup() {
     setViewState("loading");
     setActiveTab("result");
 
+    const fileToSend = overrideFile !== undefined ? overrideFile : imageFile;
+    const urlToSend = fileToSend
+      ? null
+      : (overrideImageUrl !== undefined ? overrideImageUrl : extractedImageUrl);
+    const metaToSend = overrideMeta ?? postMeta;
+
     try {
       const response = await verifyPost({
         text: candidate,
-        image: imageFile,
-        meta: { ...postMeta, ui_lang: uiLang },
+        image: fileToSend,
+        imageUrl: urlToSend,
+        meta: { ...metaToSend, ui_lang: uiLang },
         signal: controller.signal,
       });
       setResult(response);
@@ -128,6 +175,76 @@ export function Popup() {
       }
       setViewState("error");
     }
+  };
+
+  const readCurrentPage = async (autoVerify: boolean) => {
+    if (typeof chrome === "undefined" || !chrome.tabs?.query) {
+      if (!autoVerify) {
+        setToastMsg(t("extract.unavailableToast"));
+      }
+      return;
+    }
+    const tabs = await new Promise<chrome.tabs.Tab[]>((resolve) => {
+      chrome.tabs.query({ active: true, currentWindow: true }, (found) => resolve(found ?? []));
+    });
+    const active = tabs[0];
+    const tabId = active?.id;
+    const tabUrl = active?.url ?? "";
+    if (tabId === undefined || !/^https?:\/\//i.test(tabUrl)) {
+      if (!autoVerify) {
+        setToastMsg(t("extract.unavailableToast"));
+      }
+      return;
+    }
+    if (autoVerify && /^https?:\/\/(localhost|127\.0\.0\.1):8000\b/i.test(tabUrl)) {
+      return;
+    }
+
+    const resp = await extractFromActiveTab(tabId);
+    if (!resp?.text?.trim()) {
+      if (!autoVerify) {
+        setToastMsg(t("extract.unavailableToast"));
+      }
+      return;
+    }
+
+    setPostText(resp.text);
+    setPostMeta(resp.meta);
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setImageFile(null);
+    setImagePreviewUrl(null);
+
+    const primaryImageUrl = resp.imageUrls?.[0] ?? null;
+    let loadedFile: File | null = null;
+    if (primaryImageUrl) {
+      setExtractedImageUrl(primaryImageUrl);
+      loadedFile = await tryLoadImageFromUrl(primaryImageUrl);
+      if (loadedFile) {
+        setImageFile(loadedFile);
+        setImagePreviewUrl(URL.createObjectURL(loadedFile));
+      }
+    } else {
+      setExtractedImageUrl(null);
+    }
+
+    if (autoVerify && resp.text.trim().length >= 20) {
+      await runVerification(resp.text, loadedFile, loadedFile ? null : primaryImageUrl, resp.meta);
+    } else {
+      setToastMsg(t("extract.loadedToast"));
+    }
+  };
+
+  const autoReadRef = useRef(readCurrentPage);
+  autoReadRef.current = readCurrentPage;
+
+  useEffect(() => {
+    void autoReadRef.current(true);
+  }, []);
+
+  const handleVerify = async () => {
+    await runVerification();
   };
 
   const handleCancel = () => {
@@ -240,7 +357,7 @@ export function Popup() {
             </label>
             <button
               type="button"
-              onClick={handleReadCurrentPage}
+              onClick={() => void readCurrentPage(false)}
               style={{ color: "var(--color-primary)" }}
               className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium underline"
             >
@@ -265,7 +382,12 @@ export function Popup() {
             className="w-full resize-none border text-sm"
           />
 
-          <Dropzone file={imageFile} previewUrl={imagePreviewUrl} onSelect={handleSelectImage} />
+          <Dropzone
+            file={imageFile}
+            previewUrl={imagePreviewUrl ?? extractedImageUrl}
+            previewLabel={formatImageHostLabel(extractedImageUrl)}
+            onSelect={handleSelectImage}
+          />
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span style={{ color: "var(--color-text-muted)" }}>
@@ -397,7 +519,7 @@ export function Popup() {
                       {t("heatmap.title")}
                     </h2>
                     <HeatmapOverlay
-                      originalUrl={imagePreviewUrl}
+                      originalUrl={imagePreviewUrl ?? extractedImageUrl}
                       overlayBase64={result.explanations.gradcam_png_base64}
                       altText={result.explanations.gradcam_alt}
                     />
@@ -406,7 +528,7 @@ export function Popup() {
 
                 {result.explanations.stale_image_flag && result.explanations.image_compare ? (
                   <ImageCompare
-                    userImageUrl={imagePreviewUrl}
+                    userImageUrl={imagePreviewUrl ?? extractedImageUrl}
                     comparison={result.explanations.image_compare}
                   />
                 ) : null}

@@ -56,4 +56,23 @@ describe("content script DOM extractors", () => {
     expect(extracted.text).toBe("Official Metro Notice. Sunday schedule updated.");
     expect(extracted.imageUrls).toEqual(["https://news.example/img.png"]);
   });
+
+  it("extracts article paragraphs and resolves relative hero image while filtering logos", () => {
+    const doc = new DOMParser().parseFromString(
+      `<html><head><title>City Flood Update</title></head><body>
+        <article>
+          <h1>City Flood Update</h1>
+          <img src="/assets/site-logo.png" />
+          <img src="/uploads/flood-photo.jpg" />
+          <p>Heavy monsoon rainfall disrupted suburban rail services across Mumbai on Tuesday morning.</p>
+        </article>
+      </body></html>`,
+      "text/html"
+    );
+
+    const extracted = extractFromDocument(doc, "https://dailynews.example/mumbai-rain");
+    expect(extracted.text).toContain("City Flood Update.");
+    expect(extracted.text).toContain("Heavy monsoon rainfall disrupted suburban rail services");
+    expect(extracted.imageUrls).toEqual(["https://dailynews.example/uploads/flood-photo.jpg"]);
+  });
 });

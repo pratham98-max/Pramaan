@@ -1,13 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HeatmapOverlay } from "../components/HeatmapOverlay";
 import i18n from "../i18n";
+import { MOCK_MISLEADING_RESPONSE } from "../lib/mock";
 import { Popup } from "./Popup";
 
 describe("Popup Phase 8 full UI", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, "chrome");
+    vi.restoreAllMocks();
   });
   it("renders empty state, loads demo presets, opens feedback sheet, and closes on Esc", () => {
     render(<Popup />);
@@ -62,5 +68,63 @@ describe("Popup Phase 8 full UI", () => {
     expect(screen.getByText("Attention concentrated in upper-left")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Show original"));
     expect(screen.getByText("Show heatmap")).toBeInTheDocument();
+  });
+
+  it("auto-injects content script, fetches article + image_url, and verifies on popup open", async () => {
+    let injected = false;
+    const executeScript = vi.fn(async () => {
+      injected = true;
+      return [];
+    });
+    const sendMessage = vi.fn(
+      (_tabId: number, _msg: unknown, callback: (resp?: unknown) => void) => {
+        if (!injected) {
+          mockChrome.runtime.lastError = { message: "No listener" };
+          callback(undefined);
+          mockChrome.runtime.lastError = undefined;
+          return;
+        }
+        callback({
+          text: "Breaking flood alert reported near Pune highway bridge today.",
+          imageUrls: ["https://news.example/hero.jpg"],
+          meta: { source_url: "https://news.example/pune", platform: "web" },
+        });
+      }
+    );
+    const mockChrome = {
+      runtime: { lastError: undefined as { message: string } | undefined },
+      tabs: {
+        query: vi.fn((_q: unknown, cb: (tabs: Array<{ id: number; url: string }>) => void) =>
+          cb([{ id: 7, url: "https://news.example/pune" }])
+        ),
+        sendMessage,
+      },
+      scripting: { executeScript },
+    };
+    Object.defineProperty(globalThis, "chrome", { value: mockChrome, configurable: true });
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : "";
+      if (url === "https://news.example/hero.jpg") {
+        throw new TypeError("CORS blocked in browser");
+      }
+      return new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(<Popup />);
+
+    await waitFor(() => {
+      expect(executeScript).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Likely misleading")).toBeInTheDocument();
+    });
+
+    const verifyCall = fetchSpy.mock.calls.find(([u]) => String(u).includes("/v1/verify"));
+    expect(verifyCall).toBeDefined();
+    const body = verifyCall?.[1]?.body;
+    expect(body).toBeInstanceOf(FormData);
+    expect((body as FormData).get("image_url")).toBe("https://news.example/hero.jpg");
   });
 });
