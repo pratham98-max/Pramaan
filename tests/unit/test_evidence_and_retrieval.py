@@ -16,6 +16,7 @@ from apps.api.evidence.link_check import (
     validate_evidence_url,
 )
 from apps.api.evidence.live_lookup import (
+    build_search_keywords,
     dedupe_candidates,
     lookup_allowlisted_news,
     lookup_google_factcheck,
@@ -113,6 +114,25 @@ def test_claim_extract_and_stance() -> None:
             "Official press release confirmed Sunday metro timetable",
         )
         == "supports"
+    )
+    assert (
+        stance.classify(
+            "India launches satellite Sriharikota spaceport today",
+            "Video shows fake riot in India today",
+            verdict_hint="False",
+        )
+        == "unrelated"
+    )
+    assert (
+        stance.classify(
+            "Reserve Bank keeps repo rate steady at meeting",
+            "Reserve Bank keeps policy repo rate unchanged after monetary policy meeting",
+            source_type="news_api",
+        )
+        == "supports"
+    )
+    assert "India launches" in build_search_keywords(
+        "India launches the new space satellite from Sriharikota today", max_terms=6
     )
     assert stance.classify("Apple harvest rises", "Ocean tide levels in Pacific") == "unrelated"
 
@@ -258,8 +278,8 @@ async def test_mm_verifier_flagged_and_cannot_inject_urls() -> None:
         )
     ]
 
-    # Disabled by default (USE_MM_LLM=false)
-    disabled_res = await verify_with_mm_llm("Pune flood viral", evidence)
+    # Disabled when USE_MM_LLM=false
+    disabled_res = await verify_with_mm_llm("Pune flood viral", evidence, use_mm_llm=False)
     assert disabled_res is None
 
     def _gemini_handler(request: httpx.Request) -> httpx.Response:

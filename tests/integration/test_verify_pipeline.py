@@ -115,6 +115,7 @@ async def test_four_required_pipeline_scenarios(tmp_path: Path) -> None:
             empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
             app.state.factcheck_transport = empty_http
             app.state.news_transport = empty_http
+            app.state.gemini_transport = empty_http
             app.state.require_public_dns = False
 
             transport = httpx.ASGITransport(app=app)
@@ -239,6 +240,7 @@ async def test_rate_limiter_enforces_429() -> None:
         empty_http = httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
         app.state.factcheck_transport = empty_http
         app.state.news_transport = empty_http
+        app.state.gemini_transport = empty_http
         app.state.rate_limiter = SlidingWindowRateLimiter(max_requests=2, window_seconds=60)
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

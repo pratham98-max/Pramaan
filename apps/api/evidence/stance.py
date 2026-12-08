@@ -41,6 +41,63 @@ _SUPPORT_MARKERS = (
     "सही",
 )
 _WORD_RE = re.compile(r"\w+", re.UNICODE)
+_STANCE_STOPWORDS = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "that",
+        "this",
+        "with",
+        "from",
+        "are",
+        "was",
+        "were",
+        "has",
+        "have",
+        "had",
+        "not",
+        "but",
+        "you",
+        "your",
+        "today",
+        "news",
+        "video",
+        "photo",
+        "image",
+        "report",
+        "reported",
+        "says",
+        "said",
+        "share",
+        "shared",
+        "claim",
+        "claims",
+        "viral",
+        "india",
+        "after",
+        "before",
+        "near",
+        "over",
+        "into",
+        "about",
+        "here",
+        "what",
+        "when",
+        "where",
+        "who",
+        "how",
+        "new",
+    }
+)
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {
+        t.lower()
+        for t in _WORD_RE.findall(text)
+        if len(t) > 2 and t.lower() not in _STANCE_STOPWORDS
+    }
 
 
 class StanceClassifier(Protocol):
@@ -51,6 +108,7 @@ class StanceClassifier(Protocol):
         claim: str,
         evidence_text: str,
         verdict_hint: str | None = None,
+        source_type: str = "corpus",
     ) -> EvidenceStance:
         """Predict stance of `evidence_text` toward `claim`."""
         ...
@@ -64,13 +122,17 @@ class LexicalStanceClassifier:
         claim: str,
         evidence_text: str,
         verdict_hint: str | None = None,
+        source_type: str = "corpus",
     ) -> EvidenceStance:
         """Classify stance without downloading large NLI weights."""
-        claim_tokens = {t.lower() for t in _WORD_RE.findall(claim) if len(t) > 2}
-        ev_tokens = {t.lower() for t in _WORD_RE.findall(evidence_text) if len(t) > 2}
-        overlap = (len(claim_tokens & ev_tokens) / max(1, len(claim_tokens))) if claim_tokens else 0
+        claim_tokens = _content_tokens(claim)
+        ev_tokens = _content_tokens(evidence_text)
+        shared = claim_tokens & ev_tokens
+        overlap = (len(shared) / max(1, len(claim_tokens))) if claim_tokens else 0.0
 
-        if overlap < 0.12:
+        if overlap < 0.22:
+            return "unrelated"
+        if len(claim_tokens) >= 5 and len(shared) < 2:
             return "unrelated"
 
         combined_hint = f"{verdict_hint or ''} {evidence_text}".lower()
@@ -79,6 +141,8 @@ class LexicalStanceClassifier:
         if any(m in combined_hint for m in _REFUTE_MARKERS):
             return "contradicts"
         if any(m in combined_hint for m in _SUPPORT_MARKERS) and overlap >= 0.25:
+            return "supports"
+        if source_type == "news_api" and not verdict_hint and overlap >= 0.25:
             return "supports"
         return "related"
 
@@ -96,9 +160,10 @@ class NLIStanceClassifier:
         claim: str,
         evidence_text: str,
         verdict_hint: str | None = None,
+        source_type: str = "corpus",
     ) -> EvidenceStance:
         """Classify claim vs evidence using multilingual XNLI entailment."""
-        del verdict_hint
+        del verdict_hint, source_type
         labels = ["supports the claim", "contradicts the claim", "unrelated to the claim"]
         out = self._pipe(evidence_text, candidate_labels=labels, hypothesis_template="{}: " + claim)
         top_label = str(out["labels"][0])

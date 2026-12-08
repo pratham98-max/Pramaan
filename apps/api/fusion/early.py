@@ -41,15 +41,19 @@ def combine_branch_results(
 
     if contradicts_cnt > 0 and contradicts_cnt >= supports_cnt:
         retrieval_score = max(0.08, 0.25 - 0.05 * contradicts_cnt)
+        retrieval_weight = 0.35
         retrieval_summary = f"Contradicted by {contradicts_cnt} allowlisted source(s)"
     elif supports_cnt > 0:
         retrieval_score = min(0.95, 0.78 + 0.06 * supports_cnt)
+        retrieval_weight = 0.35
         retrieval_summary = f"Supported by {supports_cnt} allowlisted source(s)"
     elif related_cnt > 0:
         retrieval_score = 0.58
+        retrieval_weight = 0.30
         retrieval_summary = f"Related context in {related_cnt} source(s)"
     else:
-        retrieval_score = 0.15
+        retrieval_score = 0.50
+        retrieval_weight = 0.10
         retrieval_summary = "No matching allowlisted evidence found"
 
     weighted_sum = 0.0
@@ -59,7 +63,7 @@ def combine_branch_results(
         (image_res.score, 0.15, image_res.status),
         (consistency_res.score, 0.15, consistency_res.status),
         (metadata_res.score, 0.10, metadata_res.status),
-        (retrieval_score, 0.35, "ok"),
+        (retrieval_score, retrieval_weight, "ok"),
     ]
     for val, weight, status in components:
         if status == "ok":
@@ -67,6 +71,16 @@ def combine_branch_results(
             total_w += weight
 
     p_credible = (weighted_sum / total_w) if total_w > 0 else 0.5
+
+    if mm_output is not None:
+        if (
+            mm_output.supported == "supported"
+            and mm_output.confidence >= 0.7
+            and contradicts_cnt == 0
+        ):
+            p_credible = max(p_credible, 0.5 * p_credible + 0.5 * mm_output.confidence)
+        elif mm_output.supported == "contradicted" and mm_output.confidence >= 0.7:
+            p_credible = min(p_credible, 0.35)
 
     if stale_result.stale_image_flag:
         p_credible = min(p_credible, 0.28)
@@ -98,15 +112,19 @@ def combine_branch_results(
         flags.append("IMAGE_MANIPULATION")
 
     if text_res.status == "ok":
-        if text_res.score <= 0.42:
+        if (text_res.score <= 0.42 and supports_cnt == 0) or text_res.score <= 0.30:
             flags.append("TEXT_RISK")
         elif text_res.score >= 0.68:
             flags.append("TEXT_CREDIBLE")
 
     prelim_score, _ = score_to_band(p_credible, insufficient_evidence=insufficient)
-    if mm_output is not None and detect_classifier_disagreement(prelim_score, mm_output):
-        flags.append("MM_LLM_DISAGREEMENT")
-        insufficient = True
+    if mm_output is not None:
+        if mm_output.cited_doc_ids or mm_output.supported != "insufficient":
+            flags.append("MM_LLM_VERIFIED")
+            details["MM_LLM_VERIFIED"] = mm_output.rationale[:500]
+        if detect_classifier_disagreement(prelim_score, mm_output):
+            flags.append("MM_LLM_DISAGREEMENT")
+            insufficient = True
 
     final_score, final_band = score_to_band(p_credible, insufficient_evidence=insufficient)
     return CombinedVerdict(

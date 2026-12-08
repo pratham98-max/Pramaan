@@ -8,7 +8,12 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from apps.api.branches.base import BranchResult
+from apps.api.evidence.reverse_image import StaleImageResult
 from apps.api.fusion.calibrate import score_to_band
+from apps.api.fusion.early import combine_branch_results
+from apps.api.llm.mm_verifier import MMVerifierOutput
+from apps.api.schemas.verify import EvidenceItem
 from ml.fusion.ablations import render_ablation_markdown, run_ablation_suite
 from ml.fusion.build_features import (
     FeatureBundle,
@@ -149,3 +154,58 @@ def test_pytorch_fusion_when_torch_installed() -> None:
     )
     assert early_res.arch == "early_mlp"
     assert cross_res.arch == "cross_attention"
+
+
+def test_early_fusion_neutral_no_evidence_and_mm_llm_support() -> None:
+    empty_verdict = combine_branch_results(
+        text_res=BranchResult(score=0.47, status="ok", summary="Neutral"),
+        image_res=BranchResult(score=0.0, status="skipped", summary="No image"),
+        consistency_res=BranchResult(score=0.0, status="skipped", summary="No image"),
+        metadata_res=BranchResult(score=0.85, status="ok", summary="Allowlisted"),
+        evidence=[],
+        stale_result=StaleImageResult(
+            stale_image_flag=False,
+            reason_code=None,
+            days_older=None,
+            earliest_seen_date=None,
+            earliest_match=None,
+        ),
+    )
+    assert empty_verdict.retrieval_score == 0.5
+    assert empty_verdict.insufficient_evidence is True
+    assert empty_verdict.score >= 50
+
+    ev = [
+        EvidenceItem(
+            title="The Hindu confirms satellite launch",
+            url="https://www.thehindu.com/sci-tech/test",
+            publisher="The Hindu",
+            date="2026-12-01",
+            stance="supports",
+            similarity=0.8,
+        )
+    ]
+    supported_verdict = combine_branch_results(
+        text_res=BranchResult(score=0.47, status="ok", summary="Uncertain baseline"),
+        image_res=BranchResult(score=0.0, status="skipped", summary="No image"),
+        consistency_res=BranchResult(score=0.0, status="skipped", summary="No image"),
+        metadata_res=BranchResult(score=0.85, status="ok", summary="Allowlisted"),
+        evidence=ev,
+        stale_result=StaleImageResult(
+            stale_image_flag=False,
+            reason_code=None,
+            days_older=None,
+            earliest_seen_date=None,
+            earliest_match=None,
+        ),
+        mm_output=MMVerifierOutput(
+            claim="Satellite launched",
+            supported="supported",
+            confidence=0.95,
+            rationale="Confirmed by The Hindu.",
+            cited_doc_ids=["ev-0"],
+        ),
+    )
+    assert supported_verdict.band in {"likely_credible", "credible"}
+    assert "MM_LLM_VERIFIED" in supported_verdict.reason_flags
+    assert "TEXT_RISK" not in supported_verdict.reason_flags

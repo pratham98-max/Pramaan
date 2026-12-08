@@ -77,7 +77,7 @@ async def _gather_evidence(
     claims: list[str],
     lang: SupportedLang,
     text: str,
-) -> list[EvidenceItem]:
+) -> tuple[list[EvidenceItem], list[EvidenceCandidate]]:
     query = claims[0] if claims else text[:200]
     retriever = getattr(request.app.state, "retriever", None)
     stance_clf = getattr(request.app.state, "stance_classifier", None)
@@ -101,11 +101,14 @@ async def _gather_evidence(
     candidates: list[EvidenceCandidate] = []
     for batch in ev_batches:
         if isinstance(batch, list):
-            candidates.extend(batch)
+            for cand in batch:
+                if cand.source_type == "corpus" and cand.similarity < 0.25:
+                    continue
+                candidates.append(cand)
 
     deduped = dedupe_candidates(candidates)[:6]
     if not deduped:
-        return []
+        return [], []
 
     if skip_link_http:
         valid_candidates = deduped
@@ -128,14 +131,22 @@ async def _gather_evidence(
         ]
 
     items: list[EvidenceItem] = []
+    retained: list[EvidenceCandidate] = []
     for cand in valid_candidates[:5]:
+        ev_text = f"{cand.title} {cand.snippet}".strip()
         stance = (
-            stance_clf.classify(query, cand.snippet, verdict_hint=cand.verdict_hint)
+            stance_clf.classify(
+                query,
+                ev_text,
+                verdict_hint=cand.verdict_hint,
+                source_type=cand.source_type,
+            )
             if stance_clf is not None
             else "related"
         )
         if stance == "unrelated":
             continue
+        retained.append(cand)
         items.append(
             EvidenceItem(
                 title=cand.title,
@@ -146,7 +157,7 @@ async def _gather_evidence(
                 similarity=cand.similarity,
             )
         )
-    return items
+    return items, retained
 
 
 async def _gather_reverse_matches(
@@ -352,7 +363,10 @@ async def verify_post(
     image_res = _safe_branch_result(img_raw, "Image")
     cons_res = _safe_branch_result(cons_raw, "Consistency")
     meta_res = _safe_branch_result(meta_raw, "Metadata")
-    evidence_items: list[EvidenceItem] = ev_raw if isinstance(ev_raw, list) else []
+    if isinstance(ev_raw, tuple) and len(ev_raw) == 2:
+        evidence_items, mm_candidates = ev_raw
+    else:
+        evidence_items, mm_candidates = [], []
     rev_matches: list[ReverseImageMatch] = rev_raw if isinstance(rev_raw, list) else []
 
     stale_res = evaluate_stale_image(
@@ -361,19 +375,7 @@ async def verify_post(
         matches=rev_matches,
     )
 
-    # Optional evidence-grounded MM-LLM verifier (off by default)
-    mm_candidates = [
-        EvidenceCandidate(
-            doc_id=f"ev-{i}",
-            title=ev.title,
-            url=str(ev.url),
-            publisher=ev.publisher,
-            date=ev.date,
-            snippet=ev.title,
-            similarity=ev.similarity,
-        )
-        for i, ev in enumerate(evidence_items)
-    ]
+    # Evidence-grounded MM-LLM verifier (controlled by USE_MM_LLM)
     mm_output = await verify_with_mm_llm(
         normalized_text,
         mm_candidates,

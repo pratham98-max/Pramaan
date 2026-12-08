@@ -119,6 +119,17 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "তথ্য যাচাই ও মডেলের ফলাফলে ভিন্নতা রয়েছে; সতর্ক থাকুন।",
         },
     ),
+    "MM_LLM_VERIFIED": ReasonTemplate(
+        code="MM_LLM_VERIFIED",
+        icon="source",
+        messages={
+            "en": "AI verifier cross-checked the claim against retrieved sources.",
+            "mr": "AI तपासणीने मिळालेल्या स्रोतांशी दाव्याची पडताळणी केली आहे.",
+            "hi": "AI सत्यापनकर्ता ने प्राप्त स्रोतों से दावे की जांच की है।",
+            "ta": "கிடைத்த ஆதாரங்களுடன் AI சரிபார்ப்பாளர் கூற்றை ஒப்பிட்டுப் பார்த்தார்.",
+            "bn": "AI যাচাইকারী প্রাপ্ত উৎসের সাথে দাবিটি মিলিয়ে দেখেছে।",
+        },
+    ),
 }
 
 
