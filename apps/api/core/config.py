@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -61,5 +62,21 @@ class Settings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return cached application settings instance."""
+    """Return cached application settings instance after loading .env defaults."""
+    _load_dotenv_if_present()
     return Settings()
+
+
+def _load_dotenv_if_present() -> None:
+    env_path = REPO_ROOT / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, value = stripped.split("=", 1)
+        clean_key = key.strip()
+        clean_val = value.strip().strip('"').strip("'")
+        if clean_key and clean_val:
+            os.environ.setdefault(clean_key, clean_val)

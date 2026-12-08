@@ -30,6 +30,7 @@ from scraper.sources.factcheck_sites import (
     parse_altnews_listing_html,
     parse_boom_listing_html,
     parse_factcheck_article_html,
+    parse_vishvas_listing_html,
 )
 from scraper.sources.mastodon_bluesky import parse_mastodon_statuses
 from scraper.sources.reddit import parse_reddit_listing
@@ -297,3 +298,28 @@ def test_cohens_kappa_and_social_adapters(tmp_path: Path) -> None:
     sample_file = prepare_sample_datasets(tmp_path / "samples")
     assert sample_file.exists()
     assert len(sample_file.read_text(encoding="utf-8").splitlines()) == 10
+
+
+def test_parse_vishvas_listing_and_crawl_error_resilience() -> None:
+    html = (
+        '<a href="/marathi/viral/fact-check-test-claim-123/">Claim</a>'
+        '<a href="/marathi/author/editor/">Author</a>'
+    )
+    urls = parse_vishvas_listing_html(html, "https://vishvas-fixture.invalid/marathi/")
+    assert urls == ["https://vishvas-fixture.invalid/marathi/viral/fact-check-test-claim-123/"]
+
+    def _fail_handler(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("DNS failed")
+
+    class _NoSleepLimiter(RateLimiter):
+        def wait(self, url: str) -> None:
+            return None
+
+    site = SiteConfig(
+        platform="vishvas_marathi",
+        listing_url="https://unreachable.invalid/marathi/",
+        default_lang="mr",
+        listing_parser=parse_vishvas_listing_html,
+    )
+    with httpx.Client(transport=httpx.MockTransport(_fail_handler)) as client:
+        assert crawl_site(site, client=client, rate_limiter=_NoSleepLimiter()) == []
