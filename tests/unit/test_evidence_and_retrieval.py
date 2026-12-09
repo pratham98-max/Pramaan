@@ -142,6 +142,18 @@ def test_claim_extract_and_stance() -> None:
         )
         == "supports"
     )
+    assert (
+        stance.classify(
+            "Flood Pune India viral video claim",
+            (
+                "Fact Check: Video Shows Bhatghar Dam In Pune Not A Dam On The India Nepal "
+                "Border misleading claim viral video"
+            ),
+            verdict_hint="False",
+            source_type="factcheck_api",
+        )
+        == "contradicts"
+    )
     assert "India launches" in build_search_keywords(
         "India launches the new space satellite from Sriharikota today", max_terms=6
     )
