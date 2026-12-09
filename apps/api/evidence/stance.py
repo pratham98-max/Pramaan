@@ -179,7 +179,8 @@ class LexicalStanceClassifier:
         overlap = (len(shared) / max(1, len(claim_tokens))) if claim_tokens else 0.0
         jaccard = (len(shared) / max(1, len(claim_tokens | ev_tokens))) if shared else 0.0
 
-        if overlap < 0.28 or jaccard < 0.08:
+        min_jaccard = 0.04 if (source_type == "factcheck_api" or len(claim_tokens) <= 3) else 0.08
+        if overlap < 0.28 or jaccard < min_jaccard:
             return "unrelated"
         if len(claim_tokens) >= 4 and len(shared) < 2:
             return "unrelated"
