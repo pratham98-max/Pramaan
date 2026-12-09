@@ -24,7 +24,9 @@ function getReasonIcon(icon: ReasonIcon) {
 }
 
 export function ReasonList({ reasons }: ReasonListProps) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(
+    () => reasons.find((r) => r.id === "mm_llm_verified" && Boolean(r.detail))?.id ?? null
+  );
   const items = reasons.slice(0, 5);
 
   return (

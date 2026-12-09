@@ -33,6 +33,8 @@ _SUPPORT_MARKERS = (
     "official",
     "announced",
     "verified",
+    "credible",
+    "corroborated",
     "true",
     "authentic",
     "अधिकृत",
@@ -192,7 +194,11 @@ class LexicalStanceClassifier:
             return "contradicts"
         if any(m in combined_hint for m in _SUPPORT_MARKERS) and overlap >= 0.25:
             return "supports"
-        if source_type == "news_api" and not verdict_hint and overlap >= 0.25:
+        if (
+            source_type in {"news_api", "rss"}
+            and (not verdict_hint or verdict_hint.lower() in {"credible", "verified"})
+            and overlap >= 0.25
+        ):
             return "supports"
         return "related"
 

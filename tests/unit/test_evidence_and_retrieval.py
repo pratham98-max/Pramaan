@@ -16,9 +16,11 @@ from apps.api.evidence.link_check import (
     validate_evidence_url,
 )
 from apps.api.evidence.live_lookup import (
+    build_boolean_news_query,
     build_search_keywords,
     dedupe_candidates,
     lookup_allowlisted_news,
+    lookup_allowlisted_rss,
     lookup_google_factcheck,
 )
 from apps.api.evidence.retrieve import EvidenceCandidate, LocalCorpusRetriever
@@ -332,3 +334,67 @@ async def test_mm_verifier_flagged_and_cannot_inject_urls() -> None:
     assert res.cited_doc_ids == ["doc-1"]
     assert detect_classifier_disagreement(85, res) is True
     assert detect_classifier_disagreement(20, res) is False
+
+    empty_payload = {
+        "claim": "Metro train timetable updated",
+        "supported": "insufficient",
+        "confidence": 0.6,
+        "rationale": "Standard civic transit announcement; awaiting external source links.",
+        "cited_doc_ids": [],
+    }
+    empty_res = await verify_with_mm_llm(
+        "Metro train timetable updated in Pune",
+        [],
+        use_mm_llm=True,
+        api_key="dummy-gemini-key",
+        transport=httpx.MockTransport(
+            lambda _req: httpx.Response(
+                200,
+                json={
+                    "candidates": [{"content": {"parts": [{"text": json.dumps(empty_payload)}]}}]
+                },
+            )
+        ),
+    )
+    assert empty_res is not None
+    assert empty_res.supported == "insufficient"
+    assert "Standard civic transit" in empty_res.rationale
+
+
+@pytest.mark.asyncio
+async def test_rss_lookup_and_boolean_news_query() -> None:
+    bool_q = build_boolean_news_query("Reserve Bank hikes repo rate monetary policy December")
+    assert "AND (" in bool_q
+
+    rss_xml = """<?xml version="1.0" encoding="UTF-8" ?>
+    <rss version="2.0"><channel>
+      <item>
+        <title>RBI MPC hikes repo rate by 50 bps in monetary review</title>
+        <link>https://www.thehindu.com/business/rbi-repo-hike-test?utm_source=rss</link>
+        <description>Reserve Bank announced policy decision in Mumbai.</description>
+        <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>Unverified blog rumor on RBI rate</title>
+        <link>https://random-untrusted-blog.invalid/post</link>
+        <description>Clickbait claim</description>
+      </item>
+    </channel></rss>"""
+
+    hits = await lookup_allowlisted_rss(
+        "Reserve Bank RBI hikes repo rate",
+        transport=httpx.MockTransport(lambda _req: httpx.Response(200, text=rss_xml)),
+    )
+    assert len(hits) >= 1
+    assert hits[0].url == "https://www.thehindu.com/business/rbi-repo-hike-test"
+    assert hits[0].source_type == "rss"
+    assert hits[0].verdict_hint == "credible"
+    assert (
+        LexicalStanceClassifier().classify(
+            "Reserve Bank RBI hikes repo rate",
+            hits[0].snippet,
+            verdict_hint=hits[0].verdict_hint,
+            source_type=hits[0].source_type,
+        )
+        == "supports"
+    )

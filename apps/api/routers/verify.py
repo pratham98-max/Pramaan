@@ -27,6 +27,7 @@ from apps.api.evidence.link_check import validate_evidence_url
 from apps.api.evidence.live_lookup import (
     dedupe_candidates,
     lookup_allowlisted_news,
+    lookup_allowlisted_rss,
     lookup_google_factcheck,
 )
 from apps.api.evidence.retrieve import EvidenceCandidate
@@ -83,6 +84,7 @@ async def _gather_evidence(
     stance_clf = getattr(request.app.state, "stance_classifier", None)
     fc_transport = getattr(request.app.state, "factcheck_transport", None)
     news_transport = getattr(request.app.state, "news_transport", None)
+    rss_transport = getattr(request.app.state, "rss_transport", None)
     link_transport = getattr(request.app.state, "link_transport", None)
     require_public_dns = bool(getattr(request.app.state, "require_public_dns", True))
     skip_link_http = bool(getattr(request.app.state, "skip_link_http_check", False))
@@ -94,9 +96,14 @@ async def _gather_evidence(
     )
     fc_task = lookup_google_factcheck(query, lang=lang, transport=fc_transport)
     news_task = lookup_allowlisted_news(query, lang=lang, transport=news_transport)
+    rss_task = (
+        lookup_allowlisted_rss(query, transport=rss_transport)
+        if (rss_transport is not None or news_transport is None)
+        else asyncio.sleep(0, result=[])
+    )
 
     ev_batches: tuple[Any, ...] = await asyncio.gather(
-        local_task, fc_task, news_task, return_exceptions=True
+        local_task, fc_task, news_task, rss_task, return_exceptions=True
     )
     candidates: list[EvidenceCandidate] = []
     for batch in ev_batches:
