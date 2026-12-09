@@ -209,3 +209,45 @@ def test_early_fusion_neutral_no_evidence_and_mm_llm_support() -> None:
     assert supported_verdict.band in {"likely_credible", "credible"}
     assert "MM_LLM_VERIFIED" in supported_verdict.reason_flags
     assert "TEXT_RISK" not in supported_verdict.reason_flags
+
+    allowlisted_cleared = combine_branch_results(
+        text_res=BranchResult(score=0.41, status="ok", summary="Baseline"),
+        image_res=BranchResult(score=0.0, status="skipped", summary="No image"),
+        consistency_res=BranchResult(score=0.0, status="skipped", summary="No image"),
+        metadata_res=BranchResult(
+            score=0.85,
+            status="ok",
+            summary="Allowlisted",
+            features={"allowlisted_source": True},
+        ),
+        evidence=[
+            EvidenceItem(
+                title="Unrelated Bihar video debunk",
+                url="https://www.altnews.in/test",
+                publisher="Alt News",
+                date="2026-01-01",
+                stance="contradicts",
+                similarity=0.55,
+            )
+        ],
+        stale_result=StaleImageResult(
+            stale_image_flag=False,
+            reason_code=None,
+            days_older=None,
+            earliest_seen_date=None,
+            earliest_match=None,
+        ),
+        mm_output=MMVerifierOutput(
+            claim="Pune fort news",
+            supported="insufficient",
+            confidence=0.95,
+            rationale="Snippet discusses Bihar and does not refute the Pune fort story.",
+            cited_doc_ids=[],
+        ),
+    )
+    assert allowlisted_cleared.band == "uncertain"
+    assert allowlisted_cleared.score >= 50
+    assert "ALLOWLISTED_PUBLISHER" in allowlisted_cleared.reason_flags
+    assert "MM_LLM_VERIFIED" in allowlisted_cleared.reason_flags
+    assert "CONTRADICTING_SOURCES" not in allowlisted_cleared.reason_flags
+    assert "TEXT_RISK" not in allowlisted_cleared.reason_flags

@@ -102,7 +102,7 @@ async def _gather_evidence(
     for batch in ev_batches:
         if isinstance(batch, list):
             for cand in batch:
-                if cand.source_type == "corpus" and cand.similarity < 0.25:
+                if cand.source_type == "corpus" and cand.similarity < 0.50:
                     continue
                 candidates.append(cand)
 
