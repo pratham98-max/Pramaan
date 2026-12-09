@@ -125,6 +125,17 @@ def test_claim_extract_and_stance() -> None:
     )
     assert (
         stance.classify(
+            "How a man fatal fall at a fort in India sparked a trial by media",
+            (
+                "Scripted video falsely viral as distressed father confronting spoilt "
+                "daughter in Bihar making rounds on social media involving a young man."
+            ),
+            verdict_hint="false",
+        )
+        == "unrelated"
+    )
+    assert (
+        stance.classify(
             "Reserve Bank keeps repo rate steady at meeting",
             "Reserve Bank keeps policy repo rate unchanged after monetary policy meeting",
             source_type="news_api",

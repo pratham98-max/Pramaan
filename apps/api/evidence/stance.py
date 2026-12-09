@@ -88,6 +88,54 @@ _STANCE_STOPWORDS = frozenset(
         "who",
         "how",
         "new",
+        "media",
+        "social",
+        "man",
+        "woman",
+        "men",
+        "women",
+        "people",
+        "person",
+        "case",
+        "police",
+        "state",
+        "city",
+        "country",
+        "world",
+        "public",
+        "online",
+        "internet",
+        "post",
+        "false",
+        "fake",
+        "falsely",
+        "scripted",
+        "altered",
+        "out",
+        "context",
+        "old",
+        "young",
+        "first",
+        "year",
+        "years",
+        "time",
+        "day",
+        "days",
+        "month",
+        "week",
+        "make",
+        "made",
+        "shows",
+        "show",
+        "seen",
+        "one",
+        "two",
+        "many",
+        "being",
+        "girl",
+        "boy",
+        "father",
+        "mother",
     }
 )
 
@@ -129,10 +177,11 @@ class LexicalStanceClassifier:
         ev_tokens = _content_tokens(evidence_text)
         shared = claim_tokens & ev_tokens
         overlap = (len(shared) / max(1, len(claim_tokens))) if claim_tokens else 0.0
+        jaccard = (len(shared) / max(1, len(claim_tokens | ev_tokens))) if shared else 0.0
 
-        if overlap < 0.22:
+        if overlap < 0.28 or jaccard < 0.08:
             return "unrelated"
-        if len(claim_tokens) >= 5 and len(shared) < 2:
+        if len(claim_tokens) >= 4 and len(shared) < 2:
             return "unrelated"
 
         combined_hint = f"{verdict_hint or ''} {evidence_text}".lower()

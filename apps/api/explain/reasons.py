@@ -130,6 +130,17 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "AI যাচাইকারী প্রাপ্ত উৎসের সাথে দাবিটি মিলিয়ে দেখেছে।",
         },
     ),
+    "ALLOWLISTED_PUBLISHER": ReasonTemplate(
+        code="ALLOWLISTED_PUBLISHER",
+        icon="match",
+        messages={
+            "en": "Published on an allowlisted credible news or fact-checking domain.",
+            "mr": "मान्यताप्राप्त विश्वासार्ह बातम्यांच्या किंवा तथ्य-तपासणी संकेतस्थळावर प्रसिद्ध.",
+            "hi": "विश्वसनीय समाचार या तथ्य-जांच डोमेन पर प्रकाशित।",
+            "ta": "நம்பகமான செய்தி அல்லது உண்மைச் சரிபார்ப்புத் தளத்தில் வெளியிடப்பட்டது.",
+            "bn": "অনুমোদিত বিশ্বস্ত সংবাদ বা ফ্যাক্ট-চেকিং ডোমেইনে প্রকাশিত।",
+        },
+    ),
 }
 
 
