@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import re
+import time
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -19,6 +23,24 @@ from apps.api.evidence.retrieve import EvidenceCandidate
 
 GOOGLE_FACTCHECK_ENDPOINT = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
 NEWSAPI_ENDPOINT = "https://newsapi.org/v2/everything"
+_RSS_CACHE_TTL_SECONDS = 900.0
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_ALLOWLISTED_RSS_FEEDS: tuple[tuple[str, str, str | None], ...] = (
+    ("BBC News", "https://feeds.bbci.co.uk/news/rss.xml", "credible"),
+    ("BBC India", "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", "credible"),
+    ("The Hindu", "https://www.thehindu.com/news/national/feeder/default.rss", "credible"),
+    ("The Indian Express", "https://indianexpress.com/section/india/feed/", "credible"),
+    ("NDTV", "https://feeds.feedburner.com/ndtvnews-india-news", "credible"),
+    ("Times of India", "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", "credible"),
+    (
+        "Hindustan Times",
+        "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml",
+        "credible",
+    ),
+    ("Alt News", "https://www.altnews.in/feed/", None),
+    ("Vishvas News", "https://www.vishvasnews.com/feed/", None),
+)
+_RSS_FEED_CACHE: dict[str, tuple[float, list[tuple[str, str, str, str, str, str | None]]]] = {}
 _KEYWORD_RE = re.compile(r"\w+", re.UNICODE)
 _QUERY_STOPWORDS = frozenset(
     {
@@ -154,6 +176,118 @@ async def lookup_google_factcheck(
     return candidates
 
 
+def build_boolean_news_query(text: str, max_terms: int = 5) -> str:
+    """Build a NewsAPI boolean query avoiding overly strict multi-word AND failures."""
+    kws = build_search_keywords(text, max_terms=max_terms).split()
+    if len(kws) <= 3:
+        return " ".join(kws)
+    return f"{kws[0]} AND ({' OR '.join(kws[1:])})"
+
+
+def _parse_rss_date(raw_date: str | None) -> str:
+    if not raw_date:
+        return "1970-01-01"
+    try:
+        return parsedate_to_datetime(raw_date).date().isoformat()
+    except (TypeError, ValueError):
+        return raw_date[:10] if len(raw_date) >= 10 else "1970-01-01"
+
+
+async def _fetch_rss_entries(
+    publisher: str,
+    feed_url: str,
+    hint: str | None,
+    *,
+    timeout: float,
+    transport: httpx.AsyncBaseTransport | None,
+) -> list[tuple[str, str, str, str, str, str | None]]:
+    now = time.monotonic()
+    if transport is None and feed_url in _RSS_FEED_CACHE:
+        ts, cached_rows = _RSS_FEED_CACHE[feed_url]
+        if now - ts < _RSS_CACHE_TTL_SECONDS:
+            return cached_rows
+
+    rows: list[tuple[str, str, str, str, str, str | None]] = []
+    try:
+        async with httpx.AsyncClient(
+            timeout=timeout, follow_redirects=True, transport=transport
+        ) as client:
+            resp = await client.get(feed_url, headers={"User-Agent": "PramaanBot/1.0"})
+        if resp.status_code != 200 or len(resp.content) > 2 * 1024 * 1024:
+            return []
+        root = ET.fromstring(resp.text)
+        for item in root.findall(".//item")[:50]:
+            title = " ".join((item.findtext("title") or "").split())
+            link = strip_tracking_params((item.findtext("link") or "").strip())
+            if not title or not link:
+                continue
+            raw_desc = item.findtext("description") or ""
+            snippet = " ".join(_HTML_TAG_RE.sub(" ", raw_desc).split()) or title
+            pub_date = _parse_rss_date(item.findtext("pubDate"))
+            rows.append((publisher, link, title[:300], f"{title}. {snippet}"[:400], pub_date, hint))
+            if len(rows) >= 50:
+                break
+        if transport is None and rows:
+            _RSS_FEED_CACHE[feed_url] = (now, rows)
+    except (httpx.HTTPError, ET.ParseError, ValueError):
+        return []
+    return rows
+
+
+async def lookup_allowlisted_rss(
+    query: str,
+    *,
+    max_results: int = 5,
+    timeout: float = 2.5,
+    transport: httpx.AsyncBaseTransport | None = None,
+    allowlist: set[str] | None = None,
+) -> list[EvidenceCandidate]:
+    """Query cached official RSS feeds from allowlisted news outlets and fact-checkers."""
+    q_terms = {t.lower() for t in build_search_keywords(query, max_terms=8).split() if len(t) > 2}
+    if not q_terms:
+        return []
+
+    domains = allowlist if allowlist is not None else get_allowlisted_domains()
+    batches = await asyncio.gather(
+        *[
+            _fetch_rss_entries(pub, url, hint, timeout=timeout, transport=transport)
+            for pub, url, hint in _ALLOWLISTED_RSS_FEEDS
+        ],
+        return_exceptions=True,
+    )
+
+    scored: list[tuple[float, EvidenceCandidate]] = []
+    for batch in batches:
+        if not isinstance(batch, list):
+            continue
+        for publisher, link, title, snippet, pub_date, hint in batch:
+            if not is_allowlisted_url(link, domains):
+                continue
+            item_terms = {t.lower() for t in _KEYWORD_RE.findall(snippet) if len(t) > 2}
+            shared = q_terms & item_terms
+            overlap = len(shared) / max(1, len(q_terms))
+            if overlap < 0.30 or (len(q_terms) >= 4 and len(shared) < 2):
+                continue
+            scored.append(
+                (
+                    overlap,
+                    EvidenceCandidate(
+                        doc_id=_doc_id_from_url(link),
+                        title=title,
+                        url=link,
+                        publisher=publisher,
+                        date=pub_date,
+                        snippet=snippet,
+                        similarity=round(min(0.95, 0.55 + 0.4 * overlap), 4),
+                        source_type="rss",
+                        verdict_hint=hint,
+                    ),
+                )
+            )
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [cand for _score, cand in scored[:max_results]]
+
+
 async def lookup_allowlisted_news(
     query: str,
     *,
@@ -175,7 +309,7 @@ async def lookup_allowlisted_news(
     if not domains:
         return []
 
-    news_query = build_search_keywords(query, max_terms=6)
+    news_query = build_boolean_news_query(query, max_terms=5)
     params: dict[str, str | int] = {
         "q": news_query[:200],
         "domains": ",".join(sorted(domains)[:20]),

@@ -54,6 +54,17 @@ def sanitize_mm_verifier_output(
 
 def build_grounded_prompt(post_text: str, evidence: list[EvidenceCandidate]) -> str:
     """Build an evidence-grounded prompt containing only retrieved snippet metadata."""
+    if not evidence:
+        return (
+            "You are a neutral fact-checking verifier. No external evidence snippets were "
+            "retrieved. Analyze the post text (and attached image if present) concisely for "
+            "factual claims, reporting style, or obvious misinformation cues. Never invent or "
+            "output any URLs. Set 'supported' to 'insufficient' (unless clearly fabricated) and "
+            "'cited_doc_ids' to []. Respond strictly as JSON matching keys: "
+            '{"claim": str, "supported": "supported"|"contradicted"|"insufficient", '
+            '"confidence": float, "rationale": str, "cited_doc_ids": [str]}.\n\n'
+            f"POST_TEXT:\n{post_text[:2000]}"
+        )
     snippets = [
         {
             "doc_id": ev.doc_id,
@@ -107,15 +118,6 @@ async def verify_with_mm_llm(
     key = api_key if api_key is not None else os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         return None
-
-    if not evidence:
-        return MMVerifierOutput(
-            claim=post_text[:200] or "Claim",
-            supported="insufficient",
-            confidence=0.5,
-            rationale="No retrieved evidence snippets available for grounded verification.",
-            cited_doc_ids=[],
-        )
 
     model = model_name or str(
         settings.models_config.get("llm", {}).get("model", "gemini-2.5-flash")

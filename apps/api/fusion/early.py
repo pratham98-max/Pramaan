@@ -133,7 +133,7 @@ def combine_branch_results(
 
     prelim_score, _ = score_to_band(p_credible, insufficient_evidence=insufficient)
     if mm_output is not None:
-        if mm_output.cited_doc_ids or mm_output.supported != "insufficient" or mm_cleared:
+        if mm_output.rationale.strip():
             flags.append("MM_LLM_VERIFIED")
             details["MM_LLM_VERIFIED"] = mm_output.rationale[:500]
         if detect_classifier_disagreement(prelim_score, mm_output):
