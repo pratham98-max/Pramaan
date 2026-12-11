@@ -18,6 +18,9 @@ _URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 _GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
+ImageAssessment = Literal["authentic", "ai_generated", "manipulated", "mismatch", "unclear", "none"]
+
+
 class MMVerifierOutput(BaseModel):
     """Strict structured JSON schema emitted by the optional MM-LLM verifier.
 
@@ -29,6 +32,8 @@ class MMVerifierOutput(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     rationale: str = Field(min_length=1, max_length=600)
     cited_doc_ids: list[str] = Field(default_factory=list)
+    image_assessment: ImageAssessment = "none"
+    image_finding: str | None = Field(default=None, max_length=400)
 
 
 def strip_urls(text: str) -> str:
@@ -43,27 +48,47 @@ def sanitize_mm_verifier_output(
     """Validate strict schema, strip any generated URLs, and enforce retrieved doc_ids only."""
     parsed = MMVerifierOutput.model_validate(raw_payload)
     valid_ids = [doc_id for doc_id in parsed.cited_doc_ids if doc_id in allowed_doc_ids]
+    cleaned_finding = strip_urls(parsed.image_finding)[:400] if parsed.image_finding else None
     return MMVerifierOutput(
         claim=strip_urls(parsed.claim),
         supported=parsed.supported,
         confidence=parsed.confidence,
         rationale=strip_urls(parsed.rationale),
         cited_doc_ids=valid_ids,
+        image_assessment=parsed.image_assessment,
+        image_finding=cleaned_finding,
     )
 
 
-def build_grounded_prompt(post_text: str, evidence: list[EvidenceCandidate]) -> str:
+def build_grounded_prompt(
+    post_text: str,
+    evidence: list[EvidenceCandidate],
+    *,
+    has_image: bool = False,
+) -> str:
     """Build an evidence-grounded prompt containing only retrieved snippet metadata."""
+    image_clause = (
+        ' If an image is attached, also set "image_assessment" to one of '
+        '"authentic"|"ai_generated"|"manipulated"|"mismatch"|"unclear" (inspect for AI-generation '
+        "artifacts, photo manipulation/compositing, or mismatch with the caption) and explain in "
+        '"image_finding" (short string).'
+        if has_image
+        else ' Set "image_assessment": "none" and "image_finding": null.'
+    )
+    schema_hint = (
+        '{"claim": str, "supported": "supported"|"contradicted"|"insufficient", '
+        '"confidence": float, "rationale": str, "cited_doc_ids": [str], '
+        '"image_assessment": "authentic"|"ai_generated"|"manipulated"|"mismatch"|"unclear"|"none", '
+        '"image_finding": str | null}.'
+    )
     if not evidence:
         return (
             "You are a neutral fact-checking verifier. No external evidence snippets were "
-            "retrieved. Analyze the post text (and attached image if present) concisely for "
-            "factual claims, reporting style, or obvious misinformation cues. Never invent or "
+            "retrieved. Analyze the post text and any attached image concisely for factual claims, "
+            "reporting style, AI/morphing artifacts, or misinformation cues. Never invent or "
             "output any URLs. Set 'supported' to 'insufficient' (unless clearly fabricated) and "
-            "'cited_doc_ids' to []. Respond strictly as JSON matching keys: "
-            '{"claim": str, "supported": "supported"|"contradicted"|"insufficient", '
-            '"confidence": float, "rationale": str, "cited_doc_ids": [str]}.\n\n'
-            f"POST_TEXT:\n{post_text[:2000]}"
+            f"'cited_doc_ids' to [].{image_clause} Respond strictly as JSON matching keys: "
+            f"{schema_hint}\n\nPOST_TEXT:\n{post_text[:2000]}"
         )
     snippets = [
         {
@@ -77,10 +102,8 @@ def build_grounded_prompt(post_text: str, evidence: list[EvidenceCandidate]) -> 
     ]
     return (
         "You are a neutral fact-checking verifier. Rely ONLY on the retrieved evidence snippets "
-        "below. Never invent or output any URLs. Respond strictly as JSON matching keys: "
-        '{"claim": str, "supported": "supported"|"contradicted"|"insufficient", '
-        '"confidence": float, "rationale": str, "cited_doc_ids": [str]}.\n\n'
-        f"POST_TEXT:\n{post_text[:2000]}\n\n"
+        f"below.{image_clause} Never invent or output any URLs. Respond strictly as JSON matching "
+        f"keys: {schema_hint}\n\nPOST_TEXT:\n{post_text[:2000]}\n\n"
         f"EVIDENCE_SNIPPETS:\n{json.dumps(snippets, ensure_ascii=False)}"
     )
 
@@ -122,7 +145,9 @@ async def verify_with_mm_llm(
     model = model_name or str(
         settings.models_config.get("llm", {}).get("model", "gemini-2.5-flash")
     )
-    parts: list[dict[str, Any]] = [{"text": build_grounded_prompt(post_text, evidence)}]
+    parts: list[dict[str, Any]] = [
+        {"text": build_grounded_prompt(post_text, evidence, has_image=bool(image_bytes))}
+    ]
     if image_bytes:
         parts.append(
             {
