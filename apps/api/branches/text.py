@@ -10,10 +10,30 @@ from ml.text.baseline import TfidfLogisticBaseline
 from ml.text.dataset import TextRecord, load_pramaan_jsonl
 
 
-class TextBranch:
-    """Multilingual text credibility branch backed by startup-loaded TF-IDF+LR or HF model."""
+def _try_load_hf_text_model(model_dir: Path) -> tuple[Any, Any, Any] | None:
+    if not (model_dir / "config.json").exists():
+        return None
+    try:
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-    def __init__(self, training_paths: list[Path] | None = None) -> None:
+        tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
+        model = AutoModelForSequenceClassification.from_pretrained(str(model_dir))
+        model.eval()
+        return tokenizer, model, torch
+    except Exception:
+        return None
+
+
+class TextBranch:
+    """Multilingual text credibility branch backed by HF checkpoint or TF-IDF+LR baseline."""
+
+    def __init__(
+        self,
+        training_paths: list[Path] | None = None,
+        model_dir: Path = Path("models/text_multi_xlmr"),
+    ) -> None:
+        self._hf_bundle = _try_load_hf_text_model(model_dir)
         self._baseline = TfidfLogisticBaseline(seed=42)
         records: list[TextRecord] = []
         paths = training_paths or [
@@ -35,6 +55,13 @@ class TextBranch:
         """Return probability [0, 1] that `text` is credible (0=misleading, 1=credible)."""
         if not text.strip():
             return 0.5
+        if self._hf_bundle is not None:
+            tokenizer, model, torch = self._hf_bundle
+            encoded = tokenizer(text, return_tensors="pt", truncation=True, max_length=256)
+            with torch.no_grad():
+                logits = model(**encoded).logits[0]
+                probs = torch.softmax(logits, dim=-1).tolist()
+            return max(0.0, min(1.0, float(probs[0])))
         probs = self._baseline.pipeline.predict_proba([text])[0]
         # Class 0 = credible, Class 1 = misleading
         return max(0.0, min(1.0, float(probs[0])))

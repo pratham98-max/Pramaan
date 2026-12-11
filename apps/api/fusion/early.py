@@ -83,22 +83,38 @@ def combine_branch_results(
 
     p_credible = (weighted_sum / total_w) if total_w > 0 else 0.5
 
+    mm_ai_or_morph = bool(
+        mm_output is not None and mm_output.image_assessment in {"ai_generated", "manipulated"}
+    )
+    mm_mismatch = bool(mm_output is not None and mm_output.image_assessment == "mismatch")
+
     if mm_output is not None:
         if (
             mm_output.supported == "supported"
             and mm_output.confidence >= 0.7
             and effective_contradicts == 0
+            and not mm_ai_or_morph
+            and not mm_mismatch
         ):
             p_credible = max(p_credible, 0.5 * p_credible + 0.5 * mm_output.confidence)
         elif mm_output.supported == "contradicted" and mm_output.confidence >= 0.7:
             p_credible = min(p_credible, 0.35)
+
+    if mm_ai_or_morph:
+        p_credible = min(p_credible, 0.32)
+    elif mm_mismatch:
+        p_credible = min(p_credible, 0.38)
 
     if stale_result.stale_image_flag:
         p_credible = min(p_credible, 0.28)
     if effective_contradicts > 0 and effective_contradicts >= supports_cnt:
         p_credible = min(p_credible, 0.30)
 
-    insufficient = (len(evidence) == 0 or mm_cleared) and not stale_result.stale_image_flag
+    insufficient = (
+        (len(evidence) == 0 or mm_cleared)
+        and not stale_result.stale_image_flag
+        and not mm_ai_or_morph
+    )
 
     flags: list[str] = []
     details: dict[str, str] = {}
@@ -115,14 +131,20 @@ def combine_branch_results(
     elif supports_cnt > 0:
         flags.append("SUPPORTING_SOURCES")
     elif len(evidence) == 0 or mm_cleared:
-        if allowlisted_source and not stale_result.stale_image_flag:
+        if allowlisted_source and not stale_result.stale_image_flag and not mm_ai_or_morph:
             flags.append("ALLOWLISTED_PUBLISHER")
         flags.append("NO_SUPPORTING_SOURCES")
 
-    if consistency_res.status == "ok" and consistency_res.features.get("low_clip_sim"):
+    if (consistency_res.status == "ok" and consistency_res.features.get("low_clip_sim")) or (
+        mm_mismatch
+    ):
         flags.append("LOW_CLIP_SIM")
-    if image_res.status == "ok" and image_res.features.get("manipulation_flag"):
+        if mm_output is not None and mm_output.image_finding:
+            details["LOW_CLIP_SIM"] = mm_output.image_finding[:500]
+    if (image_res.status == "ok" and image_res.features.get("manipulation_flag")) or mm_ai_or_morph:
         flags.append("IMAGE_MANIPULATION")
+        if mm_output is not None and mm_output.image_finding:
+            details["IMAGE_MANIPULATION"] = mm_output.image_finding[:500]
 
     if text_res.status == "ok":
         suppressed_risk = (supports_cnt > 0 or allowlisted_source) and text_res.score > 0.25

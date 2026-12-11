@@ -387,6 +387,7 @@ async def verify_post(
         normalized_text,
         mm_candidates,
         image_bytes=image_res.features.get("clean_bytes") if image_bytes else None,
+        image_mime_type="image/png",
         transport=getattr(request.app.state, "gemini_transport", None),
     )
 

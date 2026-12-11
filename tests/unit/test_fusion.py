@@ -251,3 +251,31 @@ def test_early_fusion_neutral_no_evidence_and_mm_llm_support() -> None:
     assert "MM_LLM_VERIFIED" in allowlisted_cleared.reason_flags
     assert "CONTRADICTING_SOURCES" not in allowlisted_cleared.reason_flags
     assert "TEXT_RISK" not in allowlisted_cleared.reason_flags
+
+    ai_image_verdict = combine_branch_results(
+        text_res=BranchResult(score=0.70, status="ok", summary="Normal caption"),
+        image_res=BranchResult(score=0.85, status="ok", summary="No EXIF"),
+        consistency_res=BranchResult(score=0.72, status="ok", summary="Nominal"),
+        metadata_res=BranchResult(score=0.55, status="ok", summary="Standard"),
+        evidence=[],
+        stale_result=StaleImageResult(
+            stale_image_flag=False,
+            reason_code=None,
+            days_older=None,
+            earliest_seen_date=None,
+            earliest_match=None,
+        ),
+        mm_output=MMVerifierOutput(
+            claim="Street flood scene",
+            supported="insufficient",
+            confidence=0.9,
+            rationale="Image appears AI-generated with synthetic distorted street signs.",
+            cited_doc_ids=[],
+            image_assessment="ai_generated",
+            image_finding="Synthetic distorted text and unnatural lighting indicate AI generation.",
+        ),
+    )
+    assert ai_image_verdict.score <= 32
+    assert ai_image_verdict.band in {"false", "likely_false"}
+    assert "IMAGE_MANIPULATION" in ai_image_verdict.reason_flags
+    assert "AI generation" in (ai_image_verdict.reason_details.get("IMAGE_MANIPULATION") or "")

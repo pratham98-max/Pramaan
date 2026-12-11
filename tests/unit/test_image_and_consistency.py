@@ -210,3 +210,17 @@ async def test_reverse_image_backends_and_stale_image_flag() -> None:
     assert fresh_res.stale_image_flag is False
     assert fresh_res.reason_code is None
     assert fresh_res.days_older == 29
+
+
+def test_branch_missing_checkpoint_fallback(tmp_path: Path) -> None:
+    from apps.api.branches.image import ImageBranch
+    from apps.api.branches.text import TextBranch
+
+    img_branch = ImageBranch(model_dir=tmp_path / "missing_vit")
+    img_res = img_branch.predict({"image_bytes": _make_jpeg_bytes(tampered=False)})
+    assert img_res.status == "ok"
+    assert img_res.features["vit_tampered_prob"] is None
+
+    txt_branch = TextBranch(model_dir=tmp_path / "missing_xlmr")
+    txt_res = txt_branch.predict({"text": "Official metro press release"})
+    assert txt_res.status == "ok"
