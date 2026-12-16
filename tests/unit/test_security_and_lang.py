@@ -42,3 +42,7 @@ def test_ssrf_guard_blocks_private_and_loopback() -> None:
     assert is_safe_public_url("http://10.0.0.1/internal") is False
     assert is_safe_public_url("file:///etc/passwd") is False
     assert is_safe_public_url("https://8.8.8.8/dns") is True
+    assert is_safe_public_url("https://[64:ff9b::194.195.112.127]/fact-check") is True
+    assert is_safe_public_url("https://[64:ff9b::127.0.0.1]/admin") is False
+    assert is_safe_public_url("https://[64:ff9b::10.0.0.1]/internal") is False
+    assert is_safe_public_url("https://[::ffff:127.0.0.1]/admin") is False

@@ -47,7 +47,16 @@ def is_safe_public_url(url: str) -> bool:
     return True
 
 
+_NAT64_NET = ipaddress.IPv6Network("64:ff9b::/96")
+
+
 def _is_public_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip_obj, ipaddress.IPv6Address):
+        if ip_obj.ipv4_mapped is not None:
+            return _is_public_ip(ip_obj.ipv4_mapped)
+        if ip_obj in _NAT64_NET:
+            embedded_ipv4 = ipaddress.IPv4Address(int(ip_obj) & 0xFFFFFFFF)
+            return _is_public_ip(embedded_ipv4)
     return not (
         ip_obj.is_private
         or ip_obj.is_loopback
