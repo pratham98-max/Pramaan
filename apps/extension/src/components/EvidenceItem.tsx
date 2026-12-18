@@ -23,7 +23,6 @@ function getStanceColors(stance: EvidenceStance): { color: string; bg: string } 
 export function EvidenceItem({ item }: EvidenceItemProps) {
   const { t } = useTranslation();
   const stanceStyle = getStanceColors(item.stance);
-  const pct = Math.round(item.similarity * 100);
 
   return (
     <Card as="article" className="transition-colors hover:border-[var(--color-primary)]">
@@ -32,7 +31,7 @@ export function EvidenceItem({ item }: EvidenceItemProps) {
           style={{ color: "var(--color-text-muted)" }}
           className="text-xs font-medium"
         >
-          {item.publisher} · {item.date}
+          {item.date === "unknown" ? item.publisher : `${item.publisher} · ${item.date}`}
         </span>
         <Badge color={stanceStyle.color} backgroundColor={stanceStyle.bg}>
           {t(`stance.${item.stance}`)}
@@ -54,13 +53,6 @@ export function EvidenceItem({ item }: EvidenceItemProps) {
           className="mt-1 shrink-0"
         />
       </a>
-
-      <div
-        style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}
-        className="mt-2 text-xs"
-      >
-        {t("similarity", { pct })}
-      </div>
     </Card>
   );
 }

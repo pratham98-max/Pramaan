@@ -60,7 +60,6 @@
   "stance.contradicts": "Contradicts",
   "stance.related": "Related",
   "stance.unrelated": "Unrelated",
-  "similarity": "{{pct}}% match",
   "meta.detectedLang": "Detected: {{lang}}",
   "meta.latency": "{{ms}} ms",
   "input.readPageBtn": "Read page post",

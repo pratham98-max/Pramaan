@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import logging
 import time
 import uuid
 from io import BytesIO
@@ -51,6 +53,8 @@ from apps.api.schemas.verify import (
     VerifyResponse,
 )
 from ml.image.ela import compute_dhash
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["verify"])
 
@@ -255,6 +259,17 @@ def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str
         session.commit()
 
 
+def _image_dhash(raw: bytes) -> str | None:
+    """dHash of an uploaded image, or None when the file cannot be decoded or is too large."""
+    try:
+        with Image.open(BytesIO(raw)) as img:
+            if img.width * img.height > (Image.MAX_IMAGE_PIXELS or 0):
+                return None
+        return compute_dhash(raw)
+    except Exception:  # Pillow raises many types on a damaged file, some not OSError
+        return None
+
+
 async def _fetch_image_from_url(
     url: str,
     settings: Settings,
@@ -297,7 +312,7 @@ async def _fetch_image_from_url(
                     if im.format not in {"JPEG", "PNG", "WEBP"}:
                         return None
                 return raw
-    except (httpx.HTTPError, OSError, ValueError):
+    except (httpx.HTTPError, OSError, ValueError, Image.DecompressionBombError):
         return None
     return None
 
@@ -352,8 +367,13 @@ async def verify_post(
                 detail="Image exceeds maximum allowed size of 5 MB.",
             )
         if len(raw_bytes) > 0:
+            dhash = await asyncio.to_thread(_image_dhash, raw_bytes)
+            if dhash is None:
+                raise HTTPException(
+                    status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                    detail="Image is damaged or has too many pixels.",
+                )
             image_bytes = raw_bytes
-            dhash = await asyncio.to_thread(compute_dhash, raw_bytes)
     elif image_url:
         fetched = await _fetch_image_from_url(
             image_url,
@@ -362,14 +382,16 @@ async def verify_post(
             require_public_dns=getattr(request.app.state, "require_public_dns", True),
         )
         if fetched:
-            image_bytes = fetched
-            dhash = await asyncio.to_thread(compute_dhash, fetched)
+            dhash = await asyncio.to_thread(_image_dhash, fetched)
+            image_bytes = fetched if dhash else None
 
     detected_lang = detect_language(normalized_text)
     reason_lang: SupportedLang = parsed_meta.ui_lang or detected_lang
     post_hash = hash_text(normalized_text, settings.hash_salt)
+    # The exact bytes, not the dHash: an edited copy or other EXIF has the same dHash.
+    image_key = hashlib.sha256(image_bytes).hexdigest() if image_bytes else "none"
     cache_key = (
-        f"{post_hash}:{dhash or 'none'}:{reason_lang}:{parsed_meta.claimed_date or ''}"
+        f"{post_hash}:{image_key}:{reason_lang}:{parsed_meta.claimed_date or ''}"
         f":{parsed_meta.source_url or ''}"
     )
 
@@ -459,9 +481,12 @@ async def verify_post(
     gradcam_png: str | None = None
     gradcam_alt: str | None = None
     if image_bytes is not None:
-        gcam = await asyncio.to_thread(image_branch.explain, image_bytes)
-        gradcam_png = gcam.png_base64
-        gradcam_alt = gcam.alt_text
+        try:
+            gcam = await asyncio.to_thread(image_branch.explain, image_bytes)
+            gradcam_png = gcam.png_base64
+            gradcam_alt = gcam.alt_text
+        except Exception as exc:  # the heatmap is optional; keep the result without it
+            logger.warning("heatmap not made: %s", type(exc).__name__)
 
     image_compare = (
         ImageComparison(

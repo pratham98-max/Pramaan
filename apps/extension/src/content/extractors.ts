@@ -10,19 +10,37 @@ function cleanText(raw: string | null | undefined): string {
   return (raw ?? "").replace(/\s+/g, " ").trim().slice(0, 5000);
 }
 
+// Keeps line breaks: the API reads each line of a post as its own sentence.
+function cleanPostText(raw: string | null | undefined): string {
+  return (raw ?? "").split("\n").map(cleanText).filter(Boolean).join("\n").slice(0, 5000);
+}
+
 function getMetaContent(doc: Document, selector: string): string | undefined {
   const el = doc.querySelector(selector);
   const content = el?.getAttribute("content")?.trim();
   return content || undefined;
 }
 
+// A reply page lists the parent tweets first. The opened tweet is the one whose time links to it.
+function findTweet(doc: Document, url: string): ParentNode {
+  const id = /\/status\/(\d+)/.exec(url)?.[1];
+  const ownLink = Array.from(doc.querySelectorAll("article a[href]")).find(
+    (a) =>
+      id !== undefined &&
+      a.querySelector("time") !== null &&
+      /\/status\/(\d+)/.exec(a.getAttribute("href") ?? "")?.[1] === id
+  );
+  return ownLink?.closest("article") ?? doc.querySelector("article") ?? doc;
+}
+
 export function extractXPost(doc: Document, url: string): ExtractedPost {
-  const tweetText = cleanText(doc.querySelector('[data-testid="tweetText"]')?.textContent);
-  const imgs = Array.from(doc.querySelectorAll<HTMLImageElement>('[data-testid="tweetPhoto"] img'))
+  const tweet = findTweet(doc, url);
+  const tweetText = cleanPostText(tweet.querySelector('[data-testid="tweetText"]')?.textContent);
+  const imgs = Array.from(tweet.querySelectorAll<HTMLImageElement>('[data-testid="tweetPhoto"] img'))
     .map((img) => img.src)
     .filter((src) => src.startsWith("http"));
-  const claimedDate = doc.querySelector("article time[datetime]")?.getAttribute("datetime") ?? undefined;
-  const author = cleanText(doc.querySelector('[data-testid="User-Name"]')?.textContent) || undefined;
+  const claimedDate = tweet.querySelector("time[datetime]")?.getAttribute("datetime") ?? undefined;
+  const author = cleanText(tweet.querySelector('[data-testid="User-Name"]')?.textContent) || undefined;
 
   return {
     text: tweetText || cleanText(doc.title),

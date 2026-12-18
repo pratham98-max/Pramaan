@@ -24,8 +24,8 @@ automated request, so their reviews never appeared even when Google listed them 
 
 `validate_evidence_url` may treat 403 as live (`accept_forbidden`,
 `apps/api/evidence/link_check.py:157`). The router asks for this only for a Google Fact Check hit
-that has a rating (`apps/api/routers/verify.py:143`), and after the stance is decided drops any such
-link whose final stance is not `supports` or `contradicts` (`apps/api/routers/verify.py:164`): a
+that has a rating (`apps/api/routers/verify.py:147`), and after the stance is decided drops any such
+link whose final stance is not `supports` or `contradicts` (`apps/api/routers/verify.py:168`): a
 "Partly true" rating or one blocked by the denial check ends up `related`.
 
 ## Alternatives rejected

@@ -60,7 +60,6 @@
   "stance.contradicts": "खंडन करता है",
   "stance.related": "संबंधित",
   "stance.unrelated": "असंबंधित",
-  "similarity": "{{pct}}% मिलान",
   "meta.detectedLang": "भाषा: {{lang}}",
   "meta.latency": "{{ms}} ms",
   "input.readPageBtn": "पेज से पोस्ट पढ़ें",

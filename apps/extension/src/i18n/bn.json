@@ -60,7 +60,6 @@
   "stance.contradicts": "খণ্ডন করে",
   "stance.related": "সম্পর্কিত",
   "stance.unrelated": "অসম্পর্কিত",
-  "similarity": "{{pct}}% মিল",
   "meta.detectedLang": "শনাক্ত ভাষা: {{lang}}",
   "meta.latency": "{{ms}} ms",
   "input.readPageBtn": "পেজ থেকে পোস্ট পড়ুন",

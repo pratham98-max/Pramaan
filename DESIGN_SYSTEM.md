@@ -93,7 +93,7 @@ Prefer 1 px borders over shadows; shadows only for elevation (modals, dropdowns)
 | **ScoreGauge** | Semi-circular gauge 0–100; big serif number; band label + icon beneath. Animates ≤ 600 ms (respect reduced motion). |
 | **VerdictBadge** | Pill with icon + text: ✓ Credible, ✓ Likely credible, ? Uncertain, ! Likely misleading, ✕ Misleading. Uses `--verdict-*` + `-bg`. |
 | **ReasonList** | Max 5 items, each: icon (match/mismatch/clock/source/image), one sentence ≤ 120 chars, optional "details" chevron. |
-| **EvidenceItem** | Publisher favicon + name, headline (2 lines clamp), date, stance chip (Supports / Contradicts / Related), similarity %, external-link icon. Opens in new tab with `rel="noopener noreferrer"`. |
+| **EvidenceItem** | Publisher favicon + name, headline (2 lines clamp), date, stance chip (Supports / Contradicts / Related), external-link icon. Opens in new tab with `rel="noopener noreferrer"`. |
 | **BranchBreakdown** | Four horizontal bars: Text, Image, Consistency, Metadata, with value + 1-line meaning. |
 | **TextHighlight** | Inline `<mark>` spans using `--color-highlight-risk/safe`; legend beneath; intensity by attribution magnitude (3 levels). |
 | **HeatmapOverlay** | Grad-CAM over image; opacity slider (default 50 %); toggle "Show original". Alt text describes the highlighted region. |

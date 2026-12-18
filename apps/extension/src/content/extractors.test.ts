@@ -23,6 +23,27 @@ describe("content script DOM extractors", () => {
     expect(extracted.meta.claimed_date).toBe("2026-12-01T10:00:00Z");
   });
 
+  it("reads the opened tweet on a reply page, with its line breaks", () => {
+    const tweet = (id: string, text: string, date: string, photo: string) => `<article>
+      <div data-testid="User-Name">user${id}</div>
+      <a href="/user${id}/status/${id}"><time datetime="${date}"></time></a>
+      <div data-testid="tweetText">${text}</div>${photo}</article>`;
+    const photo = `<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/b.jpg" /></div>`;
+    const doc = new DOMParser().parseFromString(
+      tweet("111", "Parent tweet", "2020-01-01", "") + tweet("222", "Opened\n\n  tweet", "2026-12-01", photo),
+      "text/html"
+    );
+
+    const opened = extractFromDocument(doc, "https://x.com/user222/status/222?s=20");
+    expect(opened.text).toBe("Opened\ntweet");
+    expect(opened.meta).toMatchObject({ claimed_date: "2026-12-01", author: "user222" });
+    expect(opened.imageUrls).toEqual(["https://pbs.twimg.com/media/b.jpg"]);
+
+    const parent = extractFromDocument(doc, "https://x.com/user111/status/111");
+    expect(parent.text).toBe("Parent tweet");
+    expect(parent.imageUrls).toEqual([]);
+  });
+
   it("extracts Facebook web post message and image", () => {
     const doc = new DOMParser().parseFromString(
       `<html><body>

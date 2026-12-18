@@ -2,14 +2,14 @@
 title: HTTP API
 type: reference
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/routers/feedback.py
   - code: apps/api/routers/health.py
   - code: apps/api/routers/admin.py
   - code: apps/api/schemas/verify.py
-verified_at: a5f3a3d
+verified_at: 389eb66
 ---
 
 # HTTP API
@@ -46,7 +46,8 @@ reasons; defaults to the detected language).
 | `model_versions` | what was actually loaded; check this, not `/health` ([[request-flow]]) |
 | `latency_ms`, `is_stub` | timing; `is_stub` is false for every real response |
 
-Errors: 422 for empty text or invalid `meta`, 413 for text or image over the limit, 415 for an
+Errors: 422 for empty text or invalid `meta`, 413 for text or image over the limit, 415 for a damaged image, one with too many
+pixels, or an
 unsupported image type, 429 from the rate limiter, 404 when an explanation is no longer cached.
 
 > ⚠️ Changing a field here changes the extension: ask before changing the API schema

@@ -11,7 +11,7 @@ sources:
   - code: apps/api/evidence/claim_extract.py
   - code: apps/api/explain/reasons.py
   - code: apps/api/llm/mm_verifier.py
-verified_at: be4ae72
+verified_at: 389eb66
 ---
 
 # Request flow (one verification)
@@ -31,16 +31,16 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 > silently (TF-IDF for text, ELA for images, "unavailable" for CLIP). Check the startup log and
 > the `model_versions` field of a response, not `/health`, to know what is loaded.
 
-## One request (`apps/api/routers/verify.py:306`)
+## One request (`apps/api/routers/verify.py:321`)
 
 1. **Validate.** Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An
    image must be JPEG, PNG or WebP and at most 5 MB; an `image_url` is fetched with the SSRF guard
-   (`_fetch_image_from_url`, `apps/api/routers/verify.py:258`).
+   (`_fetch_image_from_url`, `apps/api/routers/verify.py:273`).
 2. **Language and cache.** `detect_language` picks the script with the most letters
-   ([[verdict-and-evidence]]). The cache key is the salted post hash, image dHash, reason language,
+   ([[verdict-and-evidence]]). The cache key is the salted post hash, SHA-256 of the image, reason language,
    claimed date and `source_url`.
 3. **Claims.** `extract_claims` ranks sentences without an LLM and keeps up to three
-   (`apps/api/evidence/claim_extract.py:46`). `claims[0]` is the Google search query.
+   (`apps/api/evidence/claim_extract.py:47`). `claims[0]` is the Google search query.
 4. **In parallel** (`asyncio.gather`): text branch ([[text-branch]]), image branch
    ([[image-branch]]), caption check ([[consistency-branch]]), metadata branch, evidence
    ([[evidence-index]] plus Google and news), and the reverse-image lookup. A branch that raises
@@ -58,9 +58,15 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:533`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:558`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
+
+> ⚠️ Do not key the cache on the image's dHash: an edited copy, or the same picture with another
+> camera date, has the same dHash and would get the first picture's result.
+
+> ⚠️ `extract_claims` must split the post before collapsing its spaces, because a line break ends a
+> sentence. Otherwise a "Breaking news" line joins the claim and the fact-check is not matched.
 
 > ⚠️ A result is **not** cached when the Google search failed, or when a rated fact-check's page
 > could not be checked. Unless another rating decided the verdict, the retrieval branch is then

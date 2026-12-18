@@ -72,3 +72,8 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 
 - [[request-flow]]: failed fact-check searches are reported and not cached; `source_url` is in the
   cache key. [[extension]]: only the newest request may change the popup.
+
+## [2026-12-18] update | demo bugs fixed
+
+- [[request-flow]]: cache keyed on the image bytes; line breaks end a claim sentence. [[api]]:
+  damaged images get 415. [[extension]]: opened tweet on reply pages; no match percentage.

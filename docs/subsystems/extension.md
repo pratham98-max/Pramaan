@@ -14,7 +14,7 @@ sources:
   - code: apps/extension/src/background/index.ts
   - code: apps/extension/src/i18n/index.ts
   - code: apps/extension/src/types/api.ts
-verified_at: be4ae72
+verified_at: 389eb66
 ---
 
 # Chrome extension (popup)
@@ -47,6 +47,12 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
 
 > ⚠️ X and Facebook change their markup often; the selectors in `apps/extension/src/content/extractors.ts` (for example
 > `[data-testid="tweetText"]`) are the first thing to check when pre-fill stops working.
+
+> ⚠️ An X reply page lists the parent tweets first. `findTweet` picks the one whose time links to the
+> opened status; read text, photo, date and author from that one only.
+
+> ⚠️ The popup shows no match percentage: live results carry a fixed `similarity` (0.80 for Google)
+> or a word-overlap formula, not a measurement.
 
 > ⚠️ Only the newest request may change the popup. Verify, Cancel and the demo presets all call
 > `startNewRequest`, and anything that waits (a check, a page read) compares `abortRef.current`

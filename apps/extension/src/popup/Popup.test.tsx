@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EvidenceItem } from "../components/EvidenceItem";
 import { HeatmapOverlay } from "../components/HeatmapOverlay";
 import i18n from "../i18n";
 import { MOCK_MISLEADING_RESPONSE } from "../lib/mock";
@@ -40,6 +41,13 @@ describe("Popup Phase 8 full UI", () => {
 
     fireEvent.click(screen.getByText("Submit feedback"));
     expect(screen.getByText("Feedback queued for review. Thank you.")).toBeInTheDocument();
+  });
+
+  it("shows a source without a made-up match percentage or an unknown date", () => {
+    const item = { ...MOCK_MISLEADING_RESPONSE.evidence[0], publisher: "BOOM", date: "unknown" };
+    const { container } = render(<EvidenceItem item={item} />);
+    expect(screen.getByText("BOOM")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/%|unknown/);
   });
 
   it("loads uncertain demo preset with notice and switches UI language to Marathi", () => {

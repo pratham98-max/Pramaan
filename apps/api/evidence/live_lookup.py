@@ -211,7 +211,7 @@ def _factcheck_candidates(payload: Any, domains: set[str]) -> list[EvidenceCandi
                 or "FactCheck"
             )
             title = str(review.get("title") or claim_text or publisher).strip()
-            date = str(review.get("reviewDate") or "1970-01-01")[:10]
+            date = str(review.get("reviewDate") or "unknown")[:10]
             rating = str(review.get("textualRating", "")).strip() or None
             candidates.append(
                 EvidenceCandidate(
@@ -239,11 +239,11 @@ def build_boolean_news_query(text: str, max_terms: int = 5) -> str:
 
 def _parse_rss_date(raw_date: str | None) -> str:
     if not raw_date:
-        return "1970-01-01"
+        return "unknown"
     try:
         return parsedate_to_datetime(raw_date).date().isoformat()
     except (TypeError, ValueError):
-        return raw_date[:10] if len(raw_date) >= 10 else "1970-01-01"
+        return raw_date[:10] if len(raw_date) >= 10 else "unknown"
 
 
 async def _fetch_rss_entries(
@@ -391,7 +391,7 @@ async def lookup_allowlisted_news(
         if not title:
             continue
         publisher = str(art.get("source", {}).get("name") or urlparse(clean_url).hostname or "News")
-        date = str(art.get("publishedAt") or "1970-01-01")[:10]
+        date = str(art.get("publishedAt") or "unknown")[:10]
         desc = str(art.get("description") or title).strip()
         candidates.append(
             EvidenceCandidate(

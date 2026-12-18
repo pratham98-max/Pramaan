@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-SENTENCE_SPLIT_RE = re.compile(r"[.!?।\n]+")
+# A full stop inside a number (12.50) or after a short title (Rs. Dr.) does not end a sentence.
+SENTENCE_SPLIT_RE = re.compile(r"[!?।\n]+|(?<!\b(?:Rs|Dr|Mr|Ms))\.(?!\d)", re.IGNORECASE)
 _DIGIT_RE = re.compile(r"\d")
 _CLAIM_CUES = (
     "announced",
@@ -57,7 +58,8 @@ def extract_claims(text: str, max_claims: int = 3) -> list[str]:
     if not cleaned:
         return []
 
-    raw_parts = [part.strip() for part in SENTENCE_SPLIT_RE.split(cleaned) if part.strip()]
+    # Split before collapsing spaces: a line break ends a sentence too.
+    raw_parts = [" ".join(p.split()) for p in SENTENCE_SPLIT_RE.split(text) if p.strip()]
     if not raw_parts:
         return [cleaned]
 

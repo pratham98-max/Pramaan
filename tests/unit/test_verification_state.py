@@ -1,20 +1,23 @@
-"""A failed fact-check search is reported, and never cached as "no evidence found"."""
+"""Results come from the request itself: outages, cached copies, bad images and claim splitting."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 import pytest_asyncio
+from PIL import Image
 
 from apps.api import main
 from apps.api.branches.consistency import ConsistencyBranch
 from apps.api.branches.image import ImageBranch
 from apps.api.branches.text import TextBranch
+from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.live_lookup import FactCheckUnavailableError, lookup_google_factcheck
 
 POST = "Drinking hot lemon water cures dengue fever completely"
@@ -33,6 +36,18 @@ class _Api:
     async def verify(self, **meta: str) -> dict[str, Any]:
         data = {"text": POST, "meta": json.dumps(meta)}
         return (await self.client.post("/v1/verify", data=data)).json()
+
+    async def upload(self, image: bytes, **meta: str) -> httpx.Response:
+        data = {"text": POST, "meta": json.dumps(meta)}
+        files = {"image": ("a.jpg", image, "image/jpeg")}
+        return await self.client.post("/v1/verify", data=data, files=files)
+
+
+def _jpeg(size: tuple[int, int] = (64, 64), exif: Image.Exif | None = None) -> bytes:
+    buf = BytesIO()
+    image = Image.linear_gradient("L").convert("RGB").resize(size)
+    image.save(buf, "JPEG", exif=exif or Image.Exif())
+    return buf.getvalue()
 
 
 @pytest_asyncio.fixture
@@ -98,3 +113,42 @@ async def test_a_failed_search_differs_from_an_empty_one() -> None:
     assert await lookup_google_factcheck(POST, api_key="k", transport=google(200)) == []
     with pytest.raises(FactCheckUnavailableError):
         await lookup_google_factcheck(POST, api_key="k", transport=google(429))
+
+
+@pytest.mark.asyncio
+async def test_the_same_picture_with_another_camera_date_is_checked_again(api: _Api) -> None:
+    old = Image.Exif()
+    old[0x0132] = "2019:03:01 10:00:00"
+    first = (await api.upload(_jpeg(), claimed_date="2026-12-01")).json()
+    second = (await api.upload(_jpeg(exif=old), claimed_date="2026-12-01")).json()
+    assert first["explanations"]["stale_image_flag"] is False
+    assert second["explanations"]["stale_image_flag"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_damaged_or_huge_image_is_refused_not_a_crash(api: _Api) -> None:
+    huge = BytesIO()
+    Image.new("1", (14000, 14000)).save(huge, "PNG")
+    junk = b"\x89PNG\r\n\x1a\n" + b"junk" * 50
+    for image in (junk, _jpeg()[:-200], huge.getvalue()):
+        assert (await api.upload(image)).status_code == 415
+
+
+@pytest.mark.asyncio
+async def test_a_failed_heatmap_keeps_the_result(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise ValueError("no map")
+
+    monkeypatch.setattr(ImageBranch, "explain", broken)
+    resp = await api.upload(_jpeg((1, 1)))
+    assert resp.status_code == 200
+    assert resp.json()["explanations"]["gradcam_png_base64"] is None
+
+
+def test_claims_split_on_lines_but_not_inside_numbers() -> None:
+    claim = "UNESCO has declared India's national anthem the best in the world"
+    assert claim in extract_claims(f"Breaking news for my friends\n{claim}\nPlease share this post")
+    price = "Petrol will cost Rs. 12.50 more from 1.4.2026 says Dr. Rao"
+    assert extract_claims(price + ". Share it") == [price]
