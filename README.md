@@ -106,7 +106,8 @@ checked rumour's rating (some forms are missed; see `docs/report/ERROR_ANALYSIS.
 and ratings that disagree read "uncertain". **Without a Google Fact Check API key
 (`GOOGLE_FACTCHECK_API_KEY`) nearly every post reads "uncertain".** Besides ratings, only two things
 lift that: an attached image found to be reused from an earlier date, or the optional MM-LLM
-finding the image AI-generated or manipulated. The local tampering check does not.
+finding the image AI-generated or manipulated (if the news itself is supported, the post reads
+"uncertain" and says the image looks fake). The local tampering check does not.
 
 **Known false alarm:** a rating for a different claim that shares most of the post's words can still set
 the verdict. A Google rating counts only if its checked claim covers half the content words of the post's

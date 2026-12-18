@@ -279,5 +279,5 @@ def test_early_fusion_neutral_no_evidence_and_mm_llm_support() -> None:
     )
     assert ai_image_verdict.score <= 32
     assert ai_image_verdict.band in {"false", "likely_false"}
-    assert "IMAGE_MANIPULATION" in ai_image_verdict.reason_flags
-    assert "AI generation" in (ai_image_verdict.reason_details.get("IMAGE_MANIPULATION") or "")
+    assert "AI_IMAGE" in ai_image_verdict.reason_flags
+    assert "AI generation" in (ai_image_verdict.reason_details.get("AI_IMAGE") or "")

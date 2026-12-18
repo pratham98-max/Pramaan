@@ -28,8 +28,11 @@ verified_at: a5f3a3d
 Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:282`).
 News, unrated fact-check feeds and FactDrill matches are shown as "related". A reused (stale)
 image and the optional multimodal LLM are the only other things that can give a confident
-verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:121`), and its score
+verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:124`), and its score
 stays between 40 and 59 (`apps/api/fusion/calibrate.py:29`).
+
+With that optional model on, supported news with an AI, edited or unrelated image is "uncertain" (at
+most 50), and the reasons name the image problem ([[adr-0011-ai-image-check]]).
 
 Why each rule is the way it is: [[adr-0001-rating-only-verdict]], [[adr-0002-unrated-score-clamp]],
 [[adr-0003-rating-word-overlap]], [[adr-0004-accept-403-for-used-ratings]]. Where this sits in a
@@ -95,7 +98,7 @@ an unrated hit can end the search before a rated one is found.
 
 ## Other traps
 
-> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:81`). It scored macro-F1
+> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:82`). It scored macro-F1
 > 0.58 on a balanced test (`docs/results/text_style_comparison.md`). Giving it weight needs a
 > better model and the user's approval.
 

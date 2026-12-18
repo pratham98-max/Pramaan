@@ -2,7 +2,8 @@
 
 For each FactDrill image already downloaded by `python -m ml.consistency.factdrill_pairs`, store
 its 64-bit dHash with the fact-check's link and publish date. A post whose image matches one of
-these, and whose claimed date is more than `stale_days` later, is flagged STALE_IMAGE.
+these, and whose claimed date is more than `stale_days` later, is flagged STALE_IMAGE. FactDrill
+ends in 2020, so newer viral AI images come from the committed list `retrieval/ai_images.jsonl`.
 
 Run: python -m retrieval.image_index   -> retrieval/index/image_hashes.jsonl
 """
@@ -23,6 +24,8 @@ from retrieval.factdrill import DATE
 
 FACTDRILL = Path("data/raw/factdrill")
 IMAGES = Path("data/raw/clip_eval/images")
+# Viral AI images, each matched by eye to the fact-check it links to. Hashes only, no pictures.
+AI_IMAGES = Path("retrieval/ai_images.jsonl")
 OUT = Path("retrieval/index/image_hashes.jsonl")
 
 
@@ -67,6 +70,7 @@ def main() -> None:
             if entry := index_entry(row, IMAGES):
                 entries.append(entry)
         book.close()
+    entries += [json.loads(line) for line in AI_IMAGES.read_text("utf-8").splitlines() if line]
     write_index(entries, OUT)
     print(f"Indexed {len(entries)} fact-checked images in {OUT}")
 

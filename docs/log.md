@@ -77,3 +77,8 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 
 - [[request-flow]]: cache keyed on the image bytes; line breaks end a claim sentence. [[api]]:
   damaged images get 415. [[extension]]: opened tweet on reply pages; no match percentage.
+
+## [2026-12-18] update | AI image check
+
+- [[adr-0011-ai-image-check]] added; [[evidence-index]], [[request-flow]], [[configuration]] and
+  artifacts updated. Image index now has 162 entries, four of them viral AI images.

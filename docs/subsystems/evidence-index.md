@@ -52,7 +52,8 @@ design, used by the smoke tests.
 
 `python -m retrieval.image_index` hashes the FactDrill images downloaded by
 `ml.consistency.factdrill_pairs` ([[consistency-branch]]) into `image_hashes.jsonl`: dHash,
-fact-check link, publisher and date (158 entries). `LocalPHashBackend` matches within 8 bits
+fact-check link, publisher and date (158 entries). Four viral AI images are added from
+`retrieval/ai_images.jsonl` ([[adr-0011-ai-image-check]]). `LocalPHashBackend` matches within 8 bits
 (`apps/api/evidence/reverse_image.py`); a match older than the claimed date flags a stale image.
 
 > ⚠️ Only links on the evidence allowlist are indexed (`retrieval/image_index.py`): FactDrill's

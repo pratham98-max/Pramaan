@@ -53,6 +53,39 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "ছবি ফরেনসিক পরীক্ষায় সম্ভাব্য সম্পাদনার সংকেত পাওয়া গেছে।",
         },
     ),
+    "AI_IMAGE": ReasonTemplate(
+        code="AI_IMAGE",
+        icon="image",
+        messages={
+            "en": "This image is likely AI-generated.",
+            "mr": "हा फोटो बहुधा AI ने तयार केलेला आहे.",
+            "hi": "यह तस्वीर संभवतः AI से बनाई गई है।",
+            "ta": "இந்தப் படம் AI மூலம் உருவாக்கப்பட்டதாக இருக்கலாம்.",
+            "bn": "এই ছবিটি সম্ভবত AI দিয়ে তৈরি।",
+        },
+    ),
+    "REAL_NEWS_FAKE_IMAGE": ReasonTemplate(
+        code="REAL_NEWS_FAKE_IMAGE",
+        icon="mismatch",
+        messages={
+            "en": "The news is supported, but this image looks AI-generated or edited.",
+            "mr": "बातमीला स्रोतांचा आधार आहे, पण हा फोटो AI ने बनवलेला किंवा संपादित वाटतो.",
+            "hi": "खबर की पुष्टि स्रोतों से होती है, लेकिन यह तस्वीर AI से बनी या संपादित लगती है।",
+            "ta": "செய்திக்கு ஆதாரம் உள்ளது, ஆனால் படம் AI உருவாக்கியது அல்லது திருத்தப்பட்டது போல் உள்ளது.",
+            "bn": "খবরটির সমর্থন আছে, কিন্তু ছবিটি AI দিয়ে তৈরি বা সম্পাদিত মনে হচ্ছে।",
+        },
+    ),
+    "AI_CHECK_UNAVAILABLE": ReasonTemplate(
+        code="AI_CHECK_UNAVAILABLE",
+        icon="source",
+        messages={
+            "en": "The AI check did not respond, so this result is incomplete. Try again.",
+            "mr": "AI तपासणीने प्रतिसाद दिला नाही, त्यामुळे हा निकाल अपूर्ण आहे. पुन्हा प्रयत्न करा.",
+            "hi": "AI जांच ने जवाब नहीं दिया, इसलिए यह परिणाम अधूरा है। फिर से कोशिश करें।",
+            "ta": "AI சோதனை பதிலளிக்கவில்லை, எனவே இந்த முடிவு முழுமையற்றது. மீண்டும் முயலவும்.",
+            "bn": "AI যাচাই সাড়া দেয়নি, তাই এই ফলাফল অসম্পূর্ণ। আবার চেষ্টা করুন।",
+        },
+    ),
     "CONTRADICTING_SOURCES": ReasonTemplate(
         code="CONTRADICTING_SOURCES",
         icon="mismatch",

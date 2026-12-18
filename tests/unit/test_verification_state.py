@@ -19,6 +19,7 @@ from apps.api.branches.image import ImageBranch
 from apps.api.branches.text import TextBranch
 from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.live_lookup import FactCheckUnavailableError, lookup_google_factcheck
+from apps.api.routers import verify
 
 POST = "Drinking hot lemon water cures dengue fever completely"
 REVIEW = {"url": "https://www.boomlive.in/x", "title": POST, "textualRating": "False"}
@@ -152,3 +153,13 @@ def test_claims_split_on_lines_but_not_inside_numbers() -> None:
     assert claim in extract_claims(f"Breaking news for my friends\n{claim}\nPlease share this post")
     price = "Petrol will cost Rs. 12.50 more from 1.4.2026 says Dr. Rao"
     assert extract_claims(price + ". Share it") == [price]
+
+
+@pytest.mark.asyncio
+async def test_a_silent_ai_check_is_shown_and_not_cached(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(verify, "mm_llm_enabled", lambda: True)
+    first, second = await api.verify(), await api.verify()
+    assert "ai_check_unavailable" in [r["id"] for r in first["reasons"]]
+    assert first["verification_id"] != second["verification_id"]

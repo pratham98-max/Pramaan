@@ -47,6 +47,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[adr-0008-gradcam-not-localisation]] -- the heatmap does not show the edit
 - [[adr-0009-factdrill-evidence-corpus]] -- FactDrill with e5 as stored evidence
 - [[adr-0010-non-atomic-index-rebuild]] -- the index rebuild is not atomic (accepted risk)
+- [[adr-0011-ai-image-check]] -- image and news are judged separately; Gemini checks for AI images
 
 ## reference
 

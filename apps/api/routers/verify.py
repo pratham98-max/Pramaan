@@ -41,7 +41,7 @@ from apps.api.evidence.stance import post_negates
 from apps.api.explain.reasons import build_reasons
 from apps.api.explain.text_shap import explain_text_shap
 from apps.api.fusion.early import combine_branch_results
-from apps.api.llm.mm_verifier import verify_with_mm_llm
+from apps.api.llm.mm_verifier import mm_llm_enabled, verify_with_mm_llm
 from apps.api.schemas.verify import (
     BranchesOutput,
     BranchScore,
@@ -462,6 +462,8 @@ async def verify_post(
         transport=getattr(request.app.state, "gemini_transport", None),
     )
 
+    mm_failed = mm_output is None and mm_llm_enabled()
+
     combined = combine_branch_results(
         text_res=text_res,
         image_res=image_res,
@@ -470,6 +472,7 @@ async def verify_post(
         evidence=evidence_items,
         stale_result=stale_res,
         mm_output=mm_output,
+        mm_failed=mm_failed,
     )
 
     # Generate explanations (SHAP + Grad-CAM + localized plain-language reasons)
@@ -554,7 +557,8 @@ async def verify_post(
     )
 
     _persist_verification(request, response, post_hash)
-    if verify_cache is not None and evidence_complete:  # else an outage would last 24 hours
+    # Never cache a result made without a check that was down: the outage would last 24 hours.
+    if verify_cache is not None and evidence_complete and not mm_failed:
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
     if explain_cache is not None:

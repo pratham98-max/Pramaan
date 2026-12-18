@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import os
@@ -16,9 +17,11 @@ from apps.api.evidence.retrieve import EvidenceCandidate
 
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 _GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+# Gemini often answers 503 "high demand"; trying again usually works.
+TOTAL_SECONDS = 30.0
 
 
-ImageAssessment = Literal["authentic", "ai_generated", "manipulated", "mismatch", "unclear", "none"]
+ImageAssessment = Literal["authentic", "ai_generated", "manipulated", "unclear", "none"]
 
 
 class MMVerifierOutput(BaseModel):
@@ -34,6 +37,8 @@ class MMVerifierOutput(BaseModel):
     cited_doc_ids: list[str] = Field(default_factory=list)
     image_assessment: ImageAssessment = "none"
     image_finding: str | None = Field(default=None, max_length=400)
+    image_matches_caption: bool | None = None
+    caption_finding: str | None = Field(default=None, max_length=400)
 
 
 def strip_urls(text: str) -> str:
@@ -57,6 +62,10 @@ def sanitize_mm_verifier_output(
         cited_doc_ids=valid_ids,
         image_assessment=parsed.image_assessment,
         image_finding=cleaned_finding,
+        image_matches_caption=parsed.image_matches_caption,
+        caption_finding=(
+            strip_urls(parsed.caption_finding)[:400] if parsed.caption_finding else None
+        ),
     )
 
 
@@ -69,17 +78,23 @@ def build_grounded_prompt(
     """Build an evidence-grounded prompt containing only retrieved snippet metadata."""
     image_clause = (
         ' If an image is attached, also set "image_assessment" to one of '
-        '"authentic"|"ai_generated"|"manipulated"|"mismatch"|"unclear" (inspect for AI-generation '
-        "artifacts, photo manipulation/compositing, or mismatch with the caption) and explain in "
-        '"image_finding" (short string).'
+        '"authentic"|"ai_generated"|"manipulated"|"unclear" (inspect only for AI-generation '
+        'artifacts and photo manipulation/compositing) and explain in "image_finding" (short '
+        'string). Separately, set "image_matches_caption" to false only if the image clearly shows '
+        'something different from the post text, else true, and explain in "caption_finding" '
+        "(short string)."
         if has_image
-        else ' Set "image_assessment": "none" and "image_finding": null.'
+        else (
+            ' Set "image_assessment": "none" and "image_finding", "image_matches_caption" and '
+            '"caption_finding" to null.'
+        )
     )
     schema_hint = (
         '{"claim": str, "supported": "supported"|"contradicted"|"insufficient", '
         '"confidence": float, "rationale": str, "cited_doc_ids": [str], '
-        '"image_assessment": "authentic"|"ai_generated"|"manipulated"|"mismatch"|"unclear"|"none", '
-        '"image_finding": str | null}.'
+        '"image_assessment": "authentic"|"ai_generated"|"manipulated"|"unclear"|"none", '
+        '"image_finding": str | null, "image_matches_caption": bool | null, '
+        '"caption_finding": str | null}.'
     )
     if not evidence:
         return (
@@ -117,6 +132,35 @@ def detect_classifier_disagreement(classifier_score: int, mm_output: MMVerifierO
     return False
 
 
+def mm_llm_enabled() -> bool:
+    """Whether the verifier is switched on and has a key, so no answer means it failed."""
+    return get_settings().use_mm_llm and bool(os.getenv("GEMINI_API_KEY", "").strip())
+
+
+async def _ask_gemini(
+    model: str, key: str, body: dict[str, Any], transport: httpx.AsyncBaseTransport | None
+) -> Any:
+    """Gemini's JSON reply, trying again when it is busy or slow; None when it never answers."""
+    url = f"{_GEMINI_API_BASE}/{model}:generateContent"
+    try:
+        async with (
+            asyncio.timeout(TOTAL_SECONDS),
+            httpx.AsyncClient(timeout=TOTAL_SECONDS / 2, transport=transport) as client,
+        ):
+            while True:
+                try:
+                    resp = await client.post(url, json=body, headers={"x-goog-api-key": key})
+                    if resp.status_code == 200:
+                        return resp.json()
+                    if resp.status_code < 500 and resp.status_code != 429:
+                        return None  # a bad key or request fails the same way again
+                except httpx.HTTPError:
+                    pass
+                await asyncio.sleep(1)
+    except TimeoutError:
+        return None
+
+
 async def verify_with_mm_llm(
     post_text: str,
     evidence: list[EvidenceCandidate],
@@ -126,7 +170,6 @@ async def verify_with_mm_llm(
     use_mm_llm: bool | None = None,
     api_key: str | None = None,
     model_name: str | None = None,
-    timeout: float = 8.0,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> MMVerifierOutput | None:
     """Run optional evidence-grounded Gemini verifier when USE_MM_LLM is enabled.
@@ -158,23 +201,18 @@ async def verify_with_mm_llm(
             }
         )
 
-    endpoint = f"{_GEMINI_API_BASE}/{model}:generateContent?key={key}"
     body = {
         "contents": [{"parts": parts}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
     }
 
     try:
-        async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
-            resp = await client.post(endpoint, json=body)
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
+        data = await _ask_gemini(model, key, body, transport)
         raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
         parsed_json = json.loads(raw_text)
         if not isinstance(parsed_json, dict):
             return None
-    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError):
+    except (KeyError, IndexError, ValueError, TypeError):
         return None
 
     allowed_ids = {ev.doc_id for ev in evidence}

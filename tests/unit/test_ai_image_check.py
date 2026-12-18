@@ -1,0 +1,133 @@
+"""The Gemini image check: it retries, reports silence, and judges image and news separately."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+import pytest
+
+from apps.api.branches.base import BranchResult
+from apps.api.evidence.link_check import is_allowlisted_url
+from apps.api.evidence.reverse_image import LocalPHashBackend, StaleImageResult
+from apps.api.explain.reasons import REASON_TEMPLATES, build_reasons
+from apps.api.fusion.early import CombinedVerdict, combine_branch_results
+from apps.api.llm import mm_verifier
+from apps.api.llm.mm_verifier import MMVerifierOutput, verify_with_mm_llm
+from apps.api.schemas.verify import EvidenceItem
+from retrieval.image_index import AI_IMAGES
+
+ANSWER = {
+    "claim": "c",
+    "supported": "supported",
+    "confidence": 0.95,
+    "rationale": "Snopes confirms it.",
+    "image_assessment": "ai_generated",
+    "image_finding": "Warped hands.",
+    "image_matches_caption": False,
+    "caption_finding": "Shows windmills.",
+}
+
+
+def _fuse(
+    stances: list[str], mm: MMVerifierOutput | None = None, mm_failed: bool = False
+) -> CombinedVerdict:
+    ok = BranchResult(score=0.6, status="ok", summary="s")
+    return combine_branch_results(
+        text_res=ok,
+        image_res=ok,
+        consistency_res=ok,
+        metadata_res=ok,
+        evidence=[
+            EvidenceItem(
+                title="t",
+                url="https://www.snopes.com/x",
+                publisher="Snopes",
+                date="2024-01-01",
+                stance=s,
+                similarity=0.8,
+            )
+            for s in stances
+        ],
+        stale_result=StaleImageResult(False, None, None, None, None),
+        mm_output=mm,
+        mm_failed=mm_failed,
+    )
+
+
+async def _ask(handler: Callable[[httpx.Request], httpx.Response]) -> MMVerifierOutput | None:
+    return await verify_with_mm_llm(
+        "post",
+        [],
+        image_bytes=b"x",
+        use_mm_llm=True,
+        api_key="dummy",
+        transport=httpx.MockTransport(handler),
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_busy_gemini_is_asked_again_but_a_bad_key_is_not() -> None:
+    reply = {"candidates": [{"content": {"parts": [{"text": json.dumps(ANSWER)}]}}]}
+    codes = [503, 503, 200]
+    seen: list[str] = []
+
+    def busy(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(codes[len(seen) - 1], json=reply)
+
+    out = await _ask(busy)
+    assert out is not None and out.image_assessment == "ai_generated"
+    assert out.image_matches_caption is False and len(seen) == 3
+    assert "dummy" not in seen[0]  # the key must not be in a URL that can be logged
+
+    calls: list[int] = []
+
+    def refused(_: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(403)
+
+    assert await _ask(refused) is None and len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_silent_gemini_stops_at_the_time_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mm_verifier, "TOTAL_SECONDS", 0.2)
+    assert await _ask(lambda _: httpx.Response(503)) is None
+
+
+def test_real_news_with_an_ai_image_says_both_and_is_not_called_misleading() -> None:
+    out = _fuse(["supports"], MMVerifierOutput(**ANSWER))
+    assert out.band == "uncertain" and out.insufficient_evidence is False
+    assert out.reason_flags[:3] == ["REAL_NEWS_FAKE_IMAGE", "AI_IMAGE", "LOW_CLIP_SIM"]
+    assert out.reason_details["AI_IMAGE"] == "Warped hands."
+    assert out.reason_details["LOW_CLIP_SIM"] == "Shows windmills."
+    assert "MM_LLM_DISAGREEMENT" not in out.reason_flags
+
+
+def test_fake_news_with_an_ai_image_stays_misleading() -> None:
+    fake = MMVerifierOutput(**{**ANSWER, "supported": "contradicted"})
+    out = _fuse(["contradicts"], fake)
+    assert out.score <= 30
+    assert out.reason_flags[:2] == ["CONTRADICTING_SOURCES", "AI_IMAGE"]
+
+
+def test_no_answer_is_shown_to_the_user() -> None:
+    out = _fuse(["supports"], mm_failed=True)
+    assert "AI_CHECK_UNAVAILABLE" in out.reason_flags
+    assert "AI_CHECK_UNAVAILABLE" not in _fuse(["supports"]).reason_flags
+
+
+@pytest.mark.parametrize("code", ["AI_IMAGE", "REAL_NEWS_FAKE_IMAGE", "AI_CHECK_UNAVAILABLE"])
+def test_the_new_reasons_exist_in_every_language(code: str) -> None:
+    assert set(REASON_TEMPLATES[code].messages) == {"en", "mr", "hi", "ta", "bn"}
+    for lang, text in REASON_TEMPLATES[code].messages.items():
+        assert build_reasons([code], lang=lang)[0].text == text
+
+
+def test_every_listed_ai_image_is_usable() -> None:
+    lines = Path(AI_IMAGES).read_text("utf-8").splitlines()
+    assert len(LocalPHashBackend(Path(AI_IMAGES)).entries) == len(lines) > 0
+    assert all(is_allowlisted_url(json.loads(line)["url"]) for line in lines)

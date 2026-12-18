@@ -47,18 +47,19 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
    becomes "unavailable" instead of failing the request.
 5. **Stale image.** Earlier matches of the image are compared with the claimed date.
 6. **Optional MM-LLM** when `USE_MM_LLM` is on: Gemini sees only the retrieved evidence, its URLs
-   are stripped and only retrieved doc ids are allowed (`apps/api/llm/mm_verifier.py`).
+   are stripped and only retrieved doc ids are allowed (`apps/api/llm/mm_verifier.py`). It also
+   judges the image; it is asked again for up to 30 seconds ([[adr-0011-ai-image-check]]).
 7. **Fusion and band.** Rule-based, [[verdict-and-evidence]] and
    [[adr-0001-rating-only-verdict]].
 8. **Explain.** Word-removal attribution on the text model, the heatmap, and up to five reasons
-   rendered in the user's language from templates (`apps/api/explain/reasons.py:158`).
+   rendered in the user's language from templates (`apps/api/explain/reasons.py:191`).
 9. **Persist.** Only the salted hash and the verdict summary are stored ([[storage-and-security]]),
    then the response is cached.
 
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:558`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:562`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
 

@@ -49,7 +49,7 @@ and `RATING_MIN_OVERLAP` 0.5 / `RATING_MIN_SHARED_WORDS` 2 in `apps/api/evidence
 | `NEWS_API_KEY` | news results shown as related |
 | `ADMIN_BEARER_TOKEN`, `HASH_SALT` | admin API and post hashing ([[storage-and-security]]) |
 | `DATABASE_URL` | SQLite by default |
-| `USE_MM_LLM`, `GEMINI_API_KEY` | optional MM-LLM verifier, off by default |
+| `USE_MM_LLM`, `GEMINI_API_KEY` | optional MM-LLM verifier, off by default; sends the post and image to Google ([[adr-0011-ai-image-check]]) |
 | `REVERSE_IMAGE_API_KEY`, `REVERSE_IMAGE_ENDPOINT` | optional external reverse-image search |
 | `CORS_ORIGINS`, `APP_ENV`, `LOG_LEVEL` | server |
 | `HF_TOKEN`, `WANDB_API_KEY`, `YOUTUBE_API_KEY` | offline training and scraping only |
