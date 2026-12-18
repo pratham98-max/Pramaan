@@ -43,8 +43,12 @@ caption" hid "AI-generated".
 > ⚠️ With `USE_MM_LLM` on, the post text and image are sent to Google, and to Groq when
 > Gemini does not answer and a Groq key is set. Say so to users.
 
-> ⚠️ Nobody has measured how well the Groq model spots AI images. It may disagree with Gemini on the
-> same image.
+> ⚠️ Groq's `qwen/qwen3.8-27b` sees one picture as several: it counted three circles in a drawing of
+> one, and called 4 of 20 real photos collages. Size, format and text order made no difference. Its
+> "edited" answers are therefore ignored; its "AI-generated" ones are kept (8 of 20 AI images, 0 of 20
+> real photos). It is not consistent: with other captions it judged two of those photos correctly.
+> Repeat the one-circle test before changing this. The free plan's 200,000 tokens a day allow about
+> 75 image checks.
 
 > ⚠️ Gemini misses most realistic AI images: it flagged 8 of 20 AI images (none of the 8 from SD3 and
 > Midjourney 6) and 1 of 20 real photos, which had been edited. Never treat "authentic" as proof, and

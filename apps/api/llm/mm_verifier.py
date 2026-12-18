@@ -296,7 +296,11 @@ async def verify_with_mm_llm(
             else:
                 text = await _groq_text(prompt, image_bytes, model, key, groq_seconds, transport)
             answer = sanitize_mm_verifier_output(json.loads(text), allowed_ids)
-            return answer.model_copy(update={"answered_by": answered_by})
+            update: dict[str, Any] = {"answered_by": answered_by}
+            if model != gemini and answer.image_assessment == "manipulated":
+                # Groq's model sees one picture as several and calls real photos collages (ADR-0011)
+                update |= {"image_assessment": "unclear", "image_finding": None}
+            return answer.model_copy(update=update)
         except Exception as exc:  # no answer, or one we cannot use: ask the next service
             logger.warning("%s gave no usable answer: %s", model, type(exc).__name__)
     return None

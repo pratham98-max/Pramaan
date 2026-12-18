@@ -161,6 +161,27 @@ def test_a_clean_ai_check_is_not_shown_as_proof(seen: str) -> None:
 
 
 @pytest.mark.asyncio
+async def test_only_gemini_may_call_an_image_edited() -> None:
+    text = json.dumps({**ANSWER, "image_assessment": "manipulated", "image_finding": "A collage."})
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.groq.com":
+            return httpx.Response(200, json={"choices": [{"message": {"content": text}}]})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
+
+    async def ask(gemini: str, groq: str) -> MMVerifierOutput | None:
+        transport = httpx.MockTransport(handler)
+        return await verify_with_mm_llm(
+            "post", [], use_mm_llm=True, api_key=gemini, groq_api_key=groq, transport=transport
+        )
+
+    by_groq, by_gemini = await ask("", "k"), await ask("k", "")
+    assert by_groq is not None and by_gemini is not None
+    assert (by_groq.image_assessment, by_groq.image_finding) == ("unclear", None)
+    assert by_gemini.image_assessment == "manipulated"
+
+
+@pytest.mark.asyncio
 async def test_groq_is_not_asked_when_gemini_answers() -> None:
     hosts: list[str] = []
 

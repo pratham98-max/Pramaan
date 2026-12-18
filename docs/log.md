@@ -91,3 +91,7 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 
 - [[adr-0011-ai-image-check]]: accuracy on 40 images, rate-limit waits, `NO_AI_SIGNS`, model renamed to
   `gemini-3.5-flash-lite`.
+
+## [2026-12-18] update | Groq backup measured
+
+- [[adr-0011-ai-image-check]]: Groq's "edited" answers are ignored because it misreads single photos.
