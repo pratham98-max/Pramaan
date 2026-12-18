@@ -82,3 +82,7 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 
 - [[adr-0011-ai-image-check]] added; [[evidence-index]], [[request-flow]], [[configuration]] and
   artifacts updated. Image index now has 162 entries, four of them viral AI images.
+
+## [2026-12-18] update | Groq backup
+
+- [[adr-0011-ai-image-check]], [[configuration]]: Groq is asked when Gemini gives no usable answer.

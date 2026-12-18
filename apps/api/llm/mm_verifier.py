@@ -5,19 +5,26 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import logging
 import os
 import re
+from io import BytesIO
 from typing import Any, Literal
 
 import httpx
+from PIL import Image
 from pydantic import BaseModel, Field
 
 from apps.api.core.config import get_settings
 from apps.api.evidence.retrieve import EvidenceCandidate
 
+logger = logging.getLogger(__name__)
+
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 _GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-# Gemini often answers 503 "high demand"; trying again usually works.
+_GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+# Gemini often answers 503 "high demand"; trying again usually works. With a Groq key, Gemini gets
+# the first third of this time and Groq the rest.
 TOTAL_SECONDS = 30.0
 
 
@@ -39,6 +46,7 @@ class MMVerifierOutput(BaseModel):
     image_finding: str | None = Field(default=None, max_length=400)
     image_matches_caption: bool | None = None
     caption_finding: str | None = Field(default=None, max_length=400)
+    answered_by: str = ""  # set by us, never read from the model's reply
 
 
 def strip_urls(text: str) -> str:
@@ -132,33 +140,100 @@ def detect_classifier_disagreement(classifier_score: int, mm_output: MMVerifierO
     return False
 
 
+def _key(name: str) -> str:
+    return os.getenv(name, "").strip()
+
+
 def mm_llm_enabled() -> bool:
     """Whether the verifier is switched on and has a key, so no answer means it failed."""
-    return get_settings().use_mm_llm and bool(os.getenv("GEMINI_API_KEY", "").strip())
+    return get_settings().use_mm_llm and bool(_key("GEMINI_API_KEY") or _key("GROQ_API_KEY"))
 
 
-async def _ask_gemini(
-    model: str, key: str, body: dict[str, Any], transport: httpx.AsyncBaseTransport | None
+async def _ask(
+    url: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    seconds: float,
+    transport: httpx.AsyncBaseTransport | None,
 ) -> Any:
-    """Gemini's JSON reply, trying again when it is busy or slow; None when it never answers."""
-    url = f"{_GEMINI_API_BASE}/{model}:generateContent"
+    """The service's JSON reply, trying again while it is busy or slow; None if it never answers."""
     try:
         async with (
-            asyncio.timeout(TOTAL_SECONDS),
-            httpx.AsyncClient(timeout=TOTAL_SECONDS / 2, transport=transport) as client,
+            asyncio.timeout(seconds),
+            httpx.AsyncClient(timeout=15.0, transport=transport) as client,
         ):
             while True:
+                wait = "1"
                 try:
-                    resp = await client.post(url, json=body, headers={"x-goog-api-key": key})
+                    resp = await client.post(url, json=body, headers=headers)
                     if resp.status_code == 200:
                         return resp.json()
                     if resp.status_code < 500 and resp.status_code != 429:
                         return None  # a bad key or request fails the same way again
+                    wait = resp.headers.get("retry-after", "1")
                 except httpx.HTTPError:
                     pass
-                await asyncio.sleep(1)
-    except TimeoutError:
+                await asyncio.sleep(int(wait) if wait.isdigit() else 1)
+    except (TimeoutError, ValueError):
         return None
+
+
+async def _gemini_text(
+    prompt: str,
+    image: bytes | None,
+    mime: str,
+    model: str,
+    key: str,
+    seconds: float,
+    transport: httpx.AsyncBaseTransport | None,
+) -> str:
+    parts: list[dict[str, Any]] = [{"text": prompt}]
+    if image:
+        data = base64.b64encode(image).decode("ascii")
+        parts.append({"inline_data": {"mime_type": mime, "data": data}})
+    body = {
+        "contents": [{"parts": parts}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
+    }
+    url = f"{_GEMINI_API_BASE}/{model}:generateContent"
+    reply = await _ask(url, {"x-goog-api-key": key}, body, seconds, transport)
+    return str(reply["candidates"][0]["content"]["parts"][0]["text"])
+
+
+def _small_jpeg(image: bytes) -> bytes:
+    """At most 1024 px: Groq refuses large requests and charges the same tokens for any size."""
+    out = BytesIO()
+    with Image.open(BytesIO(image)) as img:
+        small = img.convert("RGB")
+    small.thumbnail((1024, 1024))
+    small.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
+async def _groq_text(
+    prompt: str,
+    image: bytes | None,
+    model: str,
+    key: str,
+    seconds: float,
+    transport: httpx.AsyncBaseTransport | None,
+) -> str:
+    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+    if image:
+        data = base64.b64encode(await asyncio.to_thread(_small_jpeg, image)).decode("ascii")
+        content.append(
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}}
+        )
+    body = {
+        "model": model,
+        "messages": [{"role": "user", "content": content}],
+        "response_format": {"type": "json_object"},
+        "reasoning_effort": "none",
+        "temperature": 0.1,
+        "max_completion_tokens": 1024,
+    }
+    reply = await _ask(_GROQ_URL, {"Authorization": f"Bearer {key}"}, body, seconds, transport)
+    return str(reply["choices"][0]["message"]["content"])
 
 
 async def verify_with_mm_llm(
@@ -169,54 +244,41 @@ async def verify_with_mm_llm(
     image_mime_type: str = "image/jpeg",
     use_mm_llm: bool | None = None,
     api_key: str | None = None,
+    groq_api_key: str | None = None,
     model_name: str | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> MMVerifierOutput | None:
-    """Run optional evidence-grounded Gemini verifier when USE_MM_LLM is enabled.
+    """Ask Gemini, then Groq if Gemini gives no usable answer, when USE_MM_LLM is enabled.
 
-    Returns None when disabled, when no API key is configured, or on upstream failure.
+    Returns None when disabled, when no API key is configured, or when neither answers.
     """
     settings = get_settings()
     enabled = settings.use_mm_llm if use_mm_llm is None else use_mm_llm
     if not enabled:
         return None
 
-    key = api_key if api_key is not None else os.getenv("GEMINI_API_KEY", "").strip()
-    if not key:
-        return None
-
-    model = model_name or str(
-        settings.models_config.get("llm", {}).get("model", "gemini-2.5-flash")
-    )
-    parts: list[dict[str, Any]] = [
-        {"text": build_grounded_prompt(post_text, evidence, has_image=bool(image_bytes))}
-    ]
-    if image_bytes:
-        parts.append(
-            {
-                "inline_data": {
-                    "mime_type": image_mime_type,
-                    "data": base64.b64encode(image_bytes).decode("ascii"),
-                }
-            }
-        )
-
-    body = {
-        "contents": [{"parts": parts}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
-    }
-
-    try:
-        data = await _ask_gemini(model, key, body, transport)
-        raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
-        parsed_json = json.loads(raw_text)
-        if not isinstance(parsed_json, dict):
-            return None
-    except (KeyError, IndexError, ValueError, TypeError):
-        return None
+    gemini_key = api_key if api_key is not None else _key("GEMINI_API_KEY")
+    groq_key = groq_api_key if groq_api_key is not None else _key("GROQ_API_KEY")
+    llm = settings.models_config.get("llm", {})
+    gemini = model_name or str(llm.get("model", "gemini-2.5-flash"))
+    groq = str(llm.get("backup_model", "qwen/qwen3.8-27b"))
+    prompt = build_grounded_prompt(post_text, evidence, has_image=bool(image_bytes))
+    gemini_seconds = TOTAL_SECONDS / 3 if groq_key else TOTAL_SECONDS
+    groq_seconds = TOTAL_SECONDS - gemini_seconds if gemini_key else TOTAL_SECONDS
 
     allowed_ids = {ev.doc_id for ev in evidence}
-    try:
-        return sanitize_mm_verifier_output(parsed_json, allowed_ids)
-    except Exception:
-        return None
+    for model, key in ((gemini, gemini_key), (groq, groq_key)):
+        if not key:
+            continue
+        try:
+            if model == gemini:
+                text = await _gemini_text(
+                    prompt, image_bytes, image_mime_type, model, key, gemini_seconds, transport
+                )
+            else:
+                text = await _groq_text(prompt, image_bytes, model, key, groq_seconds, transport)
+            answer = sanitize_mm_verifier_output(json.loads(text), allowed_ids)
+            return answer.model_copy(update={"answered_by": model})
+        except Exception as exc:  # no answer, or one we cannot use: ask the next service
+            logger.warning("%s gave no usable answer: %s", model, type(exc).__name__)
+    return None

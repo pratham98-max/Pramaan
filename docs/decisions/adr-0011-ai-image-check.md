@@ -28,6 +28,8 @@ caption" hid "AI-generated".
 
 - Gemini is asked again for up to 30 seconds. If it never answers, the user is told
   (`AI_CHECK_UNAVAILABLE`) and the result is not cached.
+- With a `GROQ_API_KEY`, Gemini gets 10 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
+  The "AI verifier" reason names the model that answered.
 - "Is it AI or edited?" and "does it match the caption?" are separate answers, shown separately.
 - News that fact-checkers support, with an AI, edited or unrelated image, is "uncertain" (at most
   50), with the reason `REAL_NEWS_FAKE_IMAGE` for an AI or edited image. It is not "misleading".
@@ -35,7 +37,11 @@ caption" hid "AI-generated".
 
 ## Consequences
 
-> ⚠️ With `USE_MM_LLM` on, the post text and image are sent to Google. Say so to users.
+> ⚠️ With `USE_MM_LLM` on, the post text and image are sent to Google, and to Groq when
+> Gemini does not answer and a Groq key is set. Say so to users.
+
+> ⚠️ Nobody has measured how well the Groq model spots AI images. It may disagree with Gemini on the
+> same image.
 
 > ⚠️ Gemini is wrong sometimes: in the retest it missed 1 of 3 AI images attached to real news. Say
 > "likely AI-generated", never "detected".

@@ -169,7 +169,8 @@ def combine_branch_results(
     if mm_output is not None:
         if mm_output.rationale.strip():
             flags.append("MM_LLM_VERIFIED")
-            details["MM_LLM_VERIFIED"] = mm_output.rationale[:500]
+            by = f" (Checked by {mm_output.answered_by})" if mm_output.answered_by else ""
+            details["MM_LLM_VERIFIED"] = mm_output.rationale[: 500 - len(by)] + by
         if detect_classifier_disagreement(prelim_score, mm_output):
             flags.append("MM_LLM_DISAGREEMENT")
             insufficient = True

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from collections.abc import Callable
+from io import BytesIO
 from pathlib import Path
 
 import httpx
 import pytest
+from PIL import Image
 
 from apps.api.branches.base import BranchResult
 from apps.api.evidence.link_check import is_allowlisted_url
@@ -90,6 +93,63 @@ async def test_a_busy_gemini_is_asked_again_but_a_bad_key_is_not() -> None:
         return httpx.Response(403)
 
     assert await _ask(refused) is None and len(calls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("gemini", ["busy", "refused", "bad json"])
+async def test_groq_answers_when_gemini_does_not(
+    monkeypatch: pytest.MonkeyPatch, gemini: str
+) -> None:
+    monkeypatch.setattr(mm_verifier, "TOTAL_SECONDS", 1.5)
+    image = BytesIO()
+    Image.new("RGB", (3000, 1500), "red").save(image, "PNG")
+    asked: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host != "api.groq.com":
+            bad = {"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}
+            return httpx.Response({"busy": 503, "refused": 403}.get(gemini, 200), json=bad)
+        asked.append(request)
+        faked = {**ANSWER, "answered_by": "someone else"}
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(faked)}}]})
+
+    out = await verify_with_mm_llm(
+        "post",
+        [],
+        image_bytes=image.getvalue(),
+        use_mm_llm=True,
+        api_key="dummy",
+        groq_api_key="groq-dummy",
+        transport=httpx.MockTransport(handler),
+    )
+    assert out is not None and out.image_assessment == "ai_generated"
+    assert out.answered_by == "qwen/qwen3.8-27b"
+    assert asked[0].headers["authorization"] == "Bearer groq-dummy"
+    url = json.loads(asked[0].content)["messages"][0]["content"][1]["image_url"]["url"]
+    with Image.open(BytesIO(base64.b64decode(url.split(",")[1]))) as sent:
+        assert sent.size == (1024, 512)
+    assert "(Checked by qwen/qwen3.8-27b)" in _fuse([], out).reason_details["MM_LLM_VERIFIED"]
+
+
+@pytest.mark.asyncio
+async def test_groq_is_not_asked_when_gemini_answers() -> None:
+    hosts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hosts.append(request.url.host)
+        reply = {"candidates": [{"content": {"parts": [{"text": json.dumps(ANSWER)}]}}]}
+        return httpx.Response(200, json=reply)
+
+    out = await verify_with_mm_llm(
+        "post",
+        [],
+        use_mm_llm=True,
+        api_key="dummy",
+        groq_api_key="groq-dummy",
+        transport=httpx.MockTransport(handler),
+    )
+    assert out is not None and out.answered_by == "gemini-2.5-flash"
+    assert hosts == ["generativelanguage.googleapis.com"]
 
 
 @pytest.mark.asyncio
