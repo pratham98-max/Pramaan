@@ -67,3 +67,8 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - `docs-mode` changed from grow to complete. `index.md` rewritten with reading routes.
 - AGENTS.md corrected: `apps/extension/src/types/api.ts` is hand-written, `apps/extension/src/types/api.generated.ts` is
   the generated file.
+
+## [2026-12-18] update | stale verification state fixed
+
+- [[request-flow]]: failed fact-check searches are reported and not cached; `source_url` is in the
+  cache key. [[extension]]: only the newest request may change the popup.

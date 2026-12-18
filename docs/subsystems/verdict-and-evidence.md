@@ -51,18 +51,18 @@ therefore reads "uncertain".
 ## How evidence is gathered
 
 The local index gets the **whole post**; the live lookups get one extracted sentence
-(`apps/api/routers/verify.py:83-93`).
+(`apps/api/routers/verify.py:84-94`).
 
 > ⚠️ Do not send the local index the one-sentence claim. Recall@5 falls from 0.84 to 0.52
 > (`docs/results/retrieval_factdrill.json`).
 
 Live results are listed first, rated ones ahead, then at most three corpus matches, counted after
-link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:118-155`).
+link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:121-166`).
 
 > ⚠️ Do not rank all candidates by similarity. Corpus similarities run higher than live ones
 > and pushed a live "False" rating out of the results.
 
-FactDrill matches are never judged (`apps/api/routers/verify.py:155`). Its cut-off,
+FactDrill matches are never judged (`apps/api/routers/verify.py:166`). Its cut-off,
 `retrieval.min_similarity`, was measured for e5 and does not reject near misses: matches are
 often about another story.
 
@@ -77,18 +77,18 @@ not applied (`apps/api/evidence/stance.py:230`). A "not" in an unrelated sentenc
 
 Google's search is literal, so the lookup tries the post's first claim sentence, then 6 and 3
 keywords, each with and without the language filter, within 8 seconds. It stops at the first search
-that returns any allowlisted fact-check, rated or not (`apps/api/evidence/live_lookup.py:112`), so
+that returns any allowlisted fact-check, rated or not (`apps/api/evidence/live_lookup.py:116`), so
 an unrated hit can end the search before a rated one is found.
 
 > ⚠️ Google returns any checked claim that shares words with the search: fake landing videos for
 > "Chandrayaan-3 landed", "animal cells" for "a photo of an animal". Every Google hit keeps its
 > rating only if its checked claim covers half the content words of the post's first claim sentence
-> (the searched text, `apps/api/routers/verify.py:82`) and at least two of them
-> (`apps/api/evidence/live_lookup.py:169`); otherwise it is "related". Word overlap still passes
+> (the searched text, `apps/api/routers/verify.py:83`) and at least two of them
+> (`apps/api/evidence/live_lookup.py:182`); otherwise it is "related". Word overlap still passes
 > some different claims ("China landed first on the south pole"; EA-21).
 
 > ⚠️ Link checks send an identifying User-Agent (AP News answers 403 without one) and accept a 403
-> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:140`
+> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:143`
 > and `:153`), because BOOM blocks every automated check. A rated hit that ends up "related"
 > ("Partly true", or blocked by the denial check) is dropped if its link answered 403. Accepting
 > 403 for those, news or stored documents would show links that never passed a check.

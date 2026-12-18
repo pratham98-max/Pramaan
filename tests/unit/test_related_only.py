@@ -40,7 +40,7 @@ async def _gather(cand: EvidenceCandidate, classifier: object) -> list[EvidenceI
     )
     request = SimpleNamespace(app=SimpleNamespace(state=state))
     claim = "A bridge collapsed in Pune"
-    items, _ = await _gather_evidence(request=request, claims=[claim], lang="en", text=claim)
+    items, _, _ = await _gather_evidence(request=request, claims=[claim], lang="en", text=claim)
     return items
 
 

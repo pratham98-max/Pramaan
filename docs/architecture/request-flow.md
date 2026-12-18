@@ -2,7 +2,7 @@
 title: Request flow (one verification)
 type: architecture
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 sources:
   - code: apps/api/main.py
   - code: apps/api/routers/verify.py
@@ -11,7 +11,7 @@ sources:
   - code: apps/api/evidence/claim_extract.py
   - code: apps/api/explain/reasons.py
   - code: apps/api/llm/mm_verifier.py
-verified_at: a5f3a3d
+verified_at: be4ae72
 ---
 
 # Request flow (one verification)
@@ -31,14 +31,14 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 > silently (TF-IDF for text, ELA for images, "unavailable" for CLIP). Check the startup log and
 > the `model_versions` field of a response, not `/health`, to know what is loaded.
 
-## One request (`apps/api/routers/verify.py:295`)
+## One request (`apps/api/routers/verify.py:306`)
 
 1. **Validate.** Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An
    image must be JPEG, PNG or WebP and at most 5 MB; an `image_url` is fetched with the SSRF guard
-   (`_fetch_image_from_url`, `apps/api/routers/verify.py:247`).
+   (`_fetch_image_from_url`, `apps/api/routers/verify.py:258`).
 2. **Language and cache.** `detect_language` picks the script with the most letters
-   ([[verdict-and-evidence]]). The cache key is the salted post hash, image dHash, reason language
-   and claimed date.
+   ([[verdict-and-evidence]]). The cache key is the salted post hash, image dHash, reason language,
+   claimed date and `source_url`.
 3. **Claims.** `extract_claims` ranks sentences without an LLM and keeps up to three
    (`apps/api/evidence/claim_extract.py:46`). `claims[0]` is the Google search query.
 4. **In parallel** (`asyncio.gather`): text branch ([[text-branch]]), image branch
@@ -58,6 +58,11 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:513`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:533`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
+
+> ⚠️ A result is **not** cached when the Google search failed, or when a rated fact-check's page
+> could not be checked. Unless another rating decided the verdict, the retrieval branch is then
+> `unavailable`. `lookup_google_factcheck` raises `FactCheckUnavailableError` for this: never turn
+> it back into an empty list, or one outage hides a fact-check for 24 hours.

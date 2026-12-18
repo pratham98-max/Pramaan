@@ -135,6 +135,14 @@ export function Popup() {
     setExtractedImageUrl(null);
   };
 
+  // Replaces the current request, so a slower one can see it is no longer wanted.
+  const startNewRequest = () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    return controller;
+  };
+
   const runVerification = async (
     overrideText?: string,
     overrideFile?: File | null,
@@ -144,9 +152,7 @@ export function Popup() {
     const candidate = (overrideText ?? postText).trim();
     if (!candidate) return;
 
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const controller = startNewRequest();
 
     setViewState("loading");
     setActiveTab("result");
@@ -165,9 +171,11 @@ export function Popup() {
         meta: { ...metaToSend, ui_lang: uiLang },
         signal: controller.signal,
       });
+      if (abortRef.current !== controller) return;
       setResult(response);
       setViewState("result");
     } catch (err) {
+      if (abortRef.current !== controller) return;
       if (err instanceof ApiError) {
         setErrorKind(err.kind);
       } else {
@@ -184,6 +192,7 @@ export function Popup() {
       }
       return;
     }
+    const requestAtStart = abortRef.current;
     const tabs = await new Promise<chrome.tabs.Tab[]>((resolve) => {
       chrome.tabs.query({ active: true, currentWindow: true }, (found) => resolve(found ?? []));
     });
@@ -201,6 +210,7 @@ export function Popup() {
     }
 
     const resp = await extractFromActiveTab(tabId);
+    if (abortRef.current !== requestAtStart) return;
     if (!resp?.text?.trim()) {
       if (!autoVerify) {
         setToastMsg(t("extract.unavailableToast"));
@@ -221,6 +231,7 @@ export function Popup() {
     if (primaryImageUrl) {
       setExtractedImageUrl(primaryImageUrl);
       loadedFile = await tryLoadImageFromUrl(primaryImageUrl);
+      if (abortRef.current !== requestAtStart) return;
       if (loadedFile) {
         setImageFile(loadedFile);
         setImagePreviewUrl(URL.createObjectURL(loadedFile));
@@ -248,11 +259,12 @@ export function Popup() {
   };
 
   const handleCancel = () => {
-    abortRef.current?.abort();
+    startNewRequest();
     setViewState(result ? "result" : "empty");
   };
 
   const handleLoadPreset = (preset: DemoPreset) => {
+    startNewRequest();
     setPostText(preset.sampleText);
     setResult(preset.response);
     setActiveTab("result");
@@ -597,6 +609,7 @@ export function Popup() {
       </footer>
 
       <FeedbackSheet
+        key={result?.verification_id}
         open={feedbackOpen}
         submitting={feedbackSubmitting}
         onClose={handleCloseFeedback}

@@ -78,7 +78,8 @@ async def _gather_evidence(
     claims: list[str],
     lang: SupportedLang,
     text: str,
-) -> tuple[list[EvidenceItem], list[EvidenceCandidate]]:
+) -> tuple[list[EvidenceItem], list[EvidenceCandidate], bool]:
+    """Return the shown evidence, its candidates, and whether the fact-check search completed."""
     query = claims[0] if claims else text[:200]
     retriever = getattr(request.app.state, "retriever", None)
     stance_clf = getattr(request.app.state, "stance_classifier", None)
@@ -105,6 +106,8 @@ async def _gather_evidence(
     ev_batches: tuple[Any, ...] = await asyncio.gather(
         local_task, fc_task, news_task, rss_task, return_exceptions=True
     )
+    # Only a fact-checker's rating moves the verdict, so only a lost rating makes it incomplete.
+    complete = not isinstance(ev_batches[1], BaseException)
     min_similarity = getattr(retriever, "min_similarity", 0.50)
     candidates: list[EvidenceCandidate] = []
     for batch in ev_batches:
@@ -122,7 +125,7 @@ async def _gather_evidence(
     live.sort(key=lambda c: not is_rated_factcheck(c))  # stable: the 5-item cut keeps ratings
     deduped = live + [c for c in ranked if c.source_type == "corpus"]
     if not deduped:
-        return [], []
+        return [], [], complete
 
     blocked: set[int] = set()
     if skip_link_http:
@@ -143,6 +146,14 @@ async def _gather_evidence(
             ],
             return_exceptions=True,
         )
+        if any(
+            is_rated_factcheck(cand)
+            and (
+                isinstance(chk, BaseException) or chk.status_code is None or chk.status_code >= 500
+            )
+            for cand, chk in zip(deduped, checks, strict=True)
+        ):
+            complete = False  # a rating was found, but its page could not be checked just now
         valid_candidates = [
             cand
             for cand, chk in zip(deduped, checks, strict=True)
@@ -198,7 +209,7 @@ async def _gather_evidence(
                 similarity=cand.similarity,
             )
         )
-    return items, retained
+    return items, retained, complete
 
 
 async def _gather_reverse_matches(
@@ -357,7 +368,10 @@ async def verify_post(
     detected_lang = detect_language(normalized_text)
     reason_lang: SupportedLang = parsed_meta.ui_lang or detected_lang
     post_hash = hash_text(normalized_text, settings.hash_salt)
-    cache_key = f"{post_hash}:{dhash or 'none'}:{reason_lang}:{parsed_meta.claimed_date or ''}"
+    cache_key = (
+        f"{post_hash}:{dhash or 'none'}:{reason_lang}:{parsed_meta.claimed_date or ''}"
+        f":{parsed_meta.source_url or ''}"
+    )
 
     verify_cache = getattr(request.app.state, "verify_cache", None)
     if verify_cache is not None:
@@ -405,10 +419,10 @@ async def verify_post(
     image_res = _safe_branch_result(img_raw, "Image")
     cons_res = _safe_branch_result(cons_raw, "Consistency")
     meta_res = _safe_branch_result(meta_raw, "Metadata")
-    if isinstance(ev_raw, tuple) and len(ev_raw) == 2:
-        evidence_items, mm_candidates = ev_raw
+    if isinstance(ev_raw, tuple):
+        evidence_items, mm_candidates, evidence_complete = ev_raw
     else:
-        evidence_items, mm_candidates = [], []
+        evidence_items, mm_candidates, evidence_complete = [], [], False
     rev_matches: list[ReverseImageMatch] = rev_raw if isinstance(rev_raw, list) else []
 
     stale_res = evaluate_stale_image(
@@ -473,10 +487,16 @@ async def verify_post(
         image_compare=image_compare,
     )
 
+    judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
+    retrieval_ok = evidence_complete or judged
     retrieval_branch_score = BranchScore(
         score=combined.retrieval_score,
-        status="ok",
-        summary=combined.retrieval_summary,
+        status="ok" if retrieval_ok else "unavailable",
+        summary=(
+            combined.retrieval_summary
+            if retrieval_ok
+            else "Fact-check search unavailable; try again"
+        ),
     )
     elapsed_ms = max(1, int((time.perf_counter_ns() - start_ns) / 1_000_000))
     ver_id = f"pramaan-{uuid.uuid4().hex[:12]}"
@@ -509,7 +529,7 @@ async def verify_post(
     )
 
     _persist_verification(request, response, post_hash)
-    if verify_cache is not None:
+    if verify_cache is not None and evidence_complete:  # else an outage would last 24 hours
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
     if explain_cache is not None:

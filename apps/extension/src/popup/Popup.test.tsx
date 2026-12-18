@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HeatmapOverlay } from "../components/HeatmapOverlay";
@@ -146,5 +146,81 @@ describe("Popup Phase 8 full UI", () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     const body = fetchSpy.mock.calls[0]?.[1]?.body as FormData;
     expect(JSON.parse(String(body.get("meta"))).claimed_date).toBe("2026-12-15");
+  });
+
+  describe("while a check is running", () => {
+    let finish: () => void;
+
+    beforeEach(() => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(
+        (_url, init) =>
+          new Promise((resolve, reject) => {
+            finish = () => resolve(new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE)));
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError"))
+            );
+          })
+      );
+      render(<Popup />);
+      fireEvent.change(screen.getByLabelText("Post caption or claim"), {
+        target: { value: "Flood in Pune today" },
+      });
+      fireEvent.click(screen.getByText("Verify post"));
+    });
+
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+    it("returns to the empty view on cancel, not to an error", async () => {
+      fireEvent.click(screen.getByText("Cancel"));
+      await settle();
+      expect(screen.getByText("Ready to verify")).toBeInTheDocument();
+      expect(screen.queryByText("Preview mock result")).not.toBeInTheDocument();
+    });
+
+    it("keeps a demo preset chosen meanwhile", async () => {
+      fireEvent.click(screen.getByText("Demo: Uncertain"));
+      finish();
+      await settle();
+      expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
+    });
+  });
+
+  it("does not carry a feedback note over to the next result", () => {
+    render(<Popup />);
+    fireEvent.click(screen.getByText("Demo: Misleading (MR)"));
+    fireEvent.click(screen.getByText("Report wrong result"));
+    const note = () => within(screen.getByRole("dialog")).getByRole("textbox");
+    fireEvent.change(note(), { target: { value: "about the first post" } });
+    fireEvent.click(screen.getByText("Submit feedback"));
+
+    fireEvent.click(screen.getByText("Demo: Uncertain"));
+    fireEvent.click(screen.getByText("Report wrong result"));
+    expect(note()).toHaveValue("");
+  });
+
+  it("drops a page read that finishes after the user started their own check", async () => {
+    let reply: (post: unknown) => void = () => undefined;
+    const chromeMock = {
+      runtime: {},
+      tabs: {
+        query: (_q: unknown, cb: (tabs: unknown[]) => void) =>
+          cb([{ id: 7, url: "https://news.example/a" }]),
+        sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) => {
+          reply = cb;
+        },
+      },
+    };
+    Object.defineProperty(globalThis, "chrome", { value: chromeMock, configurable: true });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE)));
+    render(<Popup />);
+    await act(async () => undefined);
+    const input = screen.getByLabelText("Post caption or claim");
+    fireEvent.change(input, { target: { value: "My own claim about Pune" } });
+    fireEvent.click(screen.getByText("Verify post"));
+    await act(async () => reply({ text: "Text from the page, long enough", imageUrls: [], meta: {} }));
+    expect(input).toHaveValue("My own claim about Pune");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

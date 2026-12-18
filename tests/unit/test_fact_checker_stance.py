@@ -72,6 +72,6 @@ async def test_rated_fact_check_is_not_cut_by_five_stronger_rss_hits(
         skip_link_http_check=True,
     )
     request = SimpleNamespace(app=SimpleNamespace(state=state))
-    items, _ = await _gather_evidence(request=request, claims=[CLAIM], lang="en", text=CLAIM)
+    items, _, _ = await _gather_evidence(request=request, claims=[CLAIM], lang="en", text=CLAIM)
     assert len(items) == 5
     assert (str(items[0].url), items[0].stance) == (url, "contradicts")

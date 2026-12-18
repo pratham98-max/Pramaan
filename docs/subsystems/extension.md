@@ -2,7 +2,7 @@
 title: Chrome extension (popup)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 sources:
   - code: apps/extension/manifest.json
   - code: apps/extension/package.json
@@ -14,7 +14,7 @@ sources:
   - code: apps/extension/src/background/index.ts
   - code: apps/extension/src/i18n/index.ts
   - code: apps/extension/src/types/api.ts
-verified_at: a5f3a3d
+verified_at: be4ae72
 ---
 
 # Chrome extension (popup)
@@ -47,6 +47,11 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
 
 > ⚠️ X and Facebook change their markup often; the selectors in `apps/extension/src/content/extractors.ts` (for example
 > `[data-testid="tweetText"]`) are the first thing to check when pre-fill stops working.
+
+> ⚠️ Only the newest request may change the popup. Verify, Cancel and the demo presets all call
+> `startNewRequest`, and anything that waits (a check, a page read) compares `abortRef.current`
+> afterwards and stops if it changed. New asynchronous code in
+> `apps/extension/src/popup/Popup.tsx` must do the same.
 
 Commands: `npm run lint`, `npm run typecheck`, `npm test` (vitest), `npm run build` (to
 `apps/extension/dist`, loaded unpacked in Chrome; see [[demo]]). `make package-extension` zips it.

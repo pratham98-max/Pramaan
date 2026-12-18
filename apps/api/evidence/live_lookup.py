@@ -109,6 +109,10 @@ def build_search_keywords(text: str, max_terms: int = 6) -> str:
     return " ".join(selected) if selected else " ".join(text.split())[:120]
 
 
+class FactCheckUnavailableError(Exception):
+    """A fact-check search failed, so finding nothing does not mean there is nothing."""
+
+
 async def lookup_google_factcheck(
     query: str,
     *,
@@ -123,6 +127,9 @@ async def lookup_google_factcheck(
     """Query Google Fact Check Tools API and return allowlisted EvidenceCandidates.
 
     Up to six searches run one after another; no new one starts after `budget` seconds.
+
+    Raises:
+        FactCheckUnavailableError: nothing was found and at least one search failed.
     """
     key = api_key if api_key is not None else os.getenv("GOOGLE_FACTCHECK_API_KEY", "").strip()
     if not key or not query.strip():
@@ -133,6 +140,7 @@ async def lookup_google_factcheck(
     tried: set[tuple[str, str | None]] = set()
     deadline = time.monotonic() + budget
     domains = allowlist if allowlist is not None else get_allowlisted_domains()
+    failed = False
     try:
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
             for term in terms:
@@ -140,7 +148,7 @@ async def lookup_google_factcheck(
                     if (term, language) in tried or not term.strip():
                         continue
                     if time.monotonic() > deadline:
-                        return []
+                        break
                     tried.add((term, language))
                     params: dict[str, str | int] = {
                         "query": term,
@@ -151,14 +159,19 @@ async def lookup_google_factcheck(
                         params["languageCode"] = language
                     try:
                         resp = await client.get(GOOGLE_FACTCHECK_ENDPOINT, params=params)
-                        payload = resp.json() if resp.status_code == 200 else {}
+                        payload = resp.json() if resp.status_code == 200 else None
                     except (httpx.HTTPError, ValueError):
+                        payload = None
+                    if payload is None:
+                        failed = True
                         continue  # one failed search should not end the others
                     found = _factcheck_candidates(payload, domains)
                     if found:  # stop at the first search with an allowlisted fact-check
                         return _drop_loose_ratings(query, found)
     except (httpx.HTTPError, ValueError):
-        return []
+        failed = True
+    if failed:
+        raise FactCheckUnavailableError
     return []
 
 
