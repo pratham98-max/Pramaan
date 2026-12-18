@@ -19,5 +19,5 @@ retrieval:
 
 llm:
   enabled_by_default: false
-  model: "gemini-2.5-flash"
+  model: "gemini-3.5-flash-lite"
   backup_model: "qwen/qwen3.8-27b" # on Groq, asked only when Gemini gives no usable answer

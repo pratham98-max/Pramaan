@@ -52,7 +52,7 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 7. **Fusion and band.** Rule-based, [[verdict-and-evidence]] and
    [[adr-0001-rating-only-verdict]].
 8. **Explain.** Word-removal attribution on the text model, the heatmap, and up to five reasons
-   rendered in the user's language from templates (`apps/api/explain/reasons.py:191`).
+   rendered in the user's language from templates (`apps/api/explain/reasons.py:207`).
 9. **Persist.** Only the salted hash and the verdict summary are stored ([[storage-and-security]]),
    then the response is cached.
 

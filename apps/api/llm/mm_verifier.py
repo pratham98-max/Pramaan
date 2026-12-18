@@ -149,6 +149,16 @@ def mm_llm_enabled() -> bool:
     return get_settings().use_mm_llm and bool(_key("GEMINI_API_KEY") or _key("GROQ_API_KEY"))
 
 
+def _retry_after(resp: httpx.Response) -> float:
+    """Seconds a 429 asks us to wait: Groq uses the header, Gemini puts it in the body."""
+    header = resp.headers.get("retry-after", "")
+    body = re.search(r'"retryDelay":\s*"([\d.]+)s"', resp.text)
+    try:
+        return float(header or (body.group(1) if body else 5))
+    except ValueError:
+        return 5.0
+
+
 async def _ask(
     url: str,
     headers: dict[str, str],
@@ -157,23 +167,28 @@ async def _ask(
     transport: httpx.AsyncBaseTransport | None,
 ) -> Any:
     """The service's JSON reply, trying again while it is busy or slow; None if it never answers."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
     try:
         async with (
             asyncio.timeout(seconds),
             httpx.AsyncClient(timeout=15.0, transport=transport) as client,
         ):
             while True:
-                wait = "1"
+                wait = 1.0
                 try:
                     resp = await client.post(url, json=body, headers=headers)
                     if resp.status_code == 200:
                         return resp.json()
                     if resp.status_code < 500 and resp.status_code != 429:
                         return None  # a bad key or request fails the same way again
-                    wait = resp.headers.get("retry-after", "1")
+                    if resp.status_code == 429:
+                        wait = _retry_after(resp)
+                        if loop.time() + wait >= deadline:
+                            return None  # the limit outlasts our time, so do not keep asking
                 except httpx.HTTPError:
                     pass
-                await asyncio.sleep(int(wait) if wait.isdigit() else 1)
+                await asyncio.sleep(wait)
     except (TimeoutError, ValueError):
         return None
 
@@ -186,7 +201,8 @@ async def _gemini_text(
     key: str,
     seconds: float,
     transport: httpx.AsyncBaseTransport | None,
-) -> str:
+) -> tuple[str, str]:
+    """The reply and the model that wrote it: Google reroutes retired models to newer ones."""
     parts: list[dict[str, Any]] = [{"text": prompt}]
     if image:
         data = base64.b64encode(image).decode("ascii")
@@ -197,7 +213,8 @@ async def _gemini_text(
     }
     url = f"{_GEMINI_API_BASE}/{model}:generateContent"
     reply = await _ask(url, {"x-goog-api-key": key}, body, seconds, transport)
-    return str(reply["candidates"][0]["content"]["parts"][0]["text"])
+    text = str(reply["candidates"][0]["content"]["parts"][0]["text"])
+    return text, str(reply.get("modelVersion") or model)
 
 
 def _small_jpeg(image: bytes) -> bytes:
@@ -260,7 +277,7 @@ async def verify_with_mm_llm(
     gemini_key = api_key if api_key is not None else _key("GEMINI_API_KEY")
     groq_key = groq_api_key if groq_api_key is not None else _key("GROQ_API_KEY")
     llm = settings.models_config.get("llm", {})
-    gemini = model_name or str(llm.get("model", "gemini-2.5-flash"))
+    gemini = model_name or str(llm.get("model", "gemini-3.5-flash-lite"))
     groq = str(llm.get("backup_model", "qwen/qwen3.8-27b"))
     prompt = build_grounded_prompt(post_text, evidence, has_image=bool(image_bytes))
     gemini_seconds = TOTAL_SECONDS / 3 if groq_key else TOTAL_SECONDS
@@ -271,14 +288,15 @@ async def verify_with_mm_llm(
         if not key:
             continue
         try:
+            answered_by = model
             if model == gemini:
-                text = await _gemini_text(
+                text, answered_by = await _gemini_text(
                     prompt, image_bytes, image_mime_type, model, key, gemini_seconds, transport
                 )
             else:
                 text = await _groq_text(prompt, image_bytes, model, key, groq_seconds, transport)
             answer = sanitize_mm_verifier_output(json.loads(text), allowed_ids)
-            return answer.model_copy(update={"answered_by": model})
+            return answer.model_copy(update={"answered_by": answered_by})
         except Exception as exc:  # no answer, or one we cannot use: ask the next service
             logger.warning("%s gave no usable answer: %s", model, type(exc).__name__)
     return None

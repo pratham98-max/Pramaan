@@ -75,6 +75,22 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "খবরটির সমর্থন আছে, কিন্তু ছবিটি AI দিয়ে তৈরি বা সম্পাদিত মনে হচ্ছে।",
         },
     ),
+    "NO_AI_SIGNS": ReasonTemplate(
+        code="NO_AI_SIGNS",
+        icon="image",
+        messages={
+            "en": "No clear signs of AI were found, but this does not prove the photo is real. "
+            "Realistic AI images are often missed.",
+            "mr": "AI ची स्पष्ट चिन्हे आढळली नाहीत, पण यामुळे फोटो खरा असल्याचे सिद्ध होत नाही. "
+            "खऱ्यासारख्या AI प्रतिमा अनेकदा ओळखल्या जात नाहीत.",
+            "hi": "AI के साफ़ संकेत नहीं मिले, लेकिन इससे यह साबित नहीं होता कि फ़ोटो असली है। "
+            "असली जैसी AI तस्वीरें अक्सर पकड़ में नहीं आतीं।",
+            "ta": "AI-இன் தெளிவான அறிகுறிகள் இல்லை, ஆனால் படம் உண்மையானது என்று இது நிரூபிக்காது. "
+            "உண்மை போன்ற AI படங்கள் அடிக்கடி தவறவிடப்படும்.",
+            "bn": "AI-এর স্পষ্ট চিহ্ন মেলেনি, তবে এতে ছবিটি আসল প্রমাণ হয় না। "
+            "আসলের মতো AI ছবি প্রায়ই ধরা পড়ে না।",
+        },
+    ),
     "AI_CHECK_UNAVAILABLE": ReasonTemplate(
         code="AI_CHECK_UNAVAILABLE",
         icon="source",

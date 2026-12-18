@@ -158,6 +158,12 @@ def combine_branch_results(
             details[code] = mm_output.image_finding
     elif image_res.status == "ok" and image_res.features.get("manipulation_flag"):
         flags.append("IMAGE_MANIPULATION")
+    elif (
+        mm_output is not None
+        and mm_output.image_assessment in {"authentic", "unclear"}
+        and not stale_result.stale_image_flag
+    ):
+        flags.append("NO_AI_SIGNS")
     if (consistency_res.status == "ok" and consistency_res.features.get("low_clip_sim")) or (
         mm_mismatch
     ):

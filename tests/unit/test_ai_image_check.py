@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
@@ -132,13 +133,41 @@ async def test_groq_answers_when_gemini_does_not(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("delay", "asks"), [("0.2s", 2), ("45s", 1)])
+async def test_a_rate_limit_is_waited_out_or_given_up(delay: str, asks: int) -> None:
+    times: list[float] = []
+
+    def limited(_: httpx.Request) -> httpx.Response:
+        times.append(time.monotonic())
+        if len(times) == 1:
+            return httpx.Response(429, json={"error": {"details": [{"retryDelay": delay}]}})
+        reply = {"candidates": [{"content": {"parts": [{"text": json.dumps(ANSWER)}]}}]}
+        return httpx.Response(200, json=reply)
+
+    start = time.monotonic()
+    out = await _ask(limited)
+    assert len(times) == asks and (out is not None) == (asks == 2)
+    assert time.monotonic() - start < 5  # a limit longer than our time is not waited for
+    if asks == 2:
+        assert times[1] - times[0] >= 0.19
+
+
+@pytest.mark.parametrize("seen", ["authentic", "unclear", "ai_generated", "none"])
+def test_a_clean_ai_check_is_not_shown_as_proof(seen: str) -> None:
+    mm = MMVerifierOutput.model_validate({**ANSWER, "image_assessment": seen})
+    assert ("NO_AI_SIGNS" in _fuse([], mm).reason_flags) == (seen in {"authentic", "unclear"})
+    text = REASON_TEMPLATES["NO_AI_SIGNS"].messages
+    assert set(text) == {"en", "mr", "hi", "ta", "bn"} and max(map(len, text.values())) <= 160
+
+
+@pytest.mark.asyncio
 async def test_groq_is_not_asked_when_gemini_answers() -> None:
     hosts: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         hosts.append(request.url.host)
         reply = {"candidates": [{"content": {"parts": [{"text": json.dumps(ANSWER)}]}}]}
-        return httpx.Response(200, json=reply)
+        return httpx.Response(200, json={**reply, "modelVersion": "gemini-really-used"})
 
     out = await verify_with_mm_llm(
         "post",
@@ -148,7 +177,7 @@ async def test_groq_is_not_asked_when_gemini_answers() -> None:
         groq_api_key="groq-dummy",
         transport=httpx.MockTransport(handler),
     )
-    assert out is not None and out.answered_by == "gemini-2.5-flash"
+    assert out is not None and out.answered_by == "gemini-really-used"
     assert hosts == ["generativelanguage.googleapis.com"]
 
 

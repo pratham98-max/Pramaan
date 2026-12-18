@@ -8,7 +8,7 @@ sources:
   - code: apps/api/fusion/early.py
   - code: retrieval/image_index.py
   - code: tests/unit/test_ai_image_check.py
-verified_at: e94a127
+verified_at: d7cfc21
 ---
 
 # ADR-0011: Judge the image and the news separately, with Gemini for AI images
@@ -28,6 +28,9 @@ caption" hid "AI-generated".
 
 - Gemini is asked again for up to 30 seconds. If it never answers, the user is told
   (`AI_CHECK_UNAVAILABLE`) and the result is not cached.
+- When Gemini says its limit is reached (15 requests a minute on the free plan), we wait as long as it
+  asks, or stop at once if that is longer than the time left.
+- An image with no AI signs gets the reason `NO_AI_SIGNS`: this does not prove the photo is real.
 - With a `GROQ_API_KEY`, Gemini gets 10 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
   The "AI verifier" reason names the model that answered.
 - "Is it AI or edited?" and "does it match the caption?" are separate answers, shown separately.
@@ -43,8 +46,12 @@ caption" hid "AI-generated".
 > ⚠️ Nobody has measured how well the Groq model spots AI images. It may disagree with Gemini on the
 > same image.
 
-> ⚠️ Gemini is wrong sometimes: in the retest it missed 1 of 3 AI images attached to real news. Say
-> "likely AI-generated", never "detected".
+> ⚠️ Gemini misses most realistic AI images: it flagged 8 of 20 AI images (none of the 8 from SD3 and
+> Midjourney 6) and 1 of 20 real photos, which had been edited. Never treat "authentic" as proof, and
+> say "likely AI-generated", never "detected".
+
+> ⚠️ Google reroutes retired models: since 2026-12-01 `gemini-2.5-flash` is answered by
+> `gemini-3.5-flash-lite`. `answered_by` comes from the reply, not from our config.
 
 > ⚠️ An AI image with no fact-check found still scores at most 32 on Gemini's word alone.
 
