@@ -40,7 +40,8 @@ describe("Popup Phase 8 full UI", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Submit feedback"));
-    expect(screen.getByText("Feedback queued for review. Thank you.")).toBeInTheDocument();
+    const toast = screen.getByText("Feedback queued for review. Thank you.");
+    expect(toast).toHaveClass("pointer-events-none"); // it must not take a click meant for Cancel
   });
 
   it("shows a source without a made-up match percentage or an unknown date", () => {

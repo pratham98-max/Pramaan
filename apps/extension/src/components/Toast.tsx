@@ -24,7 +24,7 @@ export function Toast({ message, onDismiss }: ToastProps) {
         borderRadius: "var(--radius-md)",
         boxShadow: "var(--shadow-2)",
       }}
-      className="fixed bottom-16 left-1/2 z-50 -translate-x-1/2 px-3 py-2 text-xs font-medium"
+      className="pointer-events-none fixed top-2 left-1/2 z-50 -translate-x-1/2 px-3 py-2 text-xs font-medium"
     >
       {message}
     </div>
