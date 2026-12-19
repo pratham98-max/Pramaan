@@ -63,12 +63,12 @@ The local index gets the **whole post**; the live lookups get one extracted sent
 > (`docs/results/retrieval_factdrill.json`).
 
 Live results are listed first, rated ones ahead, then at most three corpus matches, counted after
-link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:132-180`).
+link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:132-191`).
 
 > ⚠️ Do not rank all candidates by similarity. Corpus similarities run higher than live ones
 > and pushed a live "False" rating out of the results.
 
-FactDrill matches are never judged (`apps/api/routers/verify.py:180`). Its cut-off,
+FactDrill matches are never judged (`apps/api/routers/verify.py:195-205`). Its cut-off,
 `retrieval.min_similarity`, was measured for e5 and does not reject near misses: matches are
 often about another story.
 
@@ -95,7 +95,7 @@ an unrated hit can end the search before a rated one is found.
 
 > ⚠️ Link checks send an identifying User-Agent (AP News answers 403 without one) and accept a 403
 > only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:154`
-> and `:161`), because BOOM blocks every automated check. A rated hit that ends up "related"
+> and `:212`), because BOOM blocks every automated check. A rated hit that ends up "related"
 > ("Partly true", or blocked by the denial check) is dropped if its link answered 403. Accepting
 > 403 for those, news or stored documents would show links that never passed a check.
 

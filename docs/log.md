@@ -118,3 +118,8 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - Caching, 403 links, unsure image checks and the empty image build fixed. Verdict rules corrected in
   [[state-machines]], [[adr-0001-rating-only-verdict]] and [[adr-0011-ai-image-check]]; live results without
   a saved record marked unverified there, in [[adr-0012-same-claim-check]] and in the final report.
+
+## [2026-12-19] update | second review of PR 11
+
+- Groq's text is dropped with its "edited" answer; AI image links are checked by the index build.
+  [[adr-0011-ai-image-check]], [[verdict-and-evidence]], [[evidence-index]] and the final report corrected.

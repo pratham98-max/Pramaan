@@ -22,17 +22,19 @@ Three demo cases were run on the live API: fake news with an AI image, real news
 and real news with a fake image. The local ViT was trained on cut-and-paste edits: it flagged 0 of 3
 AI images and 2 of 4 real photos. Gemini answered on only 4 of 11 posts with AI images, because it
 was often busy (503) and was asked once. It also had one label per image, so "does not match the
-caption" hid "AI-generated".
+caption" hid "AI-generated". (These counts are unverified: no saved record.)
 
 ## Decision
 
-- Gemini is asked again for up to 30 seconds. If neither it nor Groq gives a usable answer, the
+- Gemini is asked again for up to 30 seconds (`apps/api/llm/mm_verifier.py:188`). If neither it nor Groq gives a usable answer, the
   user is told (`AI_CHECK_UNAVAILABLE`) and the result is not cached. An answer without the caption check
-  is not usable.
+  is not usable (`apps/api/llm/mm_verifier.py:325`).
 - When Gemini says its limit is reached (15 requests a minute on the free plan), we wait as long as it
   asks, or stop at once if that is longer than the time left.
 - An image with no AI signs gets the reason `NO_AI_SIGNS`: this does not prove the photo is real.
-  When the AI is unsure, or Groq says "edited", the reason is `AI_CHECK_UNCLEAR` instead.
+  When the AI is unsure, or Groq says "edited", the reason is `AI_CHECK_UNCLEAR` instead
+  (`apps/api/fusion/early.py:152-160`). Neither is shown for a stale image, or when our own image model
+  flags editing: that has its own reason.
 - With a `GROQ_API_KEY`, Gemini gets 10 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
   The "AI verifier" reason names the model that answered.
 - "Is it AI or edited?" and "does it match the caption?" are separate answers, shown separately.
@@ -51,7 +53,7 @@ caption" hid "AI-generated".
 
 > ⚠️ Groq's `qwen/qwen3.8-27b` sees one picture as several: it counted three circles in a drawing of
 > one, and called 4 of 20 real photos collages. Size, format and text order made no difference. Its
-> "edited" answers are therefore ignored; its "AI-generated" ones are kept (8 of 20 AI images, 0 of 20
+> "edited" answers, and the explanation that comes with them, are therefore ignored; its "AI-generated" ones are kept (8 of 20 AI images, 0 of 20
 > real photos) (unverified: no saved record). It is not consistent: with other captions it judged two of those photos correctly.
 > Repeat the one-circle test before changing this. The free plan's 200,000 tokens a day allow about
 > 75 image checks.
@@ -60,8 +62,8 @@ caption" hid "AI-generated".
 > Midjourney 6) and 1 of 20 real photos, which had been edited (unverified: no saved record). Never treat "authentic" as proof, and
 > say "likely AI-generated", never "detected".
 
-> ⚠️ Google reroutes retired models: since 2026-12-01 `gemini-2.5-flash` is answered by
-> `gemini-3.5-flash-lite`. `answered_by` comes from the reply, not from our config.
+> ⚠️ Google reroutes retired models: `gemini-2.5-flash` is answered by `gemini-3.5-flash-lite`, as its
+> replies say (`modelVersion`). That this began on 2026-12-01 is unverified. `answered_by` comes from the reply, not from our config.
 
 > ⚠️ An AI image with no fact-check found still scores at most 32 on the AI's word alone, unless the AI
 > also calls the news "supported": then it is "uncertain" at 40.

@@ -57,9 +57,8 @@ fact-check link, publisher and date (158 entries). Four viral AI images are adde
 `LocalPHashBackend` matches within 8 bits
 (`apps/api/evidence/reverse_image.py`); a match older than the claimed date flags a stale image.
 
-> ⚠️ Only FactDrill links on the evidence allowlist are indexed (`retrieval/image_index.py`). The four AI
-> entries are not checked by the build; a test checks them instead
-> (`tests/unit/test_ai_image_check.py`). FactDrill's
+> ⚠️ Only links on the evidence allowlist are indexed, for FactDrill and AI images
+> (`retrieval/image_index.py`). FactDrill's
 > `factchecker_modified` sheet keeps the claimant's own post in `link`, and the extension opens
 > the stored link when a user clicks the earlier image.
 
