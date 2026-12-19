@@ -31,15 +31,15 @@ values and status strings. "Gap" marks a transition that is missing or wrong; ea
 
 | # | Machine | States and transitions | Where | Gap |
 |---|---|---|---|---|
-| 1 | Request | validated -> cached (return) or running -> scored -> saved -> cached -> logged. A failed save is logged and the result still returned | `apps/api/routers/verify.py:336` | - |
+| 1 | Request | validated -> cached (return) or running -> scored -> saved -> cached -> logged. A failed save is logged and the result still returned | `apps/api/routers/verify.py:360` | - |
 | 2 | Branch status | `ok`, `skipped` (nothing to check), `unavailable` (no model, or it crashed) | `apps/api/routers/verify.py:72` | - |
 | 3 | Fact-check search | no key -> failed; searching -> found (stop), empty, or failed (raises) | `apps/api/evidence/live_lookup.py:116` | - |
-| 4 | Evidence item | found -> allowlisted -> rated or unrated -> link ok, 403 accepted, or dropped -> supports, contradicts or related | `apps/api/routers/verify.py:82`, `apps/api/evidence/link_check.py:88` | - |
+| 4 | Evidence item | found -> allowlisted -> rated or unrated -> link ok, 403 accepted, or dropped -> supports, contradicts or related | `apps/api/routers/verify.py:104`, `apps/api/evidence/link_check.py:88` | - |
 | 5 | Verdict | ratings of another claim become related; then unjudged, supported, refuted or disputed; then caps for AI image, caption mismatch and stale image | `apps/api/fusion/early.py:45` | D1 |
-| 6 | AI check | off; Gemini -> (busy: ask again; limit: wait or give up) -> usable answer, else Groq -> usable answer, else failed | `apps/api/llm/mm_verifier.py:282` | - |
+| 6 | AI check | off; Gemini -> (busy: ask again; limit: wait or give up) -> usable answer, else Groq -> usable answer, else failed | `apps/api/llm/mm_verifier.py:304` | - |
 | 7 | Stale image | no claimed date (never flagged); dated -> fresh or stale, from EXIF or an earlier match | `apps/api/evidence/reverse_image.py:209` | - |
-| 8 | Result cache | absent -> stored (24 h, 256 entries) -> expired or pushed out. Not stored when a search for ratings, the AI check, a model or the save failed, or when a rating counts without Gemini's answer that it fits the post | `apps/api/routers/verify.py:594` | - |
-| 9 | Explanation cache | always stored -> expired or pushed out -> 404 | `apps/api/routers/verify.py:614` | - |
+| 8 | Result cache | absent -> stored (24 h, 256 entries) -> expired or pushed out. Not stored when a search for ratings, the AI check, a model or the save failed, or when a rating counts without Gemini's answer that it fits the post | `apps/api/routers/verify.py:623` | - |
+| 9 | Explanation cache | always stored -> expired or pushed out -> 404 | `apps/api/routers/verify.py:643` | - |
 | 10 | Feedback review | pending -> approved or rejected -> either again | `apps/api/routers/admin.py:100` | D13 |
 | 11 | Rate limit, per client | under the limit -> full (429) -> under, as hits leave the 60 s window | `apps/api/core/rate_limit.py:21` | D9 |
 | 12 | RSS feed cache | absent -> fresh -> expired. A failed fetch is not stored | `apps/api/evidence/live_lookup.py:252` | - |

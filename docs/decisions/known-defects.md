@@ -55,7 +55,7 @@ and the popup mixing two posts. D2 to D8 were these.
 > uploads: pillow 11.1.0 (56), starlette 0.41.3 (7, through fastapi) and python-multipart 0.0.20 (6). CI
 > hides them with `|| true` (`.github/workflows/ci.yml:26`) and never runs `npm audit`. The type check on
 > uploads trusts the browser's label, so a GIF or BMP sent as PNG is accepted
-> (`apps/api/routers/verify.py:278`). In the extension, only i18next (moderate) ships to users; the other
+> (`apps/api/routers/verify.py:302`). In the extension, only i18next (moderate) ships to users; the other
 > npm findings are build and test tools.
 
 ## Operation and speed
@@ -75,7 +75,7 @@ and the popup mixing two posts. D2 to D8 were these.
 > ⚠️ **D15 (reproduced).** Large photos are expensive. A 1.2 MB, 12-megapixel photo became 12.5 MB for Gemini and
 > a 17.8 MB response, because the heatmap is returned at full size and kept in the caches (256 entries, so
 > about 4.5 GB at worst). A 0.13 MB, 36-megapixel file used 2.1 GB of memory. `_small_jpeg` is used
-> for Groq only (`apps/api/llm/mm_verifier.py:246`).
+> for Groq only (`apps/api/llm/mm_verifier.py:268`).
 
 > ⚠️ **D16 (reproduced).** Five identical posts sent together make five Gemini calls; the free plan allows
 > 15 a minute.

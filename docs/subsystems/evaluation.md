@@ -35,6 +35,7 @@ Each results file names its rebuild command in its first lines.
 | `clip_factdrill.md` | `python -m ml.consistency.factdrill_pairs` | [[consistency-branch]] |
 | `docs/results/retrieval_factdrill.json`, `docs/results/stance_eval.json` | `python -m ml.text.eval_evidence` | [[evidence-index]] |
 | `true_claims_live.md` | `python -m ml.text.eval_true_claims` | [[verdict-and-evidence]] |
+| `regional_search.md` | `python -m ml.text.eval_regional_search` | [[adr-0013-search-in-english-too]] |
 
 `eval_true_claims` sends 50 Tamil X-Fact claims rated true through the real API in-process
 (2 s apart, needs `GOOGLE_FACTCHECK_API_KEY`). Failed requests are counted separately and left

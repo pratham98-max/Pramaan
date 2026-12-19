@@ -123,3 +123,8 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 
 - Groq's text is dropped with its "edited" answer; AI image links are checked by the index build.
   [[adr-0011-ai-image-check]], [[verdict-and-evidence]], [[evidence-index]] and the final report corrected.
+
+## [2026-12-20] update | regional posts are also searched in English
+
+- [[adr-0013-search-in-english-too]] added, with `docs/results/regional_search.md`. [[verdict-and-evidence]] and
+  [[evaluation]] updated.
