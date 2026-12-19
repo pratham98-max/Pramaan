@@ -109,6 +109,7 @@ cd apps/extension
 npm run dev                # vite dev build with HMR
 npm run build              # outputs dist/ — load unpacked in chrome://extensions
 npm run lint && npm run typecheck && npm test
+cd ../..                   # the commands below run from the repository root
 
 # ML
 make data-sample           # download/prepare tiny sample sets for smoke tests

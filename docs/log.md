@@ -112,3 +112,9 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 ## [2026-12-19] update | same-claim check
 
 - [[adr-0012-same-claim-check]] added. [[known-defects]], [[state-machines]] and [[verdict-and-evidence]] updated.
+
+## [2026-12-19] update | review findings on PR 11
+
+- Caching, 403 links, unsure image checks and the empty image build fixed. Verdict rules corrected in
+  [[state-machines]], [[adr-0001-rating-only-verdict]] and [[adr-0011-ai-image-check]]; live results without
+  a saved record marked unverified there, in [[adr-0012-same-claim-check]] and in the final report.

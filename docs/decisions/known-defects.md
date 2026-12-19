@@ -22,7 +22,7 @@ sources:
   - code: docker/docker-compose.yml
   - code: docker/api.Dockerfile
   - code: .github/workflows/ci.yml
-verified_at: a56b806
+verified_at: 3ecda39
 ---
 
 # Known defects (audit of 2026-12-19)
@@ -55,7 +55,7 @@ and the popup mixing two posts. D2 to D8 were these.
 > uploads: pillow 11.1.0 (56), starlette 0.41.3 (7, through fastapi) and python-multipart 0.0.20 (6). CI
 > hides them with `|| true` (`.github/workflows/ci.yml:26`) and never runs `npm audit`. The type check on
 > uploads trusts the browser's label, so a GIF or BMP sent as PNG is accepted
-> (`apps/api/routers/verify.py:270`). In the extension, only i18next (moderate) ships to users; the other
+> (`apps/api/routers/verify.py:278`). In the extension, only i18next (moderate) ships to users; the other
 > npm findings are build and test tools.
 
 ## Operation and speed

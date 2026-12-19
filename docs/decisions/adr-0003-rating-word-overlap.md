@@ -2,7 +2,7 @@
 title: "ADR-0003: A Google rating counts only if it covers half the searched claim"
 type: decision
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: apps/api/evidence/live_lookup.py
   - code: apps/api/routers/verify.py
@@ -25,7 +25,7 @@ ratings then set the verdict for a post about something else.
 
 Every Google hit keeps its rating only if the checked claim shares at least
 `max(2, 0.5 × content words)` of the **searched claim**, which is the post's first claim sentence
-(`claims[0]`, `apps/api/routers/verify.py:89`). Otherwise the hit is shown as `related`
+(`claims[0]`, `apps/api/routers/verify.py:90`). Otherwise the hit is shown as `related`
 (`RATING_MIN_OVERLAP` and `RATING_MIN_SHARED_WORDS`, `apps/api/evidence/live_lookup.py:185`).
 Content words come from `content_tokens` in `apps/api/evidence/stance.py`.
 

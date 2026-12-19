@@ -26,11 +26,13 @@ caption" hid "AI-generated".
 
 ## Decision
 
-- Gemini is asked again for up to 30 seconds. If it never answers, the user is told
-  (`AI_CHECK_UNAVAILABLE`) and the result is not cached.
+- Gemini is asked again for up to 30 seconds. If neither it nor Groq gives a usable answer, the
+  user is told (`AI_CHECK_UNAVAILABLE`) and the result is not cached. An answer without the caption check
+  is not usable.
 - When Gemini says its limit is reached (15 requests a minute on the free plan), we wait as long as it
   asks, or stop at once if that is longer than the time left.
 - An image with no AI signs gets the reason `NO_AI_SIGNS`: this does not prove the photo is real.
+  When the AI is unsure, or Groq says "edited", the reason is `AI_CHECK_UNCLEAR` instead.
 - With a `GROQ_API_KEY`, Gemini gets 10 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
   The "AI verifier" reason names the model that answered.
 - "Is it AI or edited?" and "does it match the caption?" are separate answers, shown separately.
@@ -50,18 +52,19 @@ caption" hid "AI-generated".
 > ⚠️ Groq's `qwen/qwen3.8-27b` sees one picture as several: it counted three circles in a drawing of
 > one, and called 4 of 20 real photos collages. Size, format and text order made no difference. Its
 > "edited" answers are therefore ignored; its "AI-generated" ones are kept (8 of 20 AI images, 0 of 20
-> real photos). It is not consistent: with other captions it judged two of those photos correctly.
+> real photos) (unverified: no saved record). It is not consistent: with other captions it judged two of those photos correctly.
 > Repeat the one-circle test before changing this. The free plan's 200,000 tokens a day allow about
 > 75 image checks.
 
 > ⚠️ Gemini misses most realistic AI images: it flagged 8 of 20 AI images (none of the 8 from SD3 and
-> Midjourney 6) and 1 of 20 real photos, which had been edited. Never treat "authentic" as proof, and
+> Midjourney 6) and 1 of 20 real photos, which had been edited (unverified: no saved record). Never treat "authentic" as proof, and
 > say "likely AI-generated", never "detected".
 
 > ⚠️ Google reroutes retired models: since 2026-12-01 `gemini-2.5-flash` is answered by
 > `gemini-3.5-flash-lite`. `answered_by` comes from the reply, not from our config.
 
-> ⚠️ An AI image with no fact-check found still scores at most 32 on Gemini's word alone.
+> ⚠️ An AI image with no fact-check found still scores at most 32 on the AI's word alone, unless the AI
+> also calls the news "supported": then it is "uncertain" at 40.
 
 > ⚠️ Add an image to `retrieval/ai_images.jsonl` only after comparing it by eye with the picture in
 > the fact-check. Its date is the fact-check's date, not the day the image was made.

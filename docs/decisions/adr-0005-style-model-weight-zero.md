@@ -2,7 +2,7 @@
 title: "ADR-0005: The writing-style model is shown but has no weight"
 type: decision
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: apps/api/fusion/early.py
   - code: apps/api/branches/text.py

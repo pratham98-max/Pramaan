@@ -14,7 +14,7 @@ sources:
   - code: apps/extension/src/background/index.ts
   - code: apps/extension/src/i18n/index.ts
   - code: apps/extension/src/types/api.ts
-verified_at: a56b806
+verified_at: 3ecda39
 ---
 
 # Chrome extension (popup)
@@ -28,7 +28,7 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
 - **Content script** (`apps/extension/src/content/extractors.ts`): reads the post text, first
   image, time and author from X and Facebook pages so the popup can pre-fill them.
 - **On open** the popup reads the page and, with 20 characters or more, sends it to the API without a
-  click (`apps/extension/src/popup/Popup.tsx:272`). With `USE_MM_LLM` on, that reaches Google or Groq.
+  click (`apps/extension/src/popup/Popup.tsx:275`). With `USE_MM_LLM` on, that reaches Google or Groq.
 - **Background worker**: registers nothing yet; the popup is the only entry point.
 - **API client** (`apps/extension/src/lib/api.ts`): `VITE_API_BASE_URL`, default
   `http://localhost:8000`; errors are mapped to `server_down`, `image_too_large`,

@@ -29,8 +29,10 @@ or more, all of them at once, and its confidence for one claim was 1.0 on one ru
   rule is gone.
 - A fact-check with no answer keeps its rating. With `USE_MM_LLM` off, nothing changes.
 - Groq's answers to this question are ignored.
+- A result in which a rating counts without Gemini's answer is not cached, so it is asked again next time.
+- A link that answered 403 is dropped when its rating is not used ([[adr-0004-accept-403-for-used-ratings]]).
 
-## Measured (2026-12-19, live)
+## Measured (2026-12-19, live; unverified: no saved record)
 
 Ten English claims end to end: three true ones went from 24-28 to 52; six false ones with a matching
 fact-check stayed at 18-28. "NASA confirmed the earth will go dark for six days" went from 28 to 52: its only
