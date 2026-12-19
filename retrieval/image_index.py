@@ -70,7 +70,8 @@ def main() -> None:
             if entry := index_entry(row, IMAGES):
                 entries.append(entry)
         book.close()
-    entries += [json.loads(line) for line in AI_IMAGES.read_text("utf-8").splitlines() if line]
+    if entries:  # without FactDrill images write_index keeps the old index
+        entries += [json.loads(line) for line in AI_IMAGES.read_text("utf-8").splitlines() if line]
     write_index(entries, OUT)
     print(f"Indexed {len(entries)} fact-checked images in {OUT}")
 

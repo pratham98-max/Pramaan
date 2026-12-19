@@ -80,6 +80,12 @@ async def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[
             yield fake
 
 
+def _says_same_claim(evidence: list[EvidenceCandidate], same: bool | None) -> MMVerifierOutput:
+    checks = [{"doc_id": ev.doc_id, "same_claim": same} for ev in evidence if same is not None]
+    answer = {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}
+    return MMVerifierOutput.model_validate(answer | {"fact_checks": checks})
+
+
 @pytest.mark.asyncio
 async def test_a_google_outage_is_reported_and_not_cached(api: _Api) -> None:
     api.google = 503
@@ -95,8 +101,11 @@ async def test_a_google_outage_is_reported_and_not_cached(api: _Api) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_rating_whose_page_is_down_is_not_cached_as_no_evidence(api: _Api) -> None:
-    api.link = 503
+@pytest.mark.parametrize("status", [503, 429])
+async def test_a_rating_whose_page_is_down_is_not_cached_as_no_evidence(
+    api: _Api, status: int
+) -> None:
+    api.link = status
     assert (await api.verify())["branches"]["retrieval"]["status"] == "unavailable"
     api.link = 200
     assert (await api.verify())["band"] == "likely_false"
@@ -193,9 +202,12 @@ async def test_a_broken_database_does_not_lose_the_result(
     def locked() -> None:
         raise RuntimeError("database is locked")
 
-    api.state.db_session_factory = locked
-    assert (await api.verify())["band"] == "likely_false"
+    working, api.state.db_session_factory = api.state.db_session_factory, locked
+    first = await api.verify()
+    assert first["band"] == "likely_false"
     assert "not saved" in caplog.text
+    api.state.db_session_factory = working
+    assert (await api.verify())["verification_id"] != first["verification_id"]  # saved this time
 
 
 @pytest.mark.asyncio
@@ -217,13 +229,52 @@ async def test_a_rating_of_another_claim_is_only_related(
     api: _Api, monkeypatch: pytest.MonkeyPatch, same_claim: bool, band: str, stance: str
 ) -> None:
     async def judged(_: str, evidence: list[EvidenceCandidate], **__: object) -> MMVerifierOutput:
-        check = {"doc_id": evidence[0].doc_id, "checked": "x", "same_claim": same_claim}
-        return MMVerifierOutput.model_validate(
-            {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}
-            | {"fact_checks": [check]}
-        )
+        return _says_same_claim(evidence, same_claim)
 
     monkeypatch.setattr(verify, "verify_with_mm_llm", judged)
     body = await api.verify()
     assert body["band"] == band
     assert [e["stance"] for e in body["evidence"]] == [stance]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("same_claim", "cached"), [(None, False), (True, True)])
+async def test_a_rating_nobody_matched_to_the_post_is_not_cached(
+    api: _Api, monkeypatch: pytest.MonkeyPatch, same_claim: bool | None, cached: bool
+) -> None:
+    """Groq's labels are dropped, so after a Gemini outage the match must be asked again."""
+
+    async def judged(_: str, evidence: list[EvidenceCandidate], **__: object) -> MMVerifierOutput:
+        return _says_same_claim(evidence, same_claim)
+
+    monkeypatch.setattr(verify, "verify_with_mm_llm", judged)
+    first, second = await api.verify(), await api.verify()
+    assert first["band"] == "likely_false"
+    assert (first["verification_id"] == second["verification_id"]) == cached
+
+
+@pytest.mark.asyncio
+async def test_a_blocked_link_is_dropped_when_its_rating_is_not_used(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def other(_: str, evidence: list[EvidenceCandidate], **__: object) -> MMVerifierOutput:
+        return _says_same_claim(evidence, False)
+
+    api.link = 403
+    assert len((await api.verify())["evidence"]) == 1
+    monkeypatch.setattr(verify, "verify_with_mm_llm", other)
+    api.state.verify_cache = None
+    assert (await api.verify())["evidence"] == []
+
+
+@pytest.mark.asyncio
+async def test_a_crashed_index_search_is_not_cached(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise RuntimeError("no memory")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(api.state.retriever, "retrieve", broken)
+        first = await api.verify()
+    assert (await api.verify())["verification_id"] != first["verification_id"]

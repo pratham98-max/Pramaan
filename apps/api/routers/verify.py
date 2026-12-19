@@ -8,6 +8,7 @@ import json
 import logging
 import time
 import uuid
+from dataclasses import replace
 from io import BytesIO
 from typing import Annotated, Any
 from urllib.parse import urljoin
@@ -85,7 +86,7 @@ async def _gather_evidence(
     lang: SupportedLang,
     text: str,
 ) -> tuple[list[EvidenceItem], list[EvidenceCandidate], bool]:
-    """Return the shown evidence, its candidates, and whether the fact-check search completed."""
+    """Return the shown evidence, its candidates, and whether every search for ratings completed."""
     query = claims[0] if claims else text[:200]
     retriever = getattr(request.app.state, "retriever", None)
     stance_clf = getattr(request.app.state, "stance_classifier", None)
@@ -113,7 +114,8 @@ async def _gather_evidence(
         local_task, fc_task, news_task, rss_task, return_exceptions=True
     )
     # Only a fact-checker's rating moves the verdict, so only a lost rating makes it incomplete.
-    complete = not isinstance(ev_batches[1], BaseException)
+    # Ratings come from our index and from Google.
+    complete = not any(isinstance(batch, BaseException) for batch in ev_batches[:2])
     for name, batch in zip(("index", "fact-check", "news", "RSS"), ev_batches, strict=True):
         if isinstance(batch, BaseException):
             logger.warning("%s search failed: %s", name, type(batch).__name__)
@@ -158,7 +160,10 @@ async def _gather_evidence(
         if any(
             is_rated_factcheck(cand)
             and (
-                isinstance(chk, BaseException) or chk.status_code is None or chk.status_code >= 500
+                isinstance(chk, BaseException)
+                or chk.status_code is None
+                or chk.status_code == 429
+                or chk.status_code >= 500
             )
             for cand, chk in zip(deduped, checks, strict=True)
         ):
@@ -207,7 +212,7 @@ async def _gather_evidence(
         if id(cand) in blocked and stance not in ("supports", "contradicts"):
             continue
         corpus_kept += cand.source_type == "corpus"
-        retained.append(cand)
+        retained.append(replace(cand, link_blocked=id(cand) in blocked))
         items.append(
             EvidenceItem(
                 title=cand.title,
@@ -247,10 +252,11 @@ async def _gather_reverse_matches(
     return matches
 
 
-def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str) -> None:
+def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str) -> bool:
+    """Store the result; False when that failed."""
     session_factory = getattr(request.app.state, "db_session_factory", None)
     if session_factory is None:
-        return
+        return True
     try:
         with session_factory() as session:
             rec = VerificationRecord(
@@ -265,6 +271,8 @@ def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str
             session.commit()
     except Exception as exc:  # the user still gets the finished result
         logger.error("%s not saved: %s", resp.verification_id, type(exc).__name__)
+        return False
+    return True
 
 
 def _image_dhash(raw: bytes) -> str | None:
@@ -473,11 +481,19 @@ async def verify_post(
     )
 
     mm_failed = mm_output is None and mm_llm_enabled()
+    mm_complete = not mm_failed
     if mm_output is not None:
+        matched = {check.doc_id for check in mm_output.fact_checks}
+        if any(
+            item.stance in ("supports", "contradicts") and cand.doc_id not in matched
+            for item, cand in zip(evidence_items, mm_candidates, strict=True)
+        ):
+            mm_complete = False  # a rating counts, but Gemini did not say it is about this claim
         other = mm_output.other_claim_ids
         evidence_items = [
             item.model_copy(update={"stance": "related"}) if cand.doc_id in other else item
             for item, cand in zip(evidence_items, mm_candidates, strict=True)
+            if not (cand.doc_id in other and cand.link_blocked)
         ]
 
     combined = combine_branch_results(
@@ -573,9 +589,10 @@ async def verify_post(
         is_stub=False,
     )
 
-    _persist_verification(request, response, post_hash)
+    saved = _persist_verification(request, response, post_hash)
     # Never cache a result made without a check that was down: the outage would last 24 hours.
-    if verify_cache is not None and evidence_complete and not mm_failed and not crashed:
+    # Nor one that was not saved: a repeat would get an id that has no record.
+    if verify_cache is not None and evidence_complete and mm_complete and not crashed and saved:
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
     if explain_cache is not None:

@@ -91,6 +91,17 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "আসলের মতো AI ছবি প্রায়ই ধরা পড়ে না।",
         },
     ),
+    "AI_CHECK_UNCLEAR": ReasonTemplate(
+        code="AI_CHECK_UNCLEAR",
+        icon="image",
+        messages={
+            "en": "The AI check could not tell whether this image is AI-generated or edited.",
+            "mr": "हा फोटो AI ने बनवलेला किंवा संपादित आहे का, हे AI तपासणी सांगू शकली नाही.",
+            "hi": "AI जांच यह नहीं बता सकी कि यह तस्वीर AI से बनी या संपादित है या नहीं।",
+            "ta": "இந்தப் படம் AI உருவாக்கியதா அல்லது திருத்தப்பட்டதா என்பதை AI சோதனையால் கூற முடியவில்லை.",
+            "bn": "ছবিটি AI দিয়ে তৈরি বা সম্পাদিত কি না, তা AI যাচাই বলতে পারেনি।",
+        },
+    ),
     "AI_CHECK_UNAVAILABLE": ReasonTemplate(
         code="AI_CHECK_UNAVAILABLE",
         icon="source",

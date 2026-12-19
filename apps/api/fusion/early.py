@@ -156,7 +156,8 @@ def combine_branch_results(
         and mm_output.image_assessment in {"authentic", "unclear"}
         and not stale_result.stale_image_flag
     ):
-        flags.append("NO_AI_SIGNS")
+        clean = mm_output.image_assessment == "authentic"
+        flags.append("NO_AI_SIGNS" if clean else "AI_CHECK_UNCLEAR")
     if (consistency_res.status == "ok" and consistency_res.features.get("low_clip_sim")) or (
         mm_mismatch
     ):

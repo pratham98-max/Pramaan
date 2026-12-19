@@ -179,9 +179,11 @@ async def test_a_rate_limit_is_waited_out_or_given_up(delay: str, asks: int) -> 
 @pytest.mark.parametrize("seen", ["authentic", "unclear", "ai_generated", "none"])
 def test_a_clean_ai_check_is_not_shown_as_proof(seen: str) -> None:
     mm = MMVerifierOutput.model_validate({**ANSWER, "image_assessment": seen})
-    assert ("NO_AI_SIGNS" in _fuse([], mm).reason_flags) == (seen in {"authentic", "unclear"})
-    text = REASON_TEMPLATES["NO_AI_SIGNS"].messages
-    assert set(text) == {"en", "mr", "hi", "ta", "bn"} and max(map(len, text.values())) <= 160
+    assert ("NO_AI_SIGNS" in _fuse([], mm).reason_flags) == (seen == "authentic")
+    assert ("AI_CHECK_UNCLEAR" in _fuse([], mm).reason_flags) == (seen == "unclear")
+    for code in ("NO_AI_SIGNS", "AI_CHECK_UNCLEAR"):
+        text = REASON_TEMPLATES[code].messages
+        assert set(text) == {"en", "mr", "hi", "ta", "bn"} and max(map(len, text.values())) <= 160
 
 
 @pytest.mark.asyncio
@@ -314,3 +316,22 @@ def test_the_ai_is_asked_about_each_rated_fact_check() -> None:
     reply = ANSWER | {"fact_checks": checks}
     assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).other_claim_ids == {"live-1"}
     assert sanitize_mm_verifier_output(dict(ANSWER), {"live-1"}).other_claim_ids == set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("image", [b"img", None])
+async def test_an_answer_without_the_caption_check_is_only_used_without_an_image(
+    image: bytes | None,
+) -> None:
+    text = json.dumps({**ANSWER, "image_matches_caption": None})
+    reply = {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+    out = await verify_with_mm_llm(
+        "post",
+        [],
+        image_bytes=image,
+        use_mm_llm=True,
+        api_key="dummy",
+        groq_api_key="",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=reply)),
+    )
+    assert (out is None) == (image is not None)

@@ -322,6 +322,8 @@ async def verify_with_mm_llm(
             else:
                 text = await _groq_text(prompt, image_bytes, model, key, groq_seconds, transport)
             answer = sanitize_mm_verifier_output(json.loads(text), allowed_ids)
+            if image_bytes and answer.image_matches_caption is None:
+                raise ValueError("no answer about the caption")
             update: dict[str, Any] = {"answered_by": answered_by}
             if model != gemini:
                 # A post can talk Groq's model into dropping ratings, so they all stand (ADR-0011)
