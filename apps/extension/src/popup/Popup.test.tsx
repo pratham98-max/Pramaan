@@ -206,6 +206,108 @@ describe("Popup Phase 8 full UI", () => {
     expect(note()).toHaveValue("");
   });
 
+  describe("after reading a page", () => {
+    const PAGE = {
+      text: "Page news about Pune",
+      imageUrls: ["https://news.example/a.jpg"],
+      meta: { source_url: "https://news.example/a", claimed_date: "2020-01-01", platform: "web" },
+    };
+    const input = () => screen.getByLabelText("Post caption or claim");
+    const type = (value: string) => fireEvent.change(input(), { target: { value } });
+    let page = PAGE;
+    let sent: FormData[] = [];
+    let answer: () => Promise<Response>;
+
+    beforeEach(async () => {
+      page = { ...PAGE, text: "Short page text" }; // under 20 characters: no check on open
+      sent = [];
+      answer = async () => new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE));
+      const chromeMock = {
+        runtime: {},
+        tabs: {
+          query: (_q: unknown, cb: (tabs: unknown[]) => void) =>
+            cb([{ id: 7, url: "https://news.example/a" }]),
+          sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) => cb(page),
+        },
+      };
+      Object.defineProperty(globalThis, "chrome", { value: chromeMock, configurable: true });
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+        if (init?.method !== "POST") throw new TypeError("CORS blocked in browser");
+        sent.push(init.body as FormData);
+        return answer();
+      });
+      render(<Popup />);
+      await waitFor(() => expect(input()).toHaveValue("Short page text"));
+      await act(async () => undefined);
+    });
+
+    const check = async () => {
+      fireEvent.click(screen.getByText("Verify post"));
+      await waitFor(() => expect(sent).toHaveLength(1));
+      const meta = JSON.parse(String(sent[0].get("meta")));
+      return { meta, image: sent[0].get("image_url") };
+    };
+
+    it("keeps the page's details while its text is only shortened", async () => {
+      type("page text");
+      const { meta, image } = await check();
+      expect(meta.source_url).toBe("https://news.example/a");
+      expect(image).toBe("https://news.example/a.jpg");
+    });
+
+    it.each([
+      ["new text", () => type("My own rumour about vaccines")],
+      ["a demo", () => fireEvent.click(screen.getByText("Demo: Uncertain"))],
+    ])("drops the page's link, date and image for %s", async (_name, change) => {
+      change();
+      const { meta, image } = await check();
+      expect(meta).toEqual({ platform: "manual", ui_lang: "en" });
+      expect(image).toBeNull();
+    });
+
+    it("keeps a date the user typed", async () => {
+      fireEvent.change(screen.getByLabelText("Post date (optional)"), {
+        target: { value: "2026-12-15" },
+      });
+      type("My own rumour about vaccines");
+      expect((await check()).meta.claimed_date).toBe("2026-12-15");
+    });
+
+    it("removes the old verdict when the text, date or image changes", async () => {
+      const changes = [
+        () => type("My own rumour about vaccines"),
+        () =>
+          fireEvent.change(screen.getByLabelText("Post date (optional)"), {
+            target: { value: "2026-12-15" },
+          }),
+      ];
+      for (const change of changes) {
+        fireEvent.click(screen.getByText("Verify post"));
+        await screen.findByRole("meter");
+        change();
+        expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+      }
+      fireEvent.click(screen.getByText("Read page post"));
+      await act(async () => undefined);
+      fireEvent.click(screen.getByText("Verify post"));
+      await screen.findByRole("meter");
+      fireEvent.click(screen.getByLabelText("Remove attached image"));
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    });
+
+    it("does not show a running check's verdict under a newly read page", async () => {
+      let finish: (r: Response) => void = () => undefined;
+      answer = () => new Promise((resolve) => (finish = resolve));
+      await check();
+      page = { ...PAGE, text: "Second post text" };
+      fireEvent.click(screen.getByText("Read page post"));
+      await act(async () => undefined);
+      await act(async () => finish(new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE))));
+      expect(input()).toHaveValue("Second post text");
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    });
+  });
+
   it("drops a page read that finishes after the user started their own check", async () => {
     let reply: (post: unknown) => void = () => undefined;
     const chromeMock = {

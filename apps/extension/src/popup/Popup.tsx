@@ -107,6 +107,7 @@ export function Popup() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const pageRef = useRef<ExtractedPost | null>(null); // the page the text came from, if any
   const feedbackTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -127,9 +128,7 @@ export function Popup() {
   }, [imagePreviewUrl]);
 
   const handleSelectImage = (file: File | null) => {
-    if (imagePreviewUrl) {
-      URL.revokeObjectURL(imagePreviewUrl);
-    }
+    discardResult();
     setImageFile(file);
     setImagePreviewUrl(file ? URL.createObjectURL(file) : null);
     setExtractedImageUrl(null);
@@ -141,6 +140,37 @@ export function Popup() {
     const controller = new AbortController();
     abortRef.current = controller;
     return controller;
+  };
+
+  // A verdict belongs to the exact post it was made for, so any change to the post removes it.
+  const discardResult = () => {
+    setResult(null);
+    setViewState("empty");
+    return startNewRequest();
+  };
+
+  // Forgets the read page's link, author, date and image, but not what the user added.
+  const leavePage = () => {
+    const page = pageRef.current;
+    if (!page) return;
+    pageRef.current = null;
+    setPostMeta(({ claimed_date }) => ({
+      platform: "manual",
+      claimed_date: claimed_date === page.meta.claimed_date ? undefined : claimed_date,
+    }));
+    if (extractedImageUrl) {
+      setImageFile(null);
+      setImagePreviewUrl(null);
+      setExtractedImageUrl(null);
+    }
+  };
+
+  const handleTextChange = (value: string) => {
+    discardResult();
+    setPostText(value);
+    // Shortening the page's text is still that page; anything else is the user's own post.
+    const rest = value.trim();
+    if (!rest || !pageRef.current?.text.includes(rest)) leavePage();
   };
 
   const runVerification = async (
@@ -218,11 +248,10 @@ export function Popup() {
       return;
     }
 
+    const request = discardResult();
+    pageRef.current = resp;
     setPostText(resp.text);
     setPostMeta(resp.meta);
-    if (imagePreviewUrl) {
-      URL.revokeObjectURL(imagePreviewUrl);
-    }
     setImageFile(null);
     setImagePreviewUrl(null);
 
@@ -231,7 +260,7 @@ export function Popup() {
     if (primaryImageUrl) {
       setExtractedImageUrl(primaryImageUrl);
       loadedFile = await tryLoadImageFromUrl(primaryImageUrl);
-      if (abortRef.current !== requestAtStart) return;
+      if (abortRef.current !== request) return;
       if (loadedFile) {
         setImageFile(loadedFile);
         setImagePreviewUrl(URL.createObjectURL(loadedFile));
@@ -265,6 +294,11 @@ export function Popup() {
 
   const handleLoadPreset = (preset: DemoPreset) => {
     startNewRequest();
+    pageRef.current = null;
+    setPostMeta({ platform: "manual" });
+    setImageFile(null);
+    setImagePreviewUrl(null);
+    setExtractedImageUrl(null);
     setPostText(preset.sampleText);
     setResult(preset.response);
     setActiveTab("result");
@@ -382,7 +416,7 @@ export function Popup() {
             rows={3}
             maxLength={5000}
             value={postText}
-            onChange={(e) => setPostText(e.target.value)}
+            onChange={(e) => handleTextChange(e.target.value)}
             placeholder={t("input.placeholder")}
             style={{
               backgroundColor: "var(--color-bg)",
@@ -399,9 +433,10 @@ export function Popup() {
             <input
               type="date"
               value={(postMeta.claimed_date ?? "").slice(0, 10)}
-              onChange={(e) =>
-                setPostMeta((prev) => ({ ...prev, claimed_date: e.target.value || undefined }))
-              }
+              onChange={(e) => {
+                discardResult();
+                setPostMeta((prev) => ({ ...prev, claimed_date: e.target.value || undefined }));
+              }}
               style={{
                 backgroundColor: "var(--color-bg)",
                 color: "var(--color-text)",
