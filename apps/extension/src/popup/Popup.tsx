@@ -107,6 +107,7 @@ export function Popup() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const readRef = useRef(0); // counts page reads, so only the newest one is shown
   const pageRef = useRef<ExtractedPost | null>(null); // the page the text came from, if any
   const feedbackTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -222,7 +223,9 @@ export function Popup() {
       }
       return;
     }
+    // Not startNewRequest(): a page that cannot be read must not stop a running check.
     const requestAtStart = abortRef.current;
+    const read = ++readRef.current;
     const tabs = await new Promise<chrome.tabs.Tab[]>((resolve) => {
       chrome.tabs.query({ active: true, currentWindow: true }, (found) => resolve(found ?? []));
     });
@@ -240,7 +243,7 @@ export function Popup() {
     }
 
     const resp = await extractFromActiveTab(tabId);
-    if (abortRef.current !== requestAtStart) return;
+    if (readRef.current !== read || abortRef.current !== requestAtStart) return;
     if (!resp?.text?.trim()) {
       if (!autoVerify) {
         setToastMsg(t("extract.unavailableToast"));

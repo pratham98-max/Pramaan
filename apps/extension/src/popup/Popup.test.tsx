@@ -265,6 +265,19 @@ describe("Popup Phase 8 full UI", () => {
       expect(image).toBeNull();
     });
 
+    it("shows the page read last, whichever read finishes first", async () => {
+      const finish: Array<(post: unknown) => void> = [];
+      const tabs = (globalThis as unknown as { chrome: { tabs: Record<string, unknown> } }).chrome.tabs;
+      tabs.sendMessage = (_id: number, _msg: unknown, cb: (post: unknown) => void) =>
+        void finish.push(cb);
+      fireEvent.click(screen.getByText("Read page post"));
+      fireEvent.click(screen.getByText("Read page post"));
+      await waitFor(() => expect(finish).toHaveLength(2));
+      await act(async () => finish[0]({ ...PAGE, text: "First page" }));
+      await act(async () => finish[1]({ ...PAGE, text: "Second page" }));
+      expect(input()).toHaveValue("Second page");
+    });
+
     it("keeps a date the user typed", async () => {
       fireEvent.change(screen.getByLabelText("Post date (optional)"), {
         target: { value: "2026-12-15" },
