@@ -117,3 +117,10 @@ def test_a_build_without_factdrill_images_keeps_the_old_index(
     with pytest.raises(SystemExit):
         image_index.main()
     assert out.read_text("utf-8") == "old"
+
+
+def test_ai_entries_need_an_allowlisted_link(tmp_path: Path) -> None:
+    good, bad = {"url": "https://www.snopes.com/x"}, {"url": "https://evil.example/x"}
+    path = tmp_path / "ai.jsonl"
+    path.write_text(f"{json.dumps(good)}\n\n{json.dumps(bad)}\n", "utf-8")
+    assert image_index.ai_entries(path) == [good]

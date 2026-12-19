@@ -56,6 +56,12 @@ def index_entry(row: dict[str, str], image_dir: Path) -> dict[str, str] | None:
     }
 
 
+def ai_entries(path: Path) -> list[dict[str, str]]:
+    """The hand-picked AI images, without any whose link is outside the evidence allowlist."""
+    entries = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line]
+    return [entry for entry in entries if is_allowlisted_url(entry["url"])]
+
+
 def main() -> None:
     """Write retrieval/index/image_hashes.jsonl from the downloaded FactDrill images."""
     import openpyxl
@@ -71,7 +77,7 @@ def main() -> None:
                 entries.append(entry)
         book.close()
     if entries:  # without FactDrill images write_index keeps the old index
-        entries += [json.loads(line) for line in AI_IMAGES.read_text("utf-8").splitlines() if line]
+        entries += ai_entries(AI_IMAGES)
     write_index(entries, OUT)
     print(f"Indexed {len(entries)} fact-checked images in {OUT}")
 

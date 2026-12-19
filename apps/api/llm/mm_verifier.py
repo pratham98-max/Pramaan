@@ -330,7 +330,12 @@ async def verify_with_mm_llm(
                 update["fact_checks"] = []
                 if answer.image_assessment == "manipulated":
                     # It sees one picture as several and calls real photos collages (ADR-0011)
-                    update |= {"image_assessment": "unclear", "image_finding": None}
+                    # and its explanation may repeat that.
+                    update |= {
+                        "image_assessment": "unclear",
+                        "image_finding": None,
+                        "rationale": "",
+                    }
             return answer.model_copy(update=update)
         except Exception as exc:  # no answer, or one we cannot use: ask the next service
             logger.warning("%s gave no usable answer: %s", model, type(exc).__name__)

@@ -204,6 +204,7 @@ async def test_only_gemini_may_call_an_image_edited() -> None:
     by_groq, by_gemini = await ask("", "k"), await ask("k", "")
     assert by_groq is not None and by_gemini is not None
     assert (by_groq.image_assessment, by_groq.image_finding) == ("unclear", None)
+    assert by_groq.rationale == ""  # its text may repeat the judgment we ignore
     assert by_gemini.image_assessment == "manipulated"
 
 
