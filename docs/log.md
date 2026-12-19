@@ -108,3 +108,7 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - [[known-defects]]: D2 to D8 fixed and the first D1 corrected: the AI's off-topic rule is right and stays.
   [[state-machines]], [[request-flow]], [[verdict-and-evidence]], [[extension]], [[adr-0001-rating-only-verdict]]
   and [[adr-0011-ai-image-check]] updated.
+
+## [2026-12-19] update | same-claim check
+
+- [[adr-0012-same-claim-check]] added. [[known-defects]], [[state-machines]] and [[verdict-and-evidence]] updated.

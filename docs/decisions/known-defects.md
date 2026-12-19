@@ -22,7 +22,7 @@ sources:
   - code: docker/docker-compose.yml
   - code: docker/api.Dockerfile
   - code: .github/workflows/ci.yml
-verified_at: f7f5822
+verified_at: a56b806
 ---
 
 # Known defects (audit of 2026-12-19)
@@ -32,21 +32,15 @@ found in the code only. Remove an entry in the commit that fixes it.
 
 ## Wrong or misleading results
 
-> ⚠️ **D1 (reproduced, live).** A rating about another story can still call true news false. "NASA
-> Perseverance rover landed on Mars" scores 24 from fact-checks of fake rover videos. The AI sets such
-> ratings aside only when it says "insufficient" at 0.8 or more, and its confidence on these varies: it
-> gave 0.5 here, and 1.0 then 0.0 for one claim on two runs. Asking it directly "is this fact-check about
-> the same claim?" would be more reliable than reading meaning into that number.
+> ⚠️ **D1 (reproduced, live).** A rating about another story can still call true news false when
+> `USE_MM_LLM` is off or Gemini does not answer: "NASA Perseverance rover landed on Mars" then scores 24. With
+> Gemini it scores 52 ([[adr-0012-same-claim-check]]).
 
 ### Fixed on 2026-12-19
 
 The AI overruling a fact-checker, crashes cached for 24 hours, results lost to a database error, a missing
 Google key shown as "no evidence", confirmed news made false by an old photo, long AI answers thrown away,
 and the popup mixing two posts. D2 to D8 were these.
-
-> ⚠️ Do not remove `mm_cleared` in `apps/api/fusion/early.py:46`. The audit first called it a bug, then
-> measured it: for both claims where it fired, the rating was about another story (one: "Queen Elizabeth did not die on
-> Feb. 22, 2022" against her real death in September). Without it, that true news scores 28.
 
 ## Security
 
@@ -81,7 +75,7 @@ and the popup mixing two posts. D2 to D8 were these.
 > ⚠️ **D15 (reproduced).** Large photos are expensive. A 1.2 MB, 12-megapixel photo became 12.5 MB for Gemini and
 > a 17.8 MB response, because the heatmap is returned at full size and kept in the caches (256 entries, so
 > about 4.5 GB at worst). A 0.13 MB, 36-megapixel file used 2.1 GB of memory. `_small_jpeg` is used
-> for Groq only (`apps/api/llm/mm_verifier.py:214`).
+> for Groq only (`apps/api/llm/mm_verifier.py:246`).
 
 > ⚠️ **D16 (reproduced).** Five identical posts sent together make five Gemini calls; the free plan allows
 > 15 a minute.

@@ -28,7 +28,7 @@ verified_at: a5f3a3d
 Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:282`).
 News, unrated fact-check feeds and FactDrill matches are shown as "related". A reused (stale)
 image and the optional multimodal LLM are the only other things that can give a confident
-verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:130`), and its score
+verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:120`), and its score
 stays between 40 and 59 (`apps/api/fusion/calibrate.py:29`).
 
 With that optional model on, supported news with an AI, edited or unrelated image is "uncertain" (at
@@ -51,9 +51,8 @@ therefore reads "uncertain".
 > though it looks like the obvious way to make the demo livelier. Both failures above came
 > from that.
 
-> ⚠️ The optional model cannot overrule a rating. One exception: its "insufficient" at 0.8 or more means
-> the ratings are about another story, so they are ignored and shown as "related"
-> (`apps/api/fusion/early.py:46`). Keep it: without it true news scores 28 ([[known-defects]]).
+> ⚠️ The optional model cannot overrule a rating. It can only say that one is about another claim, which
+> turns it into "related" ([[adr-0012-same-claim-check]]).
 
 ## How evidence is gathered
 
@@ -102,7 +101,7 @@ an unrated hit can end the search before a rated one is found.
 
 ## Other traps
 
-> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:84`). It scored macro-F1
+> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:74`). It scored macro-F1
 > 0.58 on a balanced test (`docs/results/text_style_comparison.md`). Giving it weight needs a
 > better model and the user's approval.
 

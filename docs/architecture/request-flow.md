@@ -11,7 +11,7 @@ sources:
   - code: apps/api/evidence/claim_extract.py
   - code: apps/api/explain/reasons.py
   - code: apps/api/llm/mm_verifier.py
-verified_at: f7f5822
+verified_at: a56b806
 ---
 
 # Request flow (one verification)
@@ -61,7 +61,7 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:578`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:579`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
 

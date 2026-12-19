@@ -18,7 +18,7 @@ sources:
   - code: apps/api/main.py
   - code: apps/extension/src/popup/Popup.tsx
   - code: apps/extension/src/components/FeedbackSheet.tsx
-verified_at: f7f5822
+verified_at: a56b806
 ---
 
 # Implicit state machines
@@ -35,11 +35,11 @@ values and status strings. "Gap" marks a transition that is missing or wrong; ea
 | 2 | Branch status | `ok`, `skipped` (nothing to check), `unavailable` (no model, or it crashed) | `apps/api/routers/verify.py:71` | - |
 | 3 | Fact-check search | no key -> failed; searching -> found (stop), empty, or failed (raises) | `apps/api/evidence/live_lookup.py:116` | - |
 | 4 | Evidence item | found -> allowlisted -> rated or unrated -> link ok, 403 accepted, or dropped -> supports, contradicts or related | `apps/api/routers/verify.py:81`, `apps/api/evidence/link_check.py:88` | - |
-| 5 | Verdict | unjudged, supported, refuted, disputed, or off topic according to the AI; then caps for AI image, caption mismatch and stale image | `apps/api/fusion/early.py:46` | D1 |
-| 6 | AI check | off; Gemini -> (busy: ask again; limit: wait or give up) -> usable answer, else Groq -> usable answer, else failed | `apps/api/llm/mm_verifier.py:250` | - |
+| 5 | Verdict | ratings of another claim become related; then unjudged, supported, refuted or disputed; then caps for AI image, caption mismatch and stale image | `apps/api/fusion/early.py:45` | D1 |
+| 6 | AI check | off; Gemini -> (busy: ask again; limit: wait or give up) -> usable answer, else Groq -> usable answer, else failed | `apps/api/llm/mm_verifier.py:282` | - |
 | 7 | Stale image | no claimed date (never flagged); dated -> fresh or stale, from EXIF or an earlier match | `apps/api/evidence/reverse_image.py:209` | - |
-| 8 | Result cache | absent -> stored (24 h, 256 entries) -> expired or pushed out. Not stored when the fact-check search or AI check failed, or a model crashed | `apps/api/routers/verify.py:577` | - |
-| 9 | Explanation cache | always stored -> expired or pushed out -> 404 | `apps/api/routers/verify.py:596` | - |
+| 8 | Result cache | absent -> stored (24 h, 256 entries) -> expired or pushed out. Not stored when the fact-check search or AI check failed, or a model crashed | `apps/api/routers/verify.py:578` | - |
+| 9 | Explanation cache | always stored -> expired or pushed out -> 404 | `apps/api/routers/verify.py:597` | - |
 | 10 | Feedback review | pending -> approved or rejected -> either again | `apps/api/routers/admin.py:100` | D13 |
 | 11 | Rate limit, per client | under the limit -> full (429) -> under, as hits leave the 60 s window | `apps/api/core/rate_limit.py:21` | D9 |
 | 12 | RSS feed cache | absent -> fresh -> expired. A failed fetch is not stored | `apps/api/evidence/live_lookup.py:252` | - |
@@ -49,14 +49,14 @@ values and status strings. "Gap" marks a transition that is missing or wrong; ea
 
 Order matters, and the last cap wins:
 
-1. `contradicts > 0`, the AI says "insufficient" at 0.8 or more -> **off topic**: the ratings against the
-   post are ignored and shown as "related".
-2. Otherwise `contradicts > 0` and `supports == 0` -> **refuted** (at most 30).
+1. Gemini says a rated fact-check is about another claim -> it becomes "related"
+   ([[adr-0012-same-claim-check]]).
+2. `contradicts > 0` and `supports == 0` -> **refuted** (at most 30).
 3. Both -> **disputed**. Only `supports` -> **supported**. Neither -> **unjudged**. In a refuted or
    supported result the AI's own opinion is shown as a reason but changes nothing.
 4. AI or edited image: at most 50 when supported, otherwise 32. Caption mismatch: 50 or 38.
 5. Stale image: at most 50 when supported, otherwise 28.
-6. Unjudged, disputed and off-topic results become "uncertain" (40 to 59), unless the image is stale, AI
+6. Unjudged and disputed results become "uncertain" (40 to 59), unless the image is stale, AI
    or edited.
 
 ## Extension popup (`apps/extension/src/popup/Popup.tsx`)

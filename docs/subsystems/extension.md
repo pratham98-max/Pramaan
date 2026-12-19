@@ -14,7 +14,7 @@ sources:
   - code: apps/extension/src/background/index.ts
   - code: apps/extension/src/i18n/index.ts
   - code: apps/extension/src/types/api.ts
-verified_at: f7f5822
+verified_at: a56b806
 ---
 
 # Chrome extension (popup)
