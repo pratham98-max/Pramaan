@@ -23,6 +23,7 @@ class EvidenceCandidate:
     source_type: str = "corpus"
     verdict_hint: str | None = None
     link_blocked: bool = False  # its page answered 403: shown only if its rating is used (ADR-0004)
+    english_claim: str = ""  # the translated post claim that found it (ADR-0013)
 
 
 class LocalCorpusRetriever:

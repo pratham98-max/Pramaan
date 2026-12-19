@@ -42,7 +42,7 @@ from apps.api.evidence.stance import post_negates
 from apps.api.explain.reasons import build_reasons
 from apps.api.explain.text_shap import explain_text_shap
 from apps.api.fusion.early import combine_branch_results
-from apps.api.llm.mm_verifier import mm_llm_enabled, verify_with_mm_llm
+from apps.api.llm.mm_verifier import claim_in_english, mm_llm_enabled, verify_with_mm_llm
 from apps.api.schemas.verify import (
     BranchesOutput,
     BranchScore,
@@ -79,6 +79,28 @@ def _safe_branch_result(raw: Any, label: str) -> BranchResult:
     return BranchResult(score=0.5, status="unavailable", summary=f"{label} check unavailable")
 
 
+async def _search_fact_checks(
+    request: Request, query: str, lang: SupportedLang
+) -> tuple[list[EvidenceCandidate], bool]:
+    """Google's fact-checks for the claim, and whether every search completed.
+
+    Most fact-checks are in English, so a post in another language with no rating is also searched
+    in English (ADR-0013).
+    """
+    transport = getattr(request.app.state, "factcheck_transport", None)
+    found = await lookup_google_factcheck(query, lang=lang, transport=transport)
+    if lang == "en" or any(is_rated_factcheck(c) for c in found):
+        return found, True
+    try:
+        gemini = getattr(request.app.state, "gemini_transport", None)
+        english = await claim_in_english(query, transport=gemini)
+        more = await lookup_google_factcheck(english, lang="en", transport=transport)
+    except Exception as exc:
+        logger.warning("English fact-check search failed: %s", type(exc).__name__)
+        return found, False
+    return found + [replace(c, english_claim=english) for c in more], True
+
+
 async def _gather_evidence(
     *,
     request: Request,
@@ -90,7 +112,6 @@ async def _gather_evidence(
     query = claims[0] if claims else text[:200]
     retriever = getattr(request.app.state, "retriever", None)
     stance_clf = getattr(request.app.state, "stance_classifier", None)
-    fc_transport = getattr(request.app.state, "factcheck_transport", None)
     news_transport = getattr(request.app.state, "news_transport", None)
     rss_transport = getattr(request.app.state, "rss_transport", None)
     link_transport = getattr(request.app.state, "link_transport", None)
@@ -102,7 +123,7 @@ async def _gather_evidence(
         if retriever is not None
         else asyncio.sleep(0, result=[])
     )
-    fc_task = lookup_google_factcheck(query, lang=lang, transport=fc_transport)
+    fc_task = _search_fact_checks(request, query, lang)
     news_task = lookup_allowlisted_news(query, lang=lang, transport=news_transport)
     rss_task = (
         lookup_allowlisted_rss(query, transport=rss_transport)
@@ -110,12 +131,15 @@ async def _gather_evidence(
         else asyncio.sleep(0, result=[])
     )
 
-    ev_batches: tuple[Any, ...] = await asyncio.gather(
-        local_task, fc_task, news_task, rss_task, return_exceptions=True
+    ev_batches: list[Any] = list(
+        await asyncio.gather(local_task, fc_task, news_task, rss_task, return_exceptions=True)
     )
+    fc_complete = True
+    if isinstance(ev_batches[1], tuple):
+        ev_batches[1], fc_complete = ev_batches[1]
     # Only a fact-checker's rating moves the verdict, so only a lost rating makes it incomplete.
     # Ratings come from our index and from Google.
-    complete = not any(isinstance(batch, BaseException) for batch in ev_batches[:2])
+    complete = fc_complete and not any(isinstance(b, BaseException) for b in ev_batches[:2])
     for name, batch in zip(("index", "fact-check", "news", "RSS"), ev_batches, strict=True):
         if isinstance(batch, BaseException):
             logger.warning("%s search failed: %s", name, type(batch).__name__)
@@ -197,7 +221,7 @@ async def _gather_evidence(
             "related"
             if unrated or stance_clf is None
             else stance_clf.classify(
-                query,
+                cand.english_claim or query,
                 ev_text,
                 verdict_hint=cand.verdict_hint,
                 source_type=cand.source_type,
@@ -207,7 +231,7 @@ async def _gather_evidence(
             continue
         # A fact-check's snippet is the claim it checked; a corpus document has no such text.
         checked = cand.snippet if cand.source_type == "factcheck_api" else ""
-        if post_negates(text, checked):
+        if post_negates(cand.english_claim or text, checked):
             stance = "related"
         if id(cand) in blocked and stance not in ("supports", "contradicts"):
             continue
@@ -489,12 +513,17 @@ async def verify_post(
             for item, cand in zip(evidence_items, mm_candidates, strict=True)
         ):
             mm_complete = False  # a rating counts, but Gemini did not say it is about this claim
-        other = mm_output.other_claim_ids
-        evidence_items = [
-            item.model_copy(update={"stance": "related"}) if cand.doc_id in other else item
-            for item, cand in zip(evidence_items, mm_candidates, strict=True)
-            if not (cand.doc_id in other and cand.link_blocked)
-        ]
+    # A translation may say something else than the post, so its ratings need Gemini's yes.
+    checks = mm_output.fact_checks if mm_output is not None else []
+    same = {check.doc_id for check in checks if check.same_claim}
+    other = {cand.doc_id for cand in mm_candidates if cand.english_claim} - same
+    if mm_output is not None:
+        other |= mm_output.other_claim_ids
+    evidence_items = [
+        item.model_copy(update={"stance": "related"}) if cand.doc_id in other else item
+        for item, cand in zip(evidence_items, mm_candidates, strict=True)
+        if not (cand.doc_id in other and cand.link_blocked)
+    ]
 
     combined = combine_branch_results(
         text_res=text_res,

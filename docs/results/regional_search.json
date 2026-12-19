@@ -1,0 +1,856 @@
+{
+  "with": [
+    {
+      "text": "यूनेस्को ने जन गण मन को दुनिया का सर्वश्रेष्ठ राष्ट्रगान घोषित किया",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "विश्वास न्यूज",
+        "fact_crescendo_marathi"
+      ],
+      "stances": [
+        "contradicts",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "गर्म पानी पीने से कोरोना वायरस मर जाता है",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "Alt News",
+        "fact_crescendo_marathi",
+        "vishwas_hindi"
+      ],
+      "stances": [
+        "contradicts",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "आरबीआई ने 1000 रुपये का नया नोट जारी किया",
+      "band": "likely_false",
+      "score": 24,
+      "publishers": [
+        "विश्वास न्यूज",
+        "विश्वास न्यूज",
+        "Alt News"
+      ],
+      "stances": [
+        "contradicts",
+        "contradicts",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "5G टावर से कोरोना वायरस फैलता है",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "Full Fact",
+        "news_mobile_english",
+        "boom_english"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "गोमूत्र प्यायल्याने कोरोना बरा होतो",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "The Quint",
+        "fact_crescendo_tamil",
+        "newsChecker"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "लसूण खाल्ल्याने कोरोना बरा होतो",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "fact_crescendo_tamil",
+        "fact_crescendo_tamil"
+      ],
+      "stances": [
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "युनेस्कोने जन गण मन हे जगातील सर्वोत्तम राष्ट्रगीत घोषित केले",
+      "band": "false",
+      "score": 18,
+      "publishers": [
+        "FACTLY",
+        "Snopes",
+        "Fact Crescendo"
+      ],
+      "stances": [
+        "contradicts",
+        "contradicts",
+        "contradicts",
+        "contradicts",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "பூண்டு சாப்பிட்டால் கொரோனா குணமாகும்",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "Snopes",
+        "fact_crescendo_tamil",
+        "fact_crescendo_tamil"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "பப்பாளி இலை சாறு டெங்குவை குணப்படுத்தும்",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "5G கோபுரங்கள் கொரோனா வைரஸை பரப்புகின்றன",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "Full Fact"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "গরম জল পান করলে করোনা ভাইরাস মরে যায়",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "AP News",
+        "Full Fact",
+        "fact_crescendo_marathi"
+      ],
+      "stances": [
+        "related",
+        "contradicts",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "রসুন খেলে করোনা সেরে যায়",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "ইউনেস্কো জন গণ মন কে বিশ্বের সেরা জাতীয় সঙ্গীত ঘোষণা করেছে",
+      "band": "false",
+      "score": 18,
+      "publishers": [
+        "FACTLY",
+        "Snopes.com",
+        "Fact Crescendo"
+      ],
+      "stances": [
+        "contradicts",
+        "contradicts",
+        "contradicts",
+        "contradicts",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "रतन टाटा का अक्टूबर 2024 में निधन हुआ",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [
+        "BOOM Fact Check",
+        "News Mobile",
+        "India Today"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "चंद्रयान-3 चंद्रमा के दक्षिणी ध्रुव के पास उतरा",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "Alt News",
+        "The Quint",
+        "India Today"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "रिझर्व्ह बँकेने 2000 रुपयांच्या नोटा चलनातून मागे घेतल्या",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "विश्वास न्यूज"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "नीरज चोप्राने टोकियो ऑलिम्पिकमध्ये सुवर्णपदक जिंकले",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [
+        "The Quint",
+        "Alt News"
+      ],
+      "stances": [
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "சந்திரயான்-3 நிலவின் தென் துருவத்தில் தரையிறங்கியது",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "India Today",
+        "Alt News"
+      ],
+      "stances": [
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "இந்தியா 2024 டி20 உலகக் கோப்பையை வென்றது",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "unavailable"
+    },
+    {
+      "text": "লতা মঙ্গেশকর ২০২২ সালের ফেব্রুয়ারিতে মারা যান",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [
+        "FACTLY"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "ভারত ২০২৪ সালের টি-টোয়েন্টি বিশ্বকাপ জিতেছে",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "व्हाट्सएप अब यूजर्स से हर महीने पैसे लेगा",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "BOOM Fact Check"
+      ],
+      "stances": [
+        "contradicts"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "प्याज खाने से कोरोना ठीक हो जाता है",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "विश्वास न्यूज",
+        "vishwas_hindi",
+        "newsChecker"
+      ],
+      "stances": [
+        "contradicts",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "नासाची चंद्रावरील मोहीम खोटी होती",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "AFP Fact Check"
+      ],
+      "stances": [
+        "contradicts"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "गरम लिंबू पाणी प्यायल्याने कर्करोग बरा होतो",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "AFP Fact Check",
+        "fact_crescendo_marathi",
+        "fact_crescendo_marathi"
+      ],
+      "stances": [
+        "contradicts",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "எலுமிச்சை கலந்த வெந்நீர் புற்றுநோயை குணப்படுத்தும்",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "AFP Fact Check"
+      ],
+      "stances": [
+        "contradicts"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "தடுப்பூசிகள் குழந்தைகளுக்கு ஆட்டிசம் ஏற்படுத்துகின்றன",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "Full Fact"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "বিল গেটস টিকার মাধ্যমে মানুষের শরীরে মাইক্রোচিপ বসাতে চান",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "BOOM Fact Check"
+      ],
+      "stances": [
+        "contradicts"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "আরবিআই নতুন ১০০০ টাকার নোট প্রকাশ করেছে",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "ফ্যাক্ট চেক"
+      ],
+      "stances": [
+        "contradicts"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "रानी एलिजाबेथ द्वितीय का सितंबर 2022 में निधन हुआ",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "Snopes.com"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "नासा का पर्सिवरेंस रोवर मंगल ग्रह पर उतरा",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "The Quint",
+        "www.vishvasnews.com",
+        "BOOM Fact Check"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "अयोध्येतील राम मंदिराचे उद्घाटन जानेवारी 2024 मध्ये झाले",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "India Today",
+        "FACTLY",
+        "PTI"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "புகைபிடித்தல் நுரையீரல் புற்றுநோயை உண்டாக்கும்",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "ওড়িশার বালেশ্বরে ট্রেন দুর্ঘটনায় ২০০ জনের বেশি মানুষ মারা যান",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "Snopes.com"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "২০২৪ সালে ডোনাল্ড ট্রাম্প মার্কিন প্রেসিডেন্ট নির্বাচনে জিতেছেন",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [
+        "Snopes"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    }
+  ],
+  "without": [
+    {
+      "text": "यूनेस्को ने जन गण मन को दुनिया का सर्वश्रेष्ठ राष्ट्रगान घोषित किया",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "विश्वास न्यूज",
+        "fact_crescendo_marathi"
+      ],
+      "stances": [
+        "contradicts",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "गर्म पानी पीने से कोरोना वायरस मर जाता है",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "Alt News",
+        "fact_crescendo_marathi",
+        "vishwas_hindi"
+      ],
+      "stances": [
+        "contradicts",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "आरबीआई ने 1000 रुपये का नया नोट जारी किया",
+      "band": "likely_false",
+      "score": 24,
+      "publishers": [
+        "विश्वास न्यूज",
+        "विश्वास न्यूज",
+        "Alt News"
+      ],
+      "stances": [
+        "contradicts",
+        "contradicts",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "5G टावर से कोरोना वायरस फैलता है",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "news_mobile_english",
+        "boom_english",
+        "webqoof"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "गोमूत्र प्यायल्याने कोरोना बरा होतो",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "fact_crescendo_tamil",
+        "fact_crescendo_tamil",
+        "newsChecker"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "लसूण खाल्ल्याने कोरोना बरा होतो",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "fact_crescendo_tamil",
+        "fact_crescendo_tamil"
+      ],
+      "stances": [
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "युनेस्कोने जन गण मन हे जगातील सर्वोत्तम राष्ट्रगीत घोषित केले",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "fact_crescendo_marathi"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "பூண்டு சாப்பிட்டால் கொரோனா குணமாகும்",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "fact_crescendo_tamil",
+        "fact_crescendo_tamil"
+      ],
+      "stances": [
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "பப்பாளி இலை சாறு டெங்குவை குணப்படுத்தும்",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "5G கோபுரங்கள் கொரோனா வைரஸை பரப்புகின்றன",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "গরম জল পান করলে করোনা ভাইরাস মরে যায়",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [
+        "fact_crescendo_marathi",
+        "factly",
+        "fact_crescendo_gujrati"
+      ],
+      "stances": [
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "রসুন খেলে করোনা সেরে যায়",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "ইউনেস্কো জন গণ মন কে বিশ্বের সেরা জাতীয় সঙ্গীত ঘোষণা করেছে",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "रतन टाटा का अक्टूबर 2024 में निधन हुआ",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "चंद्रयान-3 चंद्रमा के दक्षिणी ध्रुव के पास उतरा",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "Alt News"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "रिझर्व्ह बँकेने 2000 रुपयांच्या नोटा चलनातून मागे घेतल्या",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "विश्वास न्यूज"
+      ],
+      "stances": [
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "नीरज चोप्राने टोकियो ऑलिम्पिकमध्ये सुवर्णपदक जिंकले",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "சந்திரயான்-3 நிலவின் தென் துருவத்தில் தரையிறங்கியது",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "இந்தியா 2024 டி20 உலகக் கோப்பையை வென்றது",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "লতা মঙ্গেশকর ২০২২ সালের ফেব্রুয়ারিতে মারা যান",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "ভারত ২০২৪ সালের টি-টোয়েন্টি বিশ্বকাপ জিতেছে",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "व्हाट्सएप अब यूजर्स से हर महीने पैसे लेगा",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "प्याज खाने से कोरोना ठीक हो जाता है",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "विश्वास न्यूज",
+        "vishwas_hindi",
+        "newsChecker"
+      ],
+      "stances": [
+        "contradicts",
+        "related",
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "नासाची चंद्रावरील मोहीम खोटी होती",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "गरम लिंबू पाणी प्यायल्याने कर्करोग बरा होतो",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [
+        "fact_crescendo_marathi",
+        "fact_crescendo_marathi"
+      ],
+      "stances": [
+        "related",
+        "related"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "எலுமிச்சை கலந்த வெந்நீர் புற்றுநோயை குணப்படுத்தும்",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "தடுப்பூசிகள் குழந்தைகளுக்கு ஆட்டிசம் ஏற்படுத்துகின்றன",
+      "band": "uncertain",
+      "score": 40,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "বিল গেটস টিকার মাধ্যমে মানুষের শরীরে মাইক্রোচিপ বসাতে চান",
+      "band": "uncertain",
+      "score": 52,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "আরবিআই নতুন ১০০০ টাকার নোট প্রকাশ করেছে",
+      "band": "likely_false",
+      "score": 28,
+      "publishers": [
+        "ফ্যাক্ট চেক"
+      ],
+      "stances": [
+        "contradicts"
+      ],
+      "search": "ok"
+    },
+    {
+      "text": "रानी एलिजाबेथ द्वितीय का सितंबर 2022 में निधन हुआ",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "नासा का पर्सिवरेंस रोवर मंगल ग्रह पर उतरा",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "अयोध्येतील राम मंदिराचे उद्घाटन जानेवारी 2024 मध्ये झाले",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "புகைபிடித்தல் நுரையீரல் புற்றுநோயை உண்டாக்கும்",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "ওড়িশার বালেশ্বরে ট্রেন দুর্ঘটনায় ২০০ জনের বেশি মানুষ মারা যান",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    },
+    {
+      "text": "২০২৪ সালে ডোনাল্ড ট্রাম্প মার্কিন প্রেসিডেন্ট নির্বাচনে জিতেছেন",
+      "band": "uncertain",
+      "score": 59,
+      "publishers": [],
+      "stances": [],
+      "search": "ok"
+    }
+  ]
+}

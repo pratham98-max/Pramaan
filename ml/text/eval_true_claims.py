@@ -76,7 +76,7 @@ def render(r: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-async def run(claims: list[str]) -> list[dict[str, Any]]:
+async def run(claims: list[str], pause: float = 2) -> list[dict[str, Any]]:
     """Send each claim to the app in-process and keep its band, score and rated sources."""
     from apps.api.main import create_app
 
@@ -96,10 +96,11 @@ async def run(claims: list[str]) -> list[dict[str, Any]]:
                         "score": body.get("score"),
                         "publishers": [e["publisher"] for e in body.get("evidence", [])][:3],
                         "stances": [e["stance"] for e in body.get("evidence", [])],
+                        "search": body.get("branches", {}).get("retrieval", {}).get("status"),
                     }
                 )
                 print(f"{i + 1}/{len(claims)} {rows[-1]['band']}", flush=True)
-                await asyncio.sleep(2)
+                await asyncio.sleep(pause)
     return rows
 
 
