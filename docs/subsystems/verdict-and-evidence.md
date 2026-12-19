@@ -2,7 +2,7 @@
 title: Verdict and evidence
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/fusion/early.py
@@ -28,7 +28,7 @@ verified_at: a5f3a3d
 Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:282`).
 News, unrated fact-check feeds and FactDrill matches are shown as "related". A reused (stale)
 image and the optional multimodal LLM are the only other things that can give a confident
-verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:124`), and its score
+verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:130`), and its score
 stays between 40 and 59 (`apps/api/fusion/calibrate.py:29`).
 
 With that optional model on, supported news with an AI, edited or unrelated image is "uncertain" (at
@@ -51,21 +51,25 @@ therefore reads "uncertain".
 > though it looks like the obvious way to make the demo livelier. Both failures above came
 > from that.
 
+> ⚠️ The optional model cannot overrule a rating. One exception: its "insufficient" at 0.8 or more means
+> the ratings are about another story, so they are ignored and shown as "related"
+> (`apps/api/fusion/early.py:46`). Keep it: without it true news scores 28 ([[known-defects]]).
+
 ## How evidence is gathered
 
 The local index gets the **whole post**; the live lookups get one extracted sentence
-(`apps/api/routers/verify.py:88-98`).
+(`apps/api/routers/verify.py:90-100`).
 
 > ⚠️ Do not send the local index the one-sentence claim. Recall@5 falls from 0.84 to 0.52
 > (`docs/results/retrieval_factdrill.json`).
 
 Live results are listed first, rated ones ahead, then at most three corpus matches, counted after
-link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:125-170`).
+link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:130-175`).
 
 > ⚠️ Do not rank all candidates by similarity. Corpus similarities run higher than live ones
 > and pushed a live "False" rating out of the results.
 
-FactDrill matches are never judged (`apps/api/routers/verify.py:170`). Its cut-off,
+FactDrill matches are never judged (`apps/api/routers/verify.py:175`). Its cut-off,
 `retrieval.min_similarity`, was measured for e5 and does not reject near misses: matches are
 often about another story.
 
@@ -86,19 +90,19 @@ an unrated hit can end the search before a rated one is found.
 > ⚠️ Google returns any checked claim that shares words with the search: fake landing videos for
 > "Chandrayaan-3 landed", "animal cells" for "a photo of an animal". Every Google hit keeps its
 > rating only if its checked claim covers half the content words of the post's first claim sentence
-> (the searched text, `apps/api/routers/verify.py:87`) and at least two of them
-> (`apps/api/evidence/live_lookup.py:182`); otherwise it is "related". Word overlap still passes
+> (the searched text, `apps/api/routers/verify.py:89`) and at least two of them
+> (`apps/api/evidence/live_lookup.py:185`); otherwise it is "related". Word overlap still passes
 > some different claims ("China landed first on the south pole"; EA-21).
 
 > ⚠️ Link checks send an identifying User-Agent (AP News answers 403 without one) and accept a 403
-> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:147`
-> and `:153`), because BOOM blocks every automated check. A rated hit that ends up "related"
+> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:152`
+> and `:158`), because BOOM blocks every automated check. A rated hit that ends up "related"
 > ("Partly true", or blocked by the denial check) is dropped if its link answered 403. Accepting
 > 403 for those, news or stored documents would show links that never passed a check.
 
 ## Other traps
 
-> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:82`). It scored macro-F1
+> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:84`). It scored macro-F1
 > 0.58 on a balanced test (`docs/results/text_style_comparison.md`). Giving it weight needs a
 > better model and the user's approval.
 

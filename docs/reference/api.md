@@ -2,20 +2,20 @@
 title: HTTP API
 type: reference
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-19
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/routers/feedback.py
   - code: apps/api/routers/health.py
   - code: apps/api/routers/admin.py
   - code: apps/api/schemas/verify.py
-verified_at: 389eb66
+verified_at: 2bb8008
 ---
 
 # HTTP API
 
 The Pydantic models in `apps/api/schemas/verify.py` are the source of truth; the extension's
-types are generated from them ([[extension]]). Interactive docs: `http://localhost:8000/docs`.
+types are a hand-written copy ([[extension]]). Interactive docs: `http://localhost:8000/docs`.
 
 | Method and path | Body | Returns |
 |---|---|---|
@@ -48,7 +48,11 @@ reasons; defaults to the detected language).
 
 Errors: 422 for empty text or invalid `meta`, 413 for text or image over the limit, 415 for a damaged image, one with too many
 pixels, or an
-unsupported image type, 429 from the rate limiter, 404 when an explanation is no longer cached.
+unsupported image type (as labelled by the client), 429 from the rate limiter, 404 when an explanation is no longer cached.
+
+> ⚠️ An `image_url` that cannot be downloaded gives no error: the post is checked without it and the image
+> branch says "No image attached".
 
 > ⚠️ Changing a field here changes the extension: ask before changing the API schema
-> (`AGENTS.md`), then run `make types`.
+> (`AGENTS.md`), then run `make types` and update the
+> hand-written types.

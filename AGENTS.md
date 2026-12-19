@@ -120,7 +120,7 @@ make eval                  # runs all evaluations → docs/results/*.json + tabl
 make index                 # rebuilds from retrieval/index/corpus.jsonl; refuses to overwrite a model index
 
 # Whole stack
-docker compose up --build
+docker compose -f docker/docker-compose.yml up --build   # smoke test only: no models or keys
 ```
 
 ## 8. Boundaries

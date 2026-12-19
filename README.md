@@ -10,7 +10,7 @@
 - [AGENTS.md](AGENTS.md) — Engineering standards, security boundaries, and commands
 - [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Phased roadmap, with a status table of what is built
 - [docs/index.md](docs/index.md) — Project wiki: request flow, each branch, API and configuration reference, setup, and reading routes
-- [docs/decisions/](docs/decisions/) — Decision records (ADR-0001 to ADR-0010): why the running system differs from the design
+- [docs/decisions/](docs/decisions/) — Decision records (ADR-0001 to ADR-0011) and [known defects](docs/decisions/known-defects.md): why the running system differs from the design, and its open bugs
 - [docs/report/FINAL_REPORT.md](docs/report/FINAL_REPORT.md) and [docs/report/ERROR_ANALYSIS.md](docs/report/ERROR_ANALYSIS.md) — Measured results and failure cases
 - [docs/artifacts.md](docs/artifacts.md) — Where models, indexes and datasets live and how to rebuild them
 

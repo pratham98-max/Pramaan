@@ -2,7 +2,7 @@
 title: Request flow (one verification)
 type: architecture
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-19
 sources:
   - code: apps/api/main.py
   - code: apps/api/routers/verify.py
@@ -11,13 +11,14 @@ sources:
   - code: apps/api/evidence/claim_extract.py
   - code: apps/api/explain/reasons.py
   - code: apps/api/llm/mm_verifier.py
-verified_at: 389eb66
+verified_at: f7f5822
 ---
 
 # Request flow (one verification)
 
 The design diagram is in `ARCHITECTURE.md`; its status table says where the running system
-differs. This page follows one `POST /v1/verify` through the code. Fields: [[api]].
+differs. This page follows one `POST /v1/verify` through the code. Fields: [[api]]. States:
+[[state-machines]].
 
 ## Startup
 
@@ -31,11 +32,11 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 > silently (TF-IDF for text, ELA for images, "unavailable" for CLIP). Check the startup log and
 > the `model_versions` field of a response, not `/health`, to know what is loaded.
 
-## One request (`apps/api/routers/verify.py:321`)
+## One request (`apps/api/routers/verify.py:329`)
 
 1. **Validate.** Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An
    image must be JPEG, PNG or WebP and at most 5 MB; an `image_url` is fetched with the SSRF guard
-   (`_fetch_image_from_url`, `apps/api/routers/verify.py:273`).
+   (`_fetch_image_from_url`, `apps/api/routers/verify.py:281`).
 2. **Language and cache.** `detect_language` picks the script with the most letters
    ([[verdict-and-evidence]]). The cache key is the salted post hash, SHA-256 of the image, reason language,
    claimed date and `source_url`.
@@ -44,7 +45,8 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 4. **In parallel** (`asyncio.gather`): text branch ([[text-branch]]), image branch
    ([[image-branch]]), caption check ([[consistency-branch]]), metadata branch, evidence
    ([[evidence-index]] plus Google and news), and the reverse-image lookup. A branch that raises
-   becomes "unavailable" instead of failing the request.
+   becomes "unavailable" instead of failing the request (logged by type only, and the result is
+   not cached).
 5. **Stale image.** Earlier matches of the image are compared with the claimed date.
 6. **Optional MM-LLM** when `USE_MM_LLM` is on: Gemini sees only the retrieved evidence, its URLs
    are stripped and only retrieved doc ids are allowed (`apps/api/llm/mm_verifier.py`). It also
@@ -59,7 +61,7 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:562`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:578`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
 
@@ -69,7 +71,7 @@ link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 > ⚠️ `extract_claims` must split the post before collapsing its spaces, because a line break ends a
 > sentence. Otherwise a "Breaking news" line joins the claim and the fact-check is not matched.
 
-> ⚠️ A result is **not** cached when the Google search failed, or when a rated fact-check's page
+> ⚠️ A result is **not** cached when the Google search failed or has no key, when a model crashed, or when a rated fact-check's page
 > could not be checked. Unless another rating decided the verdict, the retrieval branch is then
 > `unavailable`. `lookup_google_factcheck` raises `FactCheckUnavailableError` for this: never turn
 > it back into an empty list, or one outage hides a fact-check for 24 hours.

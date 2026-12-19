@@ -2,7 +2,7 @@
 title: "ADR-0011: Judge the image and the news separately, with Gemini for AI images"
 type: decision
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-19
 sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/fusion/early.py
@@ -37,6 +37,10 @@ caption" hid "AI-generated".
 - News that fact-checkers support, with an AI, edited or unrelated image, is "uncertain" (at most
   50), with the reason `REAL_NEWS_FAKE_IMAGE` for an AI or edited image. It is not "misleading".
 - `retrieval/ai_images.jsonl` lists hashes of viral AI images with their fact-check link and date.
+- The same holds for an old photo: confirmed news with a stale image is "uncertain", because a wrong camera
+  clock alone made it "likely false" (28) before 2026-12-19.
+- The AI's opinion of the news never overrules a fact-checker's rating ([[adr-0001-rating-only-verdict]]). It
+  is still shown as a reason.
 
 ## Consequences
 

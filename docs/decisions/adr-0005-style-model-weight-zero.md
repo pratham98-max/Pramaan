@@ -25,7 +25,7 @@ articles and "real" items ordinary news, so a TF-IDF baseline reached 0.99 (Hind
 
 XLM-R fine-tuned on 10,124 X-Fact claims (`ml/text/configs/style_xlmr.yaml`) is loaded from
 `models/style_xlmr` and shown as experimental with highlighted words, but fusion gives it weight
-0 (`apps/api/fusion/early.py:82`). Test macro-F1 is 0.584 (chance 0.50, bar 0.60) and it flags
+0 (`apps/api/fusion/early.py:84`). Test macro-F1 is 0.584 (chance 0.50, bar 0.60) and it flags
 33% of real claims (`docs/results/text_style_comparison.md`). See [[text-branch]].
 
 ## Alternatives rejected

@@ -2,7 +2,7 @@
 title: Storage, privacy and API security
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: apps/api/db/models.py
   - code: apps/api/db/session.py
@@ -15,7 +15,7 @@ sources:
   - code: apps/api/routers/feedback.py
   - code: apps/api/main.py
   - code: apps/api/evidence/link_check.py
-verified_at: a5f3a3d
+verified_at: 2bb8008
 ---
 
 # Storage, privacy and API security
@@ -24,7 +24,8 @@ verified_at: a5f3a3d
 
 SQLite by default (`DATABASE_URL`), PostgreSQL 16 in `docker/docker-compose.yml`. Tables
 (`apps/api/db/models.py`): verifications (salted post hash and verdict summary, **no post text**),
-feedback (user corrections waiting for review) and an evidence link-check cache. Logs carry hashes
+feedback (user corrections waiting for review) and an evidence link-check table that nothing writes
+or reads. Logs carry hashes
 and timings only (`apps/api/core/logging.py`).
 
 ## Guards
@@ -33,7 +34,8 @@ and timings only (`apps/api/core/logging.py`).
   address (`is_safe_public_url`, `apps/api/core/security.py:17`); evidence links must also be on
   the allowlist in `config/sources.yaml` (`apps/api/evidence/link_check.py`).
 - **Uploads**: JPEG, PNG or WebP up to 5 MB; text up to 5000 characters (`apps/api/core/config.py`).
-- **Rate limit**: 60 requests a minute per client IP, in memory (`apps/api/core/rate_limit.py`).
+- **Rate limit**: 60 requests a minute per client IP, in memory (`apps/api/core/rate_limit.py`), on
+  `/v1/verify` only. The IP comes from `X-Forwarded-For`, which a client can fake ([[known-defects]], D9).
 - **CORS**: the configured origins plus any `chrome-extension://` origin and localhost
   (`apps/api/main.py:114`), no credentials.
 - **Admin**: `/v1/admin/feedback` needs `Authorization: Bearer <ADMIN_BEARER_TOKEN>`, compared in

@@ -95,3 +95,16 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 ## [2026-12-18] update | Groq backup measured
 
 - [[adr-0011-ai-image-check]]: Groq's "edited" answers are ignored because it misreads single photos.
+
+## [2026-12-19] update | full system audit
+
+- New: [[state-machines]] (20 implicit state machines) and [[known-defects]] (17 defects).
+- Corrected: [[configuration]] (four settings are never read), [[storage-and-security]] (the link-check
+  table is never used), [[api]] (the extension's types are hand-written; `image_url` failures are silent),
+  [[setup-and-checks]], AGENTS.md and ARCHITECTURE.md (Docker command and limits), README (ADR-0011).
+
+## [2026-12-19] update | seven audit defects fixed
+
+- [[known-defects]]: D2 to D8 fixed and the first D1 corrected: the AI's off-topic rule is right and stays.
+  [[state-machines]], [[request-flow]], [[verdict-and-evidence]], [[extension]], [[adr-0001-rating-only-verdict]]
+  and [[adr-0011-ai-image-check]] updated.
