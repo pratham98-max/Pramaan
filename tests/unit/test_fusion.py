@@ -212,6 +212,7 @@ def test_early_fusion_neutral_no_evidence_and_mm_llm_support() -> None:
     assert "MM_LLM_VERIFIED" in supported_verdict.reason_flags
     assert "TEXT_RISK" not in supported_verdict.reason_flags
 
+    # A rating the AI found to be about another story reaches fusion as "related".
     allowlisted_cleared = combine_branch_results(
         text_res=BranchResult(score=0.41, status="ok", summary="Baseline"),
         image_res=BranchResult(score=0.0, status="skipped", summary="No image"),
@@ -228,7 +229,7 @@ def test_early_fusion_neutral_no_evidence_and_mm_llm_support() -> None:
                 url="https://www.altnews.in/test",
                 publisher="Alt News",
                 date="2026-01-01",
-                stance="contradicts",
+                stance="related",
                 similarity=0.55,
             )
         ],

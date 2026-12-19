@@ -473,6 +473,12 @@ async def verify_post(
     )
 
     mm_failed = mm_output is None and mm_llm_enabled()
+    if mm_output is not None:
+        other = mm_output.other_claim_ids
+        evidence_items = [
+            item.model_copy(update={"stance": "related"}) if cand.doc_id in other else item
+            for item, cand in zip(evidence_items, mm_candidates, strict=True)
+        ]
 
     combined = combine_branch_results(
         text_res=text_res,
@@ -486,11 +492,6 @@ async def verify_post(
     )
 
     judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
-    if combined.ratings_off_topic:  # show them the way they were counted
-        evidence_items = [
-            ev.model_copy(update={"stance": "related"}) if ev.stance == "contradicts" else ev
-            for ev in evidence_items
-        ]
 
     # Generate explanations (SHAP + Grad-CAM + localized plain-language reasons)
     predict_fn = text_res.features.get("predict_credible_fn")

@@ -15,11 +15,17 @@ from PIL import Image
 
 from apps.api.branches.base import BranchResult
 from apps.api.evidence.link_check import is_allowlisted_url
+from apps.api.evidence.retrieve import EvidenceCandidate
 from apps.api.evidence.reverse_image import LocalPHashBackend, StaleImageResult
 from apps.api.explain.reasons import REASON_TEMPLATES, build_reasons
 from apps.api.fusion.early import CombinedVerdict, combine_branch_results
 from apps.api.llm import mm_verifier
-from apps.api.llm.mm_verifier import MMVerifierOutput, verify_with_mm_llm
+from apps.api.llm.mm_verifier import (
+    MMVerifierOutput,
+    build_grounded_prompt,
+    sanitize_mm_verifier_output,
+    verify_with_mm_llm,
+)
 from apps.api.schemas.verify import EvidenceItem
 from retrieval.image_index import AI_IMAGES
 
@@ -61,6 +67,20 @@ def _fuse(
         stale_result=StaleImageResult(stale, None, None, None, None),
         mm_output=mm,
         mm_failed=mm_failed,
+    )
+
+
+def _candidate(doc_id: str, rating: str | None) -> EvidenceCandidate:
+    return EvidenceCandidate(
+        doc_id=doc_id,
+        title="t",
+        url="https://www.snopes.com/x",
+        publisher="Snopes",
+        date="2024-01-01",
+        snippet="The video shows the landing",
+        similarity=0.8,
+        source_type="factcheck_api" if rating else "news_api",
+        verdict_hint=rating,
     )
 
 
@@ -114,12 +134,13 @@ async def test_groq_answers_when_gemini_does_not(
             bad = {"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}
             return httpx.Response({"busy": 503, "refused": 403}.get(gemini, 200), json=bad)
         asked.append(request)
-        faked = {**ANSWER, "answered_by": "someone else"}
+        check = {"doc_id": "live-1", "same_claim": False}  # a post can talk Groq into this
+        faked = {**ANSWER, "answered_by": "someone else", "fact_checks": [check]}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(faked)}}]})
 
     out = await verify_with_mm_llm(
         "post",
-        [],
+        [_candidate("live-1", "False")],
         image_bytes=image.getvalue(),
         use_mm_llm=True,
         api_key="dummy",
@@ -127,7 +148,7 @@ async def test_groq_answers_when_gemini_does_not(
         transport=httpx.MockTransport(handler),
     )
     assert out is not None and out.image_assessment == "ai_generated"
-    assert out.answered_by == "qwen/qwen3.8-27b"
+    assert out.answered_by == "qwen/qwen3.8-27b" and out.other_claim_ids == set()
     assert asked[0].headers["authorization"] == "Bearer groq-dummy"
     url = json.loads(asked[0].content)["messages"][0]["content"][1]["image_url"]["url"]
     with Image.open(BytesIO(base64.b64decode(url.split(",")[1]))) as sent:
@@ -257,10 +278,8 @@ def test_the_ai_cannot_overrule_a_fact_checker() -> None:
         with_ai = _fuse([stance], said)
         assert with_ai.band == verdict.band and with_ai.insufficient_evidence is False
         assert "MM_LLM_DISAGREEMENT" in with_ai.reason_flags  # still said, just not obeyed
-    # It may say that a rating is about another story: "Queen Elizabeth did not die on Feb. 22".
-    off_topic = _fuse(["contradicts"], _says("insufficient"))
-    assert off_topic.band == "uncertain" and off_topic.ratings_off_topic is True
-    assert false.ratings_off_topic is False
+    # Being unsure is not a reason to drop a rating; only a rating about another claim is dropped.
+    assert _fuse(["contradicts"], _says("insufficient", 1.0)).band == false.band
 
 
 def test_an_old_photo_does_not_make_confirmed_news_false() -> None:
@@ -280,3 +299,18 @@ async def test_a_long_ai_answer_is_shortened_not_thrown_away() -> None:
     assert out is not None and out.supported == "supported"
     assert len(out.claim) <= 300 and len(out.rationale) <= 600
     assert len(out.image_finding or "") <= 400 and "www." not in out.rationale
+
+
+def test_the_ai_is_asked_about_each_rated_fact_check() -> None:
+    rated, news = _candidate("live-1", "False"), _candidate("live-2", None)
+    prompt = build_grounded_prompt("The rover landed", [rated, news])
+    assert '"fact_checks"' in prompt and prompt.count('"rating":') == 1
+    assert '"fact_checks"' not in build_grounded_prompt("The rover landed", [news])
+
+    checks = [
+        {"doc_id": "live-1", "checked": "a video", "same_claim": False},
+        {"doc_id": "made-up", "checked": "x", "same_claim": False},
+    ]
+    reply = ANSWER | {"fact_checks": checks}
+    assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).other_claim_ids == {"live-1"}
+    assert sanitize_mm_verifier_output(dict(ANSWER), {"live-1"}).other_claim_ids == set()

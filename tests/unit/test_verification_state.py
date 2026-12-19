@@ -19,6 +19,7 @@ from apps.api.branches.image import ImageBranch
 from apps.api.branches.text import TextBranch
 from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.live_lookup import FactCheckUnavailableError, lookup_google_factcheck
+from apps.api.evidence.retrieve import EvidenceCandidate
 from apps.api.llm.mm_verifier import MMVerifierOutput
 from apps.api.routers import verify
 
@@ -208,13 +209,21 @@ async def test_a_missing_google_key_is_not_reported_as_no_evidence(
 
 
 @pytest.mark.asyncio
-async def test_an_off_topic_rating_is_shown_as_related(
-    api: _Api, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("same_claim", "band", "stance"),
+    [(False, "uncertain", "related"), (True, "likely_false", "contradicts")],
+)
+async def test_a_rating_of_another_claim_is_only_related(
+    api: _Api, monkeypatch: pytest.MonkeyPatch, same_claim: bool, band: str, stance: str
 ) -> None:
-    async def off_topic(*_: object, **__: object) -> MMVerifierOutput:
-        return MMVerifierOutput(claim="c", supported="insufficient", confidence=1.0, rationale="r")
+    async def judged(_: str, evidence: list[EvidenceCandidate], **__: object) -> MMVerifierOutput:
+        check = {"doc_id": evidence[0].doc_id, "checked": "x", "same_claim": same_claim}
+        return MMVerifierOutput.model_validate(
+            {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}
+            | {"fact_checks": [check]}
+        )
 
-    monkeypatch.setattr(verify, "verify_with_mm_llm", off_topic)
+    monkeypatch.setattr(verify, "verify_with_mm_llm", judged)
     body = await api.verify()
-    assert body["band"] == "uncertain"
-    assert [e["stance"] for e in body["evidence"]] == ["related"]
+    assert body["band"] == band
+    assert [e["stance"] for e in body["evidence"]] == [stance]
