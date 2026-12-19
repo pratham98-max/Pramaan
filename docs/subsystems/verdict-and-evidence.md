@@ -2,7 +2,7 @@
 title: Verdict and evidence
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/fusion/early.py
@@ -28,8 +28,11 @@ verified_at: a5f3a3d
 Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:282`).
 News, unrated fact-check feeds and FactDrill matches are shown as "related". A reused (stale)
 image and the optional multimodal LLM are the only other things that can give a confident
-verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:121`), and its score
+verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:120`), and its score
 stays between 40 and 59 (`apps/api/fusion/calibrate.py:29`).
+
+With that optional model on, supported news with an AI, edited or unrelated image is "uncertain" (at
+most 50), and the reasons name the image problem ([[adr-0011-ai-image-check]]).
 
 Why each rule is the way it is: [[adr-0001-rating-only-verdict]], [[adr-0002-unrated-score-clamp]],
 [[adr-0003-rating-word-overlap]], [[adr-0004-accept-403-for-used-ratings]]. Where this sits in a
@@ -48,21 +51,24 @@ therefore reads "uncertain".
 > though it looks like the obvious way to make the demo livelier. Both failures above came
 > from that.
 
+> ⚠️ The optional model cannot overrule a rating. It can only say that one is about another claim, which
+> turns it into "related" ([[adr-0012-same-claim-check]]).
+
 ## How evidence is gathered
 
 The local index gets the **whole post**; the live lookups get one extracted sentence
-(`apps/api/routers/verify.py:83-93`).
+(`apps/api/routers/verify.py:91-101`).
 
 > ⚠️ Do not send the local index the one-sentence claim. Recall@5 falls from 0.84 to 0.52
 > (`docs/results/retrieval_factdrill.json`).
 
 Live results are listed first, rated ones ahead, then at most three corpus matches, counted after
-link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:118-155`).
+link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:132-191`).
 
 > ⚠️ Do not rank all candidates by similarity. Corpus similarities run higher than live ones
 > and pushed a live "False" rating out of the results.
 
-FactDrill matches are never judged (`apps/api/routers/verify.py:155`). Its cut-off,
+FactDrill matches are never judged (`apps/api/routers/verify.py:195-205`). Its cut-off,
 `retrieval.min_similarity`, was measured for e5 and does not reject near misses: matches are
 often about another story.
 
@@ -77,25 +83,25 @@ not applied (`apps/api/evidence/stance.py:230`). A "not" in an unrelated sentenc
 
 Google's search is literal, so the lookup tries the post's first claim sentence, then 6 and 3
 keywords, each with and without the language filter, within 8 seconds. It stops at the first search
-that returns any allowlisted fact-check, rated or not (`apps/api/evidence/live_lookup.py:112`), so
+that returns any allowlisted fact-check, rated or not (`apps/api/evidence/live_lookup.py:116`), so
 an unrated hit can end the search before a rated one is found.
 
 > ⚠️ Google returns any checked claim that shares words with the search: fake landing videos for
 > "Chandrayaan-3 landed", "animal cells" for "a photo of an animal". Every Google hit keeps its
 > rating only if its checked claim covers half the content words of the post's first claim sentence
-> (the searched text, `apps/api/routers/verify.py:82`) and at least two of them
-> (`apps/api/evidence/live_lookup.py:169`); otherwise it is "related". Word overlap still passes
+> (the searched text, `apps/api/routers/verify.py:90`) and at least two of them
+> (`apps/api/evidence/live_lookup.py:185`); otherwise it is "related". Word overlap still passes
 > some different claims ("China landed first on the south pole"; EA-21).
 
 > ⚠️ Link checks send an identifying User-Agent (AP News answers 403 without one) and accept a 403
-> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:140`
-> and `:153`), because BOOM blocks every automated check. A rated hit that ends up "related"
+> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:154`
+> and `:212`), because BOOM blocks every automated check. A rated hit that ends up "related"
 > ("Partly true", or blocked by the denial check) is dropped if its link answered 403. Accepting
 > 403 for those, news or stored documents would show links that never passed a check.
 
 ## Other traps
 
-> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:81`). It scored macro-F1
+> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:74`). It scored macro-F1
 > 0.58 on a balanced test (`docs/results/text_style_comparison.md`). Giving it weight needs a
 > better model and the user's approval.
 

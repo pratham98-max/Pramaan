@@ -2,7 +2,7 @@
 title: Chrome extension (popup)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: apps/extension/manifest.json
   - code: apps/extension/package.json
@@ -14,7 +14,7 @@ sources:
   - code: apps/extension/src/background/index.ts
   - code: apps/extension/src/i18n/index.ts
   - code: apps/extension/src/types/api.ts
-verified_at: a5f3a3d
+verified_at: 3ecda39
 ---
 
 # Chrome extension (popup)
@@ -27,6 +27,8 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
   branch breakdown, highlighted words, the heatmap and the earlier-image comparison.
 - **Content script** (`apps/extension/src/content/extractors.ts`): reads the post text, first
   image, time and author from X and Facebook pages so the popup can pre-fill them.
+- **On open** the popup reads the page and, with 20 characters or more, sends it to the API without a
+  click (`apps/extension/src/popup/Popup.tsx:275`). With `USE_MM_LLM` on, that reaches Google or Groq.
 - **Background worker**: registers nothing yet; the popup is the only entry point.
 - **API client** (`apps/extension/src/lib/api.ts`): `VITE_API_BASE_URL`, default
   `http://localhost:8000`; errors are mapped to `server_down`, `image_too_large`,
@@ -47,6 +49,21 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
 
 > ⚠️ X and Facebook change their markup often; the selectors in `apps/extension/src/content/extractors.ts` (for example
 > `[data-testid="tweetText"]`) are the first thing to check when pre-fill stops working.
+
+> ⚠️ An X reply page lists the parent tweets first. `findTweet` picks the one whose time links to the
+> opened status; read text, photo, date and author from that one only.
+
+> ⚠️ The popup shows no match percentage: live results carry a fixed `similarity` (0.80 for Google)
+> or a word-overlap formula, not a measurement.
+
+> ⚠️ Only the newest request may change the popup. Verify, Cancel and the demo presets all call
+> `startNewRequest`, and anything that waits (a check, a page read) compares `abortRef.current`
+> afterwards and stops if it changed. New asynchronous code in
+> `apps/extension/src/popup/Popup.tsx` must do the same.
+
+> ⚠️ The read page's link, author, date and image stay only while the text is the page's text or a part of
+> it. Correcting a typo in it also drops them; press "Read page post" to get them back. A date or image the
+> user added is kept. States: [[state-machines]].
 
 Commands: `npm run lint`, `npm run typecheck`, `npm test` (vitest), `npm run build` (to
 `apps/extension/dist`, loaded unpacked in Chrome; see [[demo]]). `make package-extension` zips it.

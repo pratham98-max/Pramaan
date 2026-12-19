@@ -67,3 +67,59 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - `docs-mode` changed from grow to complete. `index.md` rewritten with reading routes.
 - AGENTS.md corrected: `apps/extension/src/types/api.ts` is hand-written, `apps/extension/src/types/api.generated.ts` is
   the generated file.
+
+## [2026-12-18] update | stale verification state fixed
+
+- [[request-flow]]: failed fact-check searches are reported and not cached; `source_url` is in the
+  cache key. [[extension]]: only the newest request may change the popup.
+
+## [2026-12-18] update | demo bugs fixed
+
+- [[request-flow]]: cache keyed on the image bytes; line breaks end a claim sentence. [[api]]:
+  damaged images get 415. [[extension]]: opened tweet on reply pages; no match percentage.
+
+## [2026-12-18] update | AI image check
+
+- [[adr-0011-ai-image-check]] added; [[evidence-index]], [[request-flow]], [[configuration]] and
+  artifacts updated. Image index now has 162 entries, four of them viral AI images.
+
+## [2026-12-18] update | Groq backup
+
+- [[adr-0011-ai-image-check]], [[configuration]]: Groq is asked when Gemini gives no usable answer.
+
+## [2026-12-18] update | AI image check measured
+
+- [[adr-0011-ai-image-check]]: accuracy on 40 images, rate-limit waits, `NO_AI_SIGNS`, model renamed to
+  `gemini-3.5-flash-lite`.
+
+## [2026-12-18] update | Groq backup measured
+
+- [[adr-0011-ai-image-check]]: Groq's "edited" answers are ignored because it misreads single photos.
+
+## [2026-12-19] update | full system audit
+
+- New: [[state-machines]] (20 implicit state machines) and [[known-defects]] (17 defects).
+- Corrected: [[configuration]] (four settings are never read), [[storage-and-security]] (the link-check
+  table is never used), [[api]] (the extension's types are hand-written; `image_url` failures are silent),
+  [[setup-and-checks]], AGENTS.md and ARCHITECTURE.md (Docker command and limits), README (ADR-0011).
+
+## [2026-12-19] update | seven audit defects fixed
+
+- [[known-defects]]: D2 to D8 fixed and the first D1 corrected: the AI's off-topic rule is right and stays.
+  [[state-machines]], [[request-flow]], [[verdict-and-evidence]], [[extension]], [[adr-0001-rating-only-verdict]]
+  and [[adr-0011-ai-image-check]] updated.
+
+## [2026-12-19] update | same-claim check
+
+- [[adr-0012-same-claim-check]] added. [[known-defects]], [[state-machines]] and [[verdict-and-evidence]] updated.
+
+## [2026-12-19] update | review findings on PR 11
+
+- Caching, 403 links, unsure image checks and the empty image build fixed. Verdict rules corrected in
+  [[state-machines]], [[adr-0001-rating-only-verdict]] and [[adr-0011-ai-image-check]]; live results without
+  a saved record marked unverified there, in [[adr-0012-same-claim-check]] and in the final report.
+
+## [2026-12-19] update | second review of PR 11
+
+- Groq's text is dropped with its "edited" answer; AI image links are checked by the index build.
+  [[adr-0011-ai-image-check]], [[verdict-and-evidence]], [[evidence-index]] and the final report corrected.

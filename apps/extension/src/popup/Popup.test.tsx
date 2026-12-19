@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EvidenceItem } from "../components/EvidenceItem";
 import { HeatmapOverlay } from "../components/HeatmapOverlay";
 import i18n from "../i18n";
 import { MOCK_MISLEADING_RESPONSE } from "../lib/mock";
@@ -39,7 +40,15 @@ describe("Popup Phase 8 full UI", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Submit feedback"));
-    expect(screen.getByText("Feedback queued for review. Thank you.")).toBeInTheDocument();
+    const toast = screen.getByText("Feedback queued for review. Thank you.");
+    expect(toast).toHaveClass("pointer-events-none"); // it must not take a click meant for Cancel
+  });
+
+  it("shows a source without a made-up match percentage or an unknown date", () => {
+    const item = { ...MOCK_MISLEADING_RESPONSE.evidence[0], publisher: "BOOM", date: "unknown" };
+    const { container } = render(<EvidenceItem item={item} />);
+    expect(screen.getByText("BOOM")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/%|unknown/);
   });
 
   it("loads uncertain demo preset with notice and switches UI language to Marathi", () => {
@@ -146,5 +155,231 @@ describe("Popup Phase 8 full UI", () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     const body = fetchSpy.mock.calls[0]?.[1]?.body as FormData;
     expect(JSON.parse(String(body.get("meta"))).claimed_date).toBe("2026-12-15");
+  });
+
+  describe("while a check is running", () => {
+    let finish: () => void;
+
+    beforeEach(() => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(
+        (_url, init) =>
+          new Promise((resolve, reject) => {
+            finish = () => resolve(new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE)));
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError"))
+            );
+          })
+      );
+      render(<Popup />);
+      fireEvent.change(screen.getByLabelText("Post caption or claim"), {
+        target: { value: "Flood in Pune today" },
+      });
+      fireEvent.click(screen.getByText("Verify post"));
+    });
+
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+    it("returns to the empty view on cancel, not to an error", async () => {
+      fireEvent.click(screen.getByText("Cancel"));
+      await settle();
+      expect(screen.getByText("Ready to verify")).toBeInTheDocument();
+      expect(screen.queryByText("Preview mock result")).not.toBeInTheDocument();
+    });
+
+    it("keeps a demo preset chosen meanwhile", async () => {
+      fireEvent.click(screen.getByText("Demo: Uncertain"));
+      finish();
+      await settle();
+      expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
+    });
+  });
+
+  it("does not carry a feedback note over to the next result", () => {
+    render(<Popup />);
+    fireEvent.click(screen.getByText("Demo: Misleading (MR)"));
+    fireEvent.click(screen.getByText("Report wrong result"));
+    const note = () => within(screen.getByRole("dialog")).getByRole("textbox");
+    fireEvent.change(note(), { target: { value: "about the first post" } });
+    fireEvent.click(screen.getByText("Submit feedback"));
+
+    fireEvent.click(screen.getByText("Demo: Uncertain"));
+    fireEvent.click(screen.getByText("Report wrong result"));
+    expect(note()).toHaveValue("");
+  });
+
+  describe("after reading a page", () => {
+    const PAGE = {
+      text: "Page news about Pune",
+      imageUrls: ["https://news.example/a.jpg"],
+      meta: { source_url: "https://news.example/a", claimed_date: "2020-01-01", platform: "web" },
+    };
+    const input = () => screen.getByLabelText("Post caption or claim");
+    const type = (value: string) => fireEvent.change(input(), { target: { value } });
+    let page = PAGE;
+    let sent: FormData[] = [];
+    let answer: () => Promise<Response>;
+
+    beforeEach(async () => {
+      page = { ...PAGE, text: "Short page text" }; // under 20 characters: no check on open
+      sent = [];
+      answer = async () => new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE));
+      const chromeMock = {
+        runtime: {},
+        tabs: {
+          query: (_q: unknown, cb: (tabs: unknown[]) => void) =>
+            cb([{ id: 7, url: "https://news.example/a" }]),
+          sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) => cb(page),
+        },
+      };
+      Object.defineProperty(globalThis, "chrome", { value: chromeMock, configurable: true });
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+        if (init?.method !== "POST") throw new TypeError("CORS blocked in browser");
+        sent.push(init.body as FormData);
+        return answer();
+      });
+      render(<Popup />);
+      await waitFor(() => expect(input()).toHaveValue("Short page text"));
+      await act(async () => undefined);
+    });
+
+    const check = async () => {
+      fireEvent.click(screen.getByText("Verify post"));
+      await waitFor(() => expect(sent).toHaveLength(1));
+      const meta = JSON.parse(String(sent[0].get("meta")));
+      return { meta, image: sent[0].get("image_url") };
+    };
+
+    it("keeps the page's details while its text is only shortened", async () => {
+      type("page text");
+      const { meta, image } = await check();
+      expect(meta.source_url).toBe("https://news.example/a");
+      expect(image).toBe("https://news.example/a.jpg");
+    });
+
+    it.each([
+      ["new text", () => type("My own rumour about vaccines")],
+      ["a demo", () => fireEvent.click(screen.getByText("Demo: Uncertain"))],
+    ])("drops the page's link, date and image for %s", async (_name, change) => {
+      change();
+      const { meta, image } = await check();
+      expect(meta).toEqual({ platform: "manual", ui_lang: "en" });
+      expect(image).toBeNull();
+    });
+
+    it("shows the page read last, whichever read finishes first", async () => {
+      const finish: Array<(post: unknown) => void> = [];
+      const tabs = (globalThis as unknown as { chrome: { tabs: Record<string, unknown> } }).chrome.tabs;
+      tabs.sendMessage = (_id: number, _msg: unknown, cb: (post: unknown) => void) =>
+        void finish.push(cb);
+      fireEvent.click(screen.getByText("Read page post"));
+      fireEvent.click(screen.getByText("Read page post"));
+      await waitFor(() => expect(finish).toHaveLength(2));
+      await act(async () => finish[0]({ ...PAGE, text: "First page" }));
+      await act(async () => finish[1]({ ...PAGE, text: "Second page" }));
+      expect(input()).toHaveValue("Second page");
+    });
+
+    it("keeps a date the user typed", async () => {
+      fireEvent.change(screen.getByLabelText("Post date (optional)"), {
+        target: { value: "2026-12-15" },
+      });
+      type("My own rumour about vaccines");
+      expect((await check()).meta.claimed_date).toBe("2026-12-15");
+    });
+
+    it("removes the old verdict when the text, date or image changes", async () => {
+      const changes = [
+        () => type("My own rumour about vaccines"),
+        () =>
+          fireEvent.change(screen.getByLabelText("Post date (optional)"), {
+            target: { value: "2026-12-15" },
+          }),
+      ];
+      for (const change of changes) {
+        fireEvent.click(screen.getByText("Verify post"));
+        await screen.findByRole("meter");
+        change();
+        expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+      }
+      fireEvent.click(screen.getByText("Read page post"));
+      await act(async () => undefined);
+      fireEvent.click(screen.getByText("Verify post"));
+      await screen.findByRole("meter");
+      fireEvent.click(screen.getByLabelText("Remove attached image"));
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    });
+
+    it("does not show a running check's verdict under a newly read page", async () => {
+      let finish: (r: Response) => void = () => undefined;
+      answer = () => new Promise((resolve) => (finish = resolve));
+      await check();
+      page = { ...PAGE, text: "Second post text" };
+      fireEvent.click(screen.getByText("Read page post"));
+      await act(async () => undefined);
+      await act(async () => finish(new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE))));
+      expect(input()).toHaveValue("Second post text");
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    });
+  });
+
+  it("lets a newer page read win while the first one still loads its image", async () => {
+    const page = (text: string) => ({ text, imageUrls: ["https://n.example/a.jpg"], meta: {} });
+    const reads: Array<(post: unknown) => void> = [];
+    const chromeMock = {
+      runtime: {},
+      tabs: {
+        query: (_q: unknown, cb: (tabs: unknown[]) => void) =>
+          cb([{ id: 7, url: "https://n.example/a" }]),
+        sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) =>
+          void reads.push(cb),
+      },
+    };
+    Object.defineProperty(globalThis, "chrome", { value: chromeMock, configurable: true });
+    const images: Array<(error: Error) => void> = [];
+    const checked: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) => {
+      if (init?.method !== "POST") return new Promise((_ok, fail) => void images.push(fail));
+      checked.push(String((init.body as FormData).get("text")));
+      return Promise.resolve(new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE)));
+    });
+    render(<Popup />); // reads the page by itself
+    await waitFor(() => expect(reads).toHaveLength(1));
+    await act(async () => reads[0](page("First page about a flood in Pune")));
+    expect(images).toHaveLength(1);
+
+    fireEvent.click(screen.getByText("Read page post"));
+    await waitFor(() => expect(reads).toHaveLength(2));
+    await act(async () => images[0](new TypeError("CORS")));
+    await act(async () => reads[1](page("Second page about a fire in Delhi")));
+    expect(screen.getByLabelText("Post caption or claim")).toHaveValue(
+      "Second page about a fire in Delhi"
+    );
+    expect(checked).toEqual([]);
+  });
+
+  it("drops a page read that finishes after the user started their own check", async () => {
+    let reply: (post: unknown) => void = () => undefined;
+    const chromeMock = {
+      runtime: {},
+      tabs: {
+        query: (_q: unknown, cb: (tabs: unknown[]) => void) =>
+          cb([{ id: 7, url: "https://news.example/a" }]),
+        sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) => {
+          reply = cb;
+        },
+      },
+    };
+    Object.defineProperty(globalThis, "chrome", { value: chromeMock, configurable: true });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE)));
+    render(<Popup />);
+    await act(async () => undefined);
+    const input = screen.getByLabelText("Post caption or claim");
+    fireEvent.change(input, { target: { value: "My own claim about Pune" } });
+    fireEvent.click(screen.getByText("Verify post"));
+    await act(async () => reply({ text: "Text from the page, long enough", imageUrls: [], meta: {} }));
+    expect(input).toHaveValue("My own claim about Pune");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

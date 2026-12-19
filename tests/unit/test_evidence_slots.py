@@ -40,7 +40,7 @@ async def _gather(
         skip_link_http_check=True,
     )
     request = SimpleNamespace(app=SimpleNamespace(state=state))
-    items, _ = await _gather_evidence(request=request, claims=[CLAIM], lang="en", text=CLAIM)
+    items, _, _ = await _gather_evidence(request=request, claims=[CLAIM], lang="en", text=CLAIM)
     return items
 
 

@@ -2,7 +2,7 @@
 title: Evidence index (FactDrill corpus and fact-checked images)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: retrieval/factdrill.py
   - code: retrieval/build_index.py
@@ -52,10 +52,13 @@ design, used by the smoke tests.
 
 `python -m retrieval.image_index` hashes the FactDrill images downloaded by
 `ml.consistency.factdrill_pairs` ([[consistency-branch]]) into `image_hashes.jsonl`: dHash,
-fact-check link, publisher and date (158 entries). `LocalPHashBackend` matches within 8 bits
+fact-check link, publisher and date (158 entries). Four viral AI images are added from
+`retrieval/ai_images.jsonl` ([[adr-0011-ai-image-check]]). Without the FactDrill images the build stops and keeps the old file.
+`LocalPHashBackend` matches within 8 bits
 (`apps/api/evidence/reverse_image.py`); a match older than the claimed date flags a stale image.
 
-> ⚠️ Only links on the evidence allowlist are indexed (`retrieval/image_index.py`): FactDrill's
+> ⚠️ Only links on the evidence allowlist are indexed, for FactDrill and AI images
+> (`retrieval/image_index.py`). FactDrill's
 > `factchecker_modified` sheet keeps the claimant's own post in `link`, and the extension opens
 > the stored link when a user clicks the earlier image.
 

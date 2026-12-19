@@ -22,6 +22,7 @@ class EvidenceCandidate:
     similarity: float
     source_type: str = "corpus"
     verdict_hint: str | None = None
+    link_blocked: bool = False  # its page answered 403: shown only if its rating is used (ADR-0004)
 
 
 class LocalCorpusRetriever:

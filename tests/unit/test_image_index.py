@@ -11,6 +11,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from apps.api.evidence.reverse_image import LocalPHashBackend, is_low_information
+from retrieval import image_index
 from retrieval.image_index import index_entry, write_index
 
 URL = "https://www.boomlive.in/img/flood.jpg"
@@ -104,3 +105,22 @@ def test_two_builds_do_not_share_a_temporary_file(
     write_index([{"dhash": "f0f0f0f0f0f0f0f0"}], out)
     write_index([{"dhash": "0f0f0f0f0f0f0f0f"}], out)
     assert len(set(used)) == 2 and not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_build_without_factdrill_images_keeps_the_old_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "image_hashes.jsonl"
+    out.write_text("old", "utf-8")
+    monkeypatch.setattr(image_index, "FACTDRILL", tmp_path)
+    monkeypatch.setattr(image_index, "OUT", out)
+    with pytest.raises(SystemExit):
+        image_index.main()
+    assert out.read_text("utf-8") == "old"
+
+
+def test_ai_entries_need_an_allowlisted_link(tmp_path: Path) -> None:
+    good, bad = {"url": "https://www.snopes.com/x"}, {"url": "https://evil.example/x"}
+    path = tmp_path / "ai.jsonl"
+    path.write_text(f"{json.dumps(good)}\n\n{json.dumps(bad)}\n", "utf-8")
+    assert image_index.ai_entries(path) == [good]

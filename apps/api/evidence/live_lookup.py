@@ -109,6 +109,10 @@ def build_search_keywords(text: str, max_terms: int = 6) -> str:
     return " ".join(selected) if selected else " ".join(text.split())[:120]
 
 
+class FactCheckUnavailableError(Exception):
+    """A fact-check search failed, so finding nothing does not mean there is nothing."""
+
+
 async def lookup_google_factcheck(
     query: str,
     *,
@@ -123,16 +127,23 @@ async def lookup_google_factcheck(
     """Query Google Fact Check Tools API and return allowlisted EvidenceCandidates.
 
     Up to six searches run one after another; no new one starts after `budget` seconds.
+
+    Raises:
+        FactCheckUnavailableError: there is no API key, or nothing was found and at least one
+            search failed.
     """
     key = api_key if api_key is not None else os.getenv("GOOGLE_FACTCHECK_API_KEY", "").strip()
-    if not key or not query.strip():
+    if not query.strip():
         return []
+    if not key:
+        raise FactCheckUnavailableError("GOOGLE_FACTCHECK_API_KEY is not set")
 
     # Google's search is literal: a whole post often finds nothing while a few keywords do.
     terms = [query[:200], build_search_keywords(query, 6), build_search_keywords(query, 3)]
     tried: set[tuple[str, str | None]] = set()
     deadline = time.monotonic() + budget
     domains = allowlist if allowlist is not None else get_allowlisted_domains()
+    failed = False
     try:
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
             for term in terms:
@@ -140,7 +151,7 @@ async def lookup_google_factcheck(
                     if (term, language) in tried or not term.strip():
                         continue
                     if time.monotonic() > deadline:
-                        return []
+                        break
                     tried.add((term, language))
                     params: dict[str, str | int] = {
                         "query": term,
@@ -151,14 +162,19 @@ async def lookup_google_factcheck(
                         params["languageCode"] = language
                     try:
                         resp = await client.get(GOOGLE_FACTCHECK_ENDPOINT, params=params)
-                        payload = resp.json() if resp.status_code == 200 else {}
+                        payload = resp.json() if resp.status_code == 200 else None
                     except (httpx.HTTPError, ValueError):
+                        payload = None
+                    if payload is None:
+                        failed = True
                         continue  # one failed search should not end the others
                     found = _factcheck_candidates(payload, domains)
                     if found:  # stop at the first search with an allowlisted fact-check
                         return _drop_loose_ratings(query, found)
     except (httpx.HTTPError, ValueError):
-        return []
+        failed = True
+    if failed:
+        raise FactCheckUnavailableError("a search failed")
     return []
 
 
@@ -198,7 +214,7 @@ def _factcheck_candidates(payload: Any, domains: set[str]) -> list[EvidenceCandi
                 or "FactCheck"
             )
             title = str(review.get("title") or claim_text or publisher).strip()
-            date = str(review.get("reviewDate") or "1970-01-01")[:10]
+            date = str(review.get("reviewDate") or "unknown")[:10]
             rating = str(review.get("textualRating", "")).strip() or None
             candidates.append(
                 EvidenceCandidate(
@@ -226,11 +242,11 @@ def build_boolean_news_query(text: str, max_terms: int = 5) -> str:
 
 def _parse_rss_date(raw_date: str | None) -> str:
     if not raw_date:
-        return "1970-01-01"
+        return "unknown"
     try:
         return parsedate_to_datetime(raw_date).date().isoformat()
     except (TypeError, ValueError):
-        return raw_date[:10] if len(raw_date) >= 10 else "1970-01-01"
+        return raw_date[:10] if len(raw_date) >= 10 else "unknown"
 
 
 async def _fetch_rss_entries(
@@ -378,7 +394,7 @@ async def lookup_allowlisted_news(
         if not title:
             continue
         publisher = str(art.get("source", {}).get("name") or urlparse(clean_url).hostname or "News")
-        date = str(art.get("publishedAt") or "1970-01-01")[:10]
+        date = str(art.get("publishedAt") or "unknown")[:10]
         desc = str(art.get("description") or title).strip()
         candidates.append(
             EvidenceCandidate(

@@ -174,7 +174,7 @@ All keys server-side via env. Every call has a timeout, retry with backoff, and 
 
 ## 7. Deployment
 
-- **Dev:** `docker compose up` (api + postgres); extension loaded unpacked.
+- **Dev:** `docker compose -f docker/docker-compose.yml up` (api + postgres, without models); extension loaded unpacked.
 - **Demo/prod:** API container on Render / Railway / Cloud Run (CPU) or HF Spaces with GPU for demo day; Postgres managed (Neon/Supabase free tier) or SQLite volume for demo.
 - **Extension:** zipped build uploaded as release artifact; Chrome Web Store submission optional.
 - **Config:** env vars via platform secrets; `config/*.yaml` baked into the image.

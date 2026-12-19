@@ -73,7 +73,7 @@ highlighted words (the word model is marked experimental and does not change the
 5. Expected: about 28, Likely misleading, with the reason "the attached photo appeared online before
    the claimed date" and the 2019 BOOM link under **Why**.
 
-Only images in the local index (158 FactDrill fact-check images: the line count of
+Only images in the local index (158 FactDrill fact-check images and 4 viral AI images: the line count of
 `retrieval/index/image_hashes.jsonl`, as printed by `python -m retrieval.image_index`) are
 recognised this way. This demo
 uses the indexed file itself; resized or recompressed copies still match, cropped ones (5%) do not.

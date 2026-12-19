@@ -109,6 +109,7 @@ cd apps/extension
 npm run dev                # vite dev build with HMR
 npm run build              # outputs dist/ — load unpacked in chrome://extensions
 npm run lint && npm run typecheck && npm test
+cd ../..                   # the commands below run from the repository root
 
 # ML
 make data-sample           # download/prepare tiny sample sets for smoke tests
@@ -120,7 +121,7 @@ make eval                  # runs all evaluations → docs/results/*.json + tabl
 make index                 # rebuilds from retrieval/index/corpus.jsonl; refuses to overwrite a model index
 
 # Whole stack
-docker compose up --build
+docker compose -f docker/docker-compose.yml up --build   # smoke test only: no models or keys
 ```
 
 ## 8. Boundaries

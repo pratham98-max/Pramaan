@@ -53,6 +53,66 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "ছবি ফরেনসিক পরীক্ষায় সম্ভাব্য সম্পাদনার সংকেত পাওয়া গেছে।",
         },
     ),
+    "AI_IMAGE": ReasonTemplate(
+        code="AI_IMAGE",
+        icon="image",
+        messages={
+            "en": "This image is likely AI-generated.",
+            "mr": "हा फोटो बहुधा AI ने तयार केलेला आहे.",
+            "hi": "यह तस्वीर संभवतः AI से बनाई गई है।",
+            "ta": "இந்தப் படம் AI மூலம் உருவாக்கப்பட்டதாக இருக்கலாம்.",
+            "bn": "এই ছবিটি সম্ভবত AI দিয়ে তৈরি।",
+        },
+    ),
+    "REAL_NEWS_FAKE_IMAGE": ReasonTemplate(
+        code="REAL_NEWS_FAKE_IMAGE",
+        icon="mismatch",
+        messages={
+            "en": "The news is supported, but this image looks AI-generated or edited.",
+            "mr": "बातमीला स्रोतांचा आधार आहे, पण हा फोटो AI ने बनवलेला किंवा संपादित वाटतो.",
+            "hi": "खबर की पुष्टि स्रोतों से होती है, लेकिन यह तस्वीर AI से बनी या संपादित लगती है।",
+            "ta": "செய்திக்கு ஆதாரம் உள்ளது, ஆனால் படம் AI உருவாக்கியது அல்லது திருத்தப்பட்டது போல் உள்ளது.",
+            "bn": "খবরটির সমর্থন আছে, কিন্তু ছবিটি AI দিয়ে তৈরি বা সম্পাদিত মনে হচ্ছে।",
+        },
+    ),
+    "NO_AI_SIGNS": ReasonTemplate(
+        code="NO_AI_SIGNS",
+        icon="image",
+        messages={
+            "en": "No clear signs of AI were found, but this does not prove the photo is real. "
+            "Realistic AI images are often missed.",
+            "mr": "AI ची स्पष्ट चिन्हे आढळली नाहीत, पण यामुळे फोटो खरा असल्याचे सिद्ध होत नाही. "
+            "खऱ्यासारख्या AI प्रतिमा अनेकदा ओळखल्या जात नाहीत.",
+            "hi": "AI के साफ़ संकेत नहीं मिले, लेकिन इससे यह साबित नहीं होता कि फ़ोटो असली है। "
+            "असली जैसी AI तस्वीरें अक्सर पकड़ में नहीं आतीं।",
+            "ta": "AI-இன் தெளிவான அறிகுறிகள் இல்லை, ஆனால் படம் உண்மையானது என்று இது நிரூபிக்காது. "
+            "உண்மை போன்ற AI படங்கள் அடிக்கடி தவறவிடப்படும்.",
+            "bn": "AI-এর স্পষ্ট চিহ্ন মেলেনি, তবে এতে ছবিটি আসল প্রমাণ হয় না। "
+            "আসলের মতো AI ছবি প্রায়ই ধরা পড়ে না।",
+        },
+    ),
+    "AI_CHECK_UNCLEAR": ReasonTemplate(
+        code="AI_CHECK_UNCLEAR",
+        icon="image",
+        messages={
+            "en": "The AI check could not tell whether this image is AI-generated or edited.",
+            "mr": "हा फोटो AI ने बनवलेला किंवा संपादित आहे का, हे AI तपासणी सांगू शकली नाही.",
+            "hi": "AI जांच यह नहीं बता सकी कि यह तस्वीर AI से बनी या संपादित है या नहीं।",
+            "ta": "இந்தப் படம் AI உருவாக்கியதா அல்லது திருத்தப்பட்டதா என்பதை AI சோதனையால் கூற முடியவில்லை.",
+            "bn": "ছবিটি AI দিয়ে তৈরি বা সম্পাদিত কি না, তা AI যাচাই বলতে পারেনি।",
+        },
+    ),
+    "AI_CHECK_UNAVAILABLE": ReasonTemplate(
+        code="AI_CHECK_UNAVAILABLE",
+        icon="source",
+        messages={
+            "en": "The AI check did not respond, so this result is incomplete. Try again.",
+            "mr": "AI तपासणीने प्रतिसाद दिला नाही, त्यामुळे हा निकाल अपूर्ण आहे. पुन्हा प्रयत्न करा.",
+            "hi": "AI जांच ने जवाब नहीं दिया, इसलिए यह परिणाम अधूरा है। फिर से कोशिश करें।",
+            "ta": "AI சோதனை பதிலளிக்கவில்லை, எனவே இந்த முடிவு முழுமையற்றது. மீண்டும் முயலவும்.",
+            "bn": "AI যাচাই সাড়া দেয়নি, তাই এই ফলাফল অসম্পূর্ণ। আবার চেষ্টা করুন।",
+        },
+    ),
     "CONTRADICTING_SOURCES": ReasonTemplate(
         code="CONTRADICTING_SOURCES",
         icon="mismatch",

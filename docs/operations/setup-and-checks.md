@@ -2,7 +2,7 @@
 title: Setup, checks and CI
 type: operation
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: Makefile
   - code: .github/workflows/ci.yml
@@ -13,7 +13,7 @@ sources:
   - code: scripts/export_openapi.py
   - code: scripts/package_extension.py
   - code: pyproject.toml
-verified_at: a5f3a3d
+verified_at: 2bb8008
 ---
 
 # Setup, checks and CI
@@ -54,5 +54,6 @@ Python 3.11 and Node 20. `make setup` creates `.venv`, installs `requirements-de
 Docker: `docker compose -f docker/docker-compose.yml up` starts the API and PostgreSQL 16.
 
 > ⚠️ The compose file loads `.env.example`, so it runs with the development admin token and salt
-> and no API keys ([[storage-and-security]]). Point `env_file` at a real `.env` before using it for
+> and no API keys ([[storage-and-security]]). The image also has no torch or models,
+> so it cannot give a real verdict ([[known-defects]], D12). Point `env_file` at a real `.env` before using it for
 > anything but a smoke test.

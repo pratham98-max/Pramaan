@@ -10,6 +10,7 @@ repository. The rules are in [`CLAUDE.md`](CLAUDE.md).
 - **New to the project:** [[request-flow]] -> [[verdict-and-evidence]] -> [[api]]
 - **Giving the demo:** [[demo]] -> [[setup-and-checks]]
 - **Changing how a verdict is decided:** [[verdict-and-evidence]], then every ADR it links
+- **Fixing bugs:** [[known-defects]] -> [[state-machines]]
 - **Retraining or re-measuring:** [[evaluation]], then the branch page, then `docs/artifacts.md`
 - **Writing the report:** [[development-history]] and the decisions below
 
@@ -22,6 +23,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 ## architecture
 
 - [[request-flow]] -- one verification from startup to response, and what `/health` does not tell you
+- [[state-machines]] -- the 20 implicit state machines in the API and popup, and their gaps
 
 ## subsystems
 
@@ -47,6 +49,9 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[adr-0008-gradcam-not-localisation]] -- the heatmap does not show the edit
 - [[adr-0009-factdrill-evidence-corpus]] -- FactDrill with e5 as stored evidence
 - [[adr-0010-non-atomic-index-rebuild]] -- the index rebuild is not atomic (accepted risk)
+- [[adr-0011-ai-image-check]] -- image and news are judged separately; Gemini checks for AI images
+- [[adr-0012-same-claim-check]] -- Gemini says which fact-checks are about the post's claim
+- [[known-defects]] -- open bugs found in the audit of 2026-12-19; read before a demo or a release
 
 ## reference
 

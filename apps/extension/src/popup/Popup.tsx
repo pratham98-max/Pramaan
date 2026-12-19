@@ -107,6 +107,8 @@ export function Popup() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const readRef = useRef(0); // counts page reads, so only the newest one is shown
+  const pageRef = useRef<ExtractedPost | null>(null); // the page the text came from, if any
   const feedbackTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -127,12 +129,49 @@ export function Popup() {
   }, [imagePreviewUrl]);
 
   const handleSelectImage = (file: File | null) => {
-    if (imagePreviewUrl) {
-      URL.revokeObjectURL(imagePreviewUrl);
-    }
+    discardResult();
     setImageFile(file);
     setImagePreviewUrl(file ? URL.createObjectURL(file) : null);
     setExtractedImageUrl(null);
+  };
+
+  // Replaces the current request, so a slower one can see it is no longer wanted.
+  const startNewRequest = () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    return controller;
+  };
+
+  // A verdict belongs to the exact post it was made for, so any change to the post removes it.
+  const discardResult = () => {
+    setResult(null);
+    setViewState("empty");
+    return startNewRequest();
+  };
+
+  // Forgets the read page's link, author, date and image, but not what the user added.
+  const leavePage = () => {
+    const page = pageRef.current;
+    if (!page) return;
+    pageRef.current = null;
+    setPostMeta(({ claimed_date }) => ({
+      platform: "manual",
+      claimed_date: claimed_date === page.meta.claimed_date ? undefined : claimed_date,
+    }));
+    if (extractedImageUrl) {
+      setImageFile(null);
+      setImagePreviewUrl(null);
+      setExtractedImageUrl(null);
+    }
+  };
+
+  const handleTextChange = (value: string) => {
+    discardResult();
+    setPostText(value);
+    // Shortening the page's text is still that page; anything else is the user's own post.
+    const rest = value.trim();
+    if (!rest || !pageRef.current?.text.includes(rest)) leavePage();
   };
 
   const runVerification = async (
@@ -144,9 +183,7 @@ export function Popup() {
     const candidate = (overrideText ?? postText).trim();
     if (!candidate) return;
 
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const controller = startNewRequest();
 
     setViewState("loading");
     setActiveTab("result");
@@ -165,9 +202,11 @@ export function Popup() {
         meta: { ...metaToSend, ui_lang: uiLang },
         signal: controller.signal,
       });
+      if (abortRef.current !== controller) return;
       setResult(response);
       setViewState("result");
     } catch (err) {
+      if (abortRef.current !== controller) return;
       if (err instanceof ApiError) {
         setErrorKind(err.kind);
       } else {
@@ -184,6 +223,9 @@ export function Popup() {
       }
       return;
     }
+    // Not startNewRequest(): a page that cannot be read must not stop a running check.
+    const requestAtStart = abortRef.current;
+    const read = ++readRef.current;
     const tabs = await new Promise<chrome.tabs.Tab[]>((resolve) => {
       chrome.tabs.query({ active: true, currentWindow: true }, (found) => resolve(found ?? []));
     });
@@ -201,6 +243,7 @@ export function Popup() {
     }
 
     const resp = await extractFromActiveTab(tabId);
+    if (readRef.current !== read || abortRef.current !== requestAtStart) return;
     if (!resp?.text?.trim()) {
       if (!autoVerify) {
         setToastMsg(t("extract.unavailableToast"));
@@ -208,11 +251,10 @@ export function Popup() {
       return;
     }
 
+    const request = discardResult();
+    pageRef.current = resp;
     setPostText(resp.text);
     setPostMeta(resp.meta);
-    if (imagePreviewUrl) {
-      URL.revokeObjectURL(imagePreviewUrl);
-    }
     setImageFile(null);
     setImagePreviewUrl(null);
 
@@ -221,6 +263,7 @@ export function Popup() {
     if (primaryImageUrl) {
       setExtractedImageUrl(primaryImageUrl);
       loadedFile = await tryLoadImageFromUrl(primaryImageUrl);
+      if (readRef.current !== read || abortRef.current !== request) return;
       if (loadedFile) {
         setImageFile(loadedFile);
         setImagePreviewUrl(URL.createObjectURL(loadedFile));
@@ -248,11 +291,17 @@ export function Popup() {
   };
 
   const handleCancel = () => {
-    abortRef.current?.abort();
+    startNewRequest();
     setViewState(result ? "result" : "empty");
   };
 
   const handleLoadPreset = (preset: DemoPreset) => {
+    startNewRequest();
+    pageRef.current = null;
+    setPostMeta({ platform: "manual" });
+    setImageFile(null);
+    setImagePreviewUrl(null);
+    setExtractedImageUrl(null);
     setPostText(preset.sampleText);
     setResult(preset.response);
     setActiveTab("result");
@@ -370,7 +419,7 @@ export function Popup() {
             rows={3}
             maxLength={5000}
             value={postText}
-            onChange={(e) => setPostText(e.target.value)}
+            onChange={(e) => handleTextChange(e.target.value)}
             placeholder={t("input.placeholder")}
             style={{
               backgroundColor: "var(--color-bg)",
@@ -387,9 +436,10 @@ export function Popup() {
             <input
               type="date"
               value={(postMeta.claimed_date ?? "").slice(0, 10)}
-              onChange={(e) =>
-                setPostMeta((prev) => ({ ...prev, claimed_date: e.target.value || undefined }))
-              }
+              onChange={(e) => {
+                discardResult();
+                setPostMeta((prev) => ({ ...prev, claimed_date: e.target.value || undefined }));
+              }}
               style={{
                 backgroundColor: "var(--color-bg)",
                 color: "var(--color-text)",
@@ -597,6 +647,7 @@ export function Popup() {
       </footer>
 
       <FeedbackSheet
+        key={result?.verification_id}
         open={feedbackOpen}
         submitting={feedbackSubmitting}
         onClose={handleCloseFeedback}

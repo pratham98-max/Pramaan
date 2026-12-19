@@ -60,7 +60,6 @@
   "stance.contradicts": "மறுக்கிறது",
   "stance.related": "தொடர்புடையது",
   "stance.unrelated": "தொடர்பற்றது",
-  "similarity": "{{pct}}% பொருத்தம்",
   "meta.detectedLang": "மொழி: {{lang}}",
   "meta.latency": "{{ms}} ms",
   "input.readPageBtn": "பக்கப் பதிவைப் படி",

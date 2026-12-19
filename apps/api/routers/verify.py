@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import logging
 import time
 import uuid
+from dataclasses import replace
 from io import BytesIO
 from typing import Annotated, Any
 from urllib.parse import urljoin
@@ -39,7 +42,7 @@ from apps.api.evidence.stance import post_negates
 from apps.api.explain.reasons import build_reasons
 from apps.api.explain.text_shap import explain_text_shap
 from apps.api.fusion.early import combine_branch_results
-from apps.api.llm.mm_verifier import verify_with_mm_llm
+from apps.api.llm.mm_verifier import mm_llm_enabled, verify_with_mm_llm
 from apps.api.schemas.verify import (
     BranchesOutput,
     BranchScore,
@@ -51,6 +54,8 @@ from apps.api.schemas.verify import (
     VerifyResponse,
 )
 from ml.image.ela import compute_dhash
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["verify"])
 
@@ -66,6 +71,8 @@ def _to_branch_score(res: BranchResult) -> BranchScore:
 
 def _safe_branch_result(raw: Any, label: str) -> BranchResult:
     if isinstance(raw, BaseException):
+        # The type only: an error message can quote the post.
+        logger.warning("%s check crashed: %s", label, type(raw).__name__)
         return BranchResult(score=0.5, status="unavailable", summary=f"{label} check unavailable")
     if isinstance(raw, BranchResult):
         return raw
@@ -78,7 +85,8 @@ async def _gather_evidence(
     claims: list[str],
     lang: SupportedLang,
     text: str,
-) -> tuple[list[EvidenceItem], list[EvidenceCandidate]]:
+) -> tuple[list[EvidenceItem], list[EvidenceCandidate], bool]:
+    """Return the shown evidence, its candidates, and whether every search for ratings completed."""
     query = claims[0] if claims else text[:200]
     retriever = getattr(request.app.state, "retriever", None)
     stance_clf = getattr(request.app.state, "stance_classifier", None)
@@ -105,6 +113,12 @@ async def _gather_evidence(
     ev_batches: tuple[Any, ...] = await asyncio.gather(
         local_task, fc_task, news_task, rss_task, return_exceptions=True
     )
+    # Only a fact-checker's rating moves the verdict, so only a lost rating makes it incomplete.
+    # Ratings come from our index and from Google.
+    complete = not any(isinstance(batch, BaseException) for batch in ev_batches[:2])
+    for name, batch in zip(("index", "fact-check", "news", "RSS"), ev_batches, strict=True):
+        if isinstance(batch, BaseException):
+            logger.warning("%s search failed: %s", name, type(batch).__name__)
     min_similarity = getattr(retriever, "min_similarity", 0.50)
     candidates: list[EvidenceCandidate] = []
     for batch in ev_batches:
@@ -122,7 +136,7 @@ async def _gather_evidence(
     live.sort(key=lambda c: not is_rated_factcheck(c))  # stable: the 5-item cut keeps ratings
     deduped = live + [c for c in ranked if c.source_type == "corpus"]
     if not deduped:
-        return [], []
+        return [], [], complete
 
     blocked: set[int] = set()
     if skip_link_http:
@@ -143,6 +157,17 @@ async def _gather_evidence(
             ],
             return_exceptions=True,
         )
+        if any(
+            is_rated_factcheck(cand)
+            and (
+                isinstance(chk, BaseException)
+                or chk.status_code is None
+                or chk.status_code == 429
+                or chk.status_code >= 500
+            )
+            for cand, chk in zip(deduped, checks, strict=True)
+        ):
+            complete = False  # a rating was found, but its page could not be checked just now
         valid_candidates = [
             cand
             for cand, chk in zip(deduped, checks, strict=True)
@@ -187,7 +212,7 @@ async def _gather_evidence(
         if id(cand) in blocked and stance not in ("supports", "contradicts"):
             continue
         corpus_kept += cand.source_type == "corpus"
-        retained.append(cand)
+        retained.append(replace(cand, link_blocked=id(cand) in blocked))
         items.append(
             EvidenceItem(
                 title=cand.title,
@@ -198,7 +223,7 @@ async def _gather_evidence(
                 similarity=cand.similarity,
             )
         )
-    return items, retained
+    return items, retained, complete
 
 
 async def _gather_reverse_matches(
@@ -227,21 +252,38 @@ async def _gather_reverse_matches(
     return matches
 
 
-def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str) -> None:
+def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str) -> bool:
+    """Store the result; False when that failed."""
     session_factory = getattr(request.app.state, "db_session_factory", None)
     if session_factory is None:
-        return
-    with session_factory() as session:
-        rec = VerificationRecord(
-            id=resp.verification_id,
-            post_hash=post_hash,
-            lang=resp.detected_lang,
-            score=resp.score,
-            band=resp.band,
-            model_versions_json=json.dumps(resp.model_versions),
-        )
-        session.add(rec)
-        session.commit()
+        return True
+    try:
+        with session_factory() as session:
+            rec = VerificationRecord(
+                id=resp.verification_id,
+                post_hash=post_hash,
+                lang=resp.detected_lang,
+                score=resp.score,
+                band=resp.band,
+                model_versions_json=json.dumps(resp.model_versions),
+            )
+            session.add(rec)
+            session.commit()
+    except Exception as exc:  # the user still gets the finished result
+        logger.error("%s not saved: %s", resp.verification_id, type(exc).__name__)
+        return False
+    return True
+
+
+def _image_dhash(raw: bytes) -> str | None:
+    """dHash of an uploaded image, or None when the file cannot be decoded or is too large."""
+    try:
+        with Image.open(BytesIO(raw)) as img:
+            if img.width * img.height > (Image.MAX_IMAGE_PIXELS or 0):
+                return None
+        return compute_dhash(raw)
+    except Exception:  # Pillow raises many types on a damaged file, some not OSError
+        return None
 
 
 async def _fetch_image_from_url(
@@ -286,7 +328,7 @@ async def _fetch_image_from_url(
                     if im.format not in {"JPEG", "PNG", "WEBP"}:
                         return None
                 return raw
-    except (httpx.HTTPError, OSError, ValueError):
+    except (httpx.HTTPError, OSError, ValueError, Image.DecompressionBombError):
         return None
     return None
 
@@ -341,8 +383,13 @@ async def verify_post(
                 detail="Image exceeds maximum allowed size of 5 MB.",
             )
         if len(raw_bytes) > 0:
+            dhash = await asyncio.to_thread(_image_dhash, raw_bytes)
+            if dhash is None:
+                raise HTTPException(
+                    status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                    detail="Image is damaged or has too many pixels.",
+                )
             image_bytes = raw_bytes
-            dhash = await asyncio.to_thread(compute_dhash, raw_bytes)
     elif image_url:
         fetched = await _fetch_image_from_url(
             image_url,
@@ -351,13 +398,18 @@ async def verify_post(
             require_public_dns=getattr(request.app.state, "require_public_dns", True),
         )
         if fetched:
-            image_bytes = fetched
-            dhash = await asyncio.to_thread(compute_dhash, fetched)
+            dhash = await asyncio.to_thread(_image_dhash, fetched)
+            image_bytes = fetched if dhash else None
 
     detected_lang = detect_language(normalized_text)
     reason_lang: SupportedLang = parsed_meta.ui_lang or detected_lang
     post_hash = hash_text(normalized_text, settings.hash_salt)
-    cache_key = f"{post_hash}:{dhash or 'none'}:{reason_lang}:{parsed_meta.claimed_date or ''}"
+    # The exact bytes, not the dHash: an edited copy or other EXIF has the same dHash.
+    image_key = hashlib.sha256(image_bytes).hexdigest() if image_bytes else "none"
+    cache_key = (
+        f"{post_hash}:{image_key}:{reason_lang}:{parsed_meta.claimed_date or ''}"
+        f":{parsed_meta.source_url or ''}"
+    )
 
     verify_cache = getattr(request.app.state, "verify_cache", None)
     if verify_cache is not None:
@@ -400,15 +452,17 @@ async def verify_post(
         text_task, image_task, cons_task, meta_task, ev_task, rev_task, return_exceptions=True
     )
     text_raw, img_raw, cons_raw, meta_raw, ev_raw, rev_raw = branch_raw
+    crashed = any(isinstance(raw, BaseException) for raw in branch_raw)
 
     text_res = _safe_branch_result(text_raw, "Text")
     image_res = _safe_branch_result(img_raw, "Image")
     cons_res = _safe_branch_result(cons_raw, "Consistency")
     meta_res = _safe_branch_result(meta_raw, "Metadata")
-    if isinstance(ev_raw, tuple) and len(ev_raw) == 2:
-        evidence_items, mm_candidates = ev_raw
+    if isinstance(ev_raw, tuple):
+        evidence_items, mm_candidates, evidence_complete = ev_raw
     else:
-        evidence_items, mm_candidates = [], []
+        evidence_items, mm_candidates, evidence_complete = [], [], False
+        logger.warning("evidence search crashed: %s", type(ev_raw).__name__)
     rev_matches: list[ReverseImageMatch] = rev_raw if isinstance(rev_raw, list) else []
 
     stale_res = evaluate_stale_image(
@@ -426,6 +480,22 @@ async def verify_post(
         transport=getattr(request.app.state, "gemini_transport", None),
     )
 
+    mm_failed = mm_output is None and mm_llm_enabled()
+    mm_complete = not mm_failed
+    if mm_output is not None:
+        matched = {check.doc_id for check in mm_output.fact_checks}
+        if any(
+            item.stance in ("supports", "contradicts") and cand.doc_id not in matched
+            for item, cand in zip(evidence_items, mm_candidates, strict=True)
+        ):
+            mm_complete = False  # a rating counts, but Gemini did not say it is about this claim
+        other = mm_output.other_claim_ids
+        evidence_items = [
+            item.model_copy(update={"stance": "related"}) if cand.doc_id in other else item
+            for item, cand in zip(evidence_items, mm_candidates, strict=True)
+            if not (cand.doc_id in other and cand.link_blocked)
+        ]
+
     combined = combine_branch_results(
         text_res=text_res,
         image_res=image_res,
@@ -434,7 +504,10 @@ async def verify_post(
         evidence=evidence_items,
         stale_result=stale_res,
         mm_output=mm_output,
+        mm_failed=mm_failed,
     )
+
+    judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
 
     # Generate explanations (SHAP + Grad-CAM + localized plain-language reasons)
     predict_fn = text_res.features.get("predict_credible_fn")
@@ -445,9 +518,12 @@ async def verify_post(
     gradcam_png: str | None = None
     gradcam_alt: str | None = None
     if image_bytes is not None:
-        gcam = await asyncio.to_thread(image_branch.explain, image_bytes)
-        gradcam_png = gcam.png_base64
-        gradcam_alt = gcam.alt_text
+        try:
+            gcam = await asyncio.to_thread(image_branch.explain, image_bytes)
+            gradcam_png = gcam.png_base64
+            gradcam_alt = gcam.alt_text
+        except Exception as exc:  # the heatmap is optional; keep the result without it
+            logger.warning("heatmap not made: %s", type(exc).__name__)
 
     image_compare = (
         ImageComparison(
@@ -473,10 +549,15 @@ async def verify_post(
         image_compare=image_compare,
     )
 
+    retrieval_ok = evidence_complete or judged
     retrieval_branch_score = BranchScore(
         score=combined.retrieval_score,
-        status="ok",
-        summary=combined.retrieval_summary,
+        status="ok" if retrieval_ok else "unavailable",
+        summary=(
+            combined.retrieval_summary
+            if retrieval_ok
+            else "Fact-check search unavailable; try again"
+        ),
     )
     elapsed_ms = max(1, int((time.perf_counter_ns() - start_ns) / 1_000_000))
     ver_id = f"pramaan-{uuid.uuid4().hex[:12]}"
@@ -508,8 +589,10 @@ async def verify_post(
         is_stub=False,
     )
 
-    _persist_verification(request, response, post_hash)
-    if verify_cache is not None:
+    saved = _persist_verification(request, response, post_hash)
+    # Never cache a result made without a check that was down: the outage would last 24 hours.
+    # Nor one that was not saved: a repeat would get an id that has no record.
+    if verify_cache is not None and evidence_complete and mm_complete and not crashed and saved:
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
     if explain_cache is not None:

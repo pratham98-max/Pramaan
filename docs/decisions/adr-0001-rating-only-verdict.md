@@ -2,7 +2,7 @@
 title: "ADR-0001: Only a fact-checker's rating moves the verdict"
 type: decision
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 sources:
   - code: apps/api/evidence/stance.py
   - code: apps/api/routers/verify.py
@@ -30,7 +30,10 @@ Only a published rating can give `supports` or `contradicts`: a Google Fact Chec
 or a labelled corpus document (`_RATED_SOURCES`, `apps/api/evidence/stance.py:91`; applied at
 `apps/api/evidence/stance.py:282`). News and unrated fact-checks are shown as `related` and never
 judged. With no rating the result is "uncertain" ([[adr-0002-unrated-score-clamp]]). A stale image
-or the optional MM-LLM can still lift the evidence gate.
+or the optional MM-LLM can still lift the evidence gate when there is no rating. The MM-LLM cannot
+overrule a rating; it can only say that one is about another story. Its image check can
+still lower the result: confirmed news with an AI or edited image, or one that does not match, scores at
+most 50 ([[adr-0011-ai-image-check]]).
 
 ## Alternatives rejected
 
