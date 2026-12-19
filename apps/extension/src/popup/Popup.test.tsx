@@ -65,6 +65,18 @@ describe("Popup Phase 8 full UI", () => {
     expect(screen.getByText("मुख्य कारणे")).toBeInTheDocument();
   });
 
+  it("says where a post is sent, in every language", () => {
+    render(<Popup />);
+    const notices = ["en", "hi", "mr", "ta", "bn"].map((lang) => {
+      const select = screen.getByLabelText("Interface language");
+      fireEvent.change(select, { target: { value: lang } });
+      const notice = screen.getByText(/Google.*Groq.*NewsAPI/).textContent;
+      fireEvent.change(select, { target: { value: "en" } });
+      return notice;
+    });
+    expect(new Set(notices).size).toBe(5);
+  });
+
   it("toggles HeatmapOverlay original view", () => {
     render(
       <HeatmapOverlay

@@ -14,6 +14,7 @@
   "input.verifyBtn": "सत्यापित करें",
   "input.verifyingBtn": "जांच जारी…",
   "input.cancelBtn": "रद्द करें",
+  "input.privacyNotice": "जाँच के लिए पोस्ट का टेक्स्ट और चित्र Google, Groq और NewsAPI को भेजे जा सकते हैं। किसी पेज पर Pramaan खोलते ही जाँच शुरू हो सकती है, इसलिए इसे निजी संदेशों पर न खोलें।",
   "input.loadMockBtn": "नमूना देखें",
   "empty.title": "जांच के लिए तैयार",
   "empty.body": "पोस्ट खोलें और Verify दबाएं, या नीचे पाठ पेस्ट करें।",

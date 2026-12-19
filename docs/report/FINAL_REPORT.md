@@ -92,7 +92,7 @@ Known measurement flaws are listed in [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
 
 ## 8. Ethics, Privacy & Limitations
 
-- **Privacy**: Raw post text is never stored in `verifications` or logs; only salted SHA-256 hashes are persisted unless a user explicitly submits feedback.
+- **Privacy**: Raw post text is never stored in `verifications` or logs; only salted SHA-256 hashes are persisted unless a user explicitly submits feedback. To check a post, its claim goes to Google Fact Check and NewsAPI, and with the AI check on its text and image go to Google Gemini or Groq; the popup says so. Opening the popup on a page starts this by itself.
 - **Security**: SSRF IP blocking, 5 s external timeout, 5 MB upload limits, EXIF stripping after extraction, and server-side-only API keys.
 - **Limitations**:
   - Social platforms (X, Facebook) restrict automated scraping; dataset collection prioritizes fact-checkers and public APIs.

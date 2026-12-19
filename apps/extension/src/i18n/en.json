@@ -14,6 +14,7 @@
   "input.verifyBtn": "Verify post",
   "input.verifyingBtn": "Verifying…",
   "input.cancelBtn": "Cancel",
+  "input.privacyNotice": "The post's text and image may be sent to Google, Groq and NewsAPI to check it. This can start as soon as you open Pramaan on a page, so do not open it on private messages.",
   "input.loadMockBtn": "Load sample",
   "empty.title": "Ready to verify",
   "empty.body": "Open a post and press Verify, or paste text below.",

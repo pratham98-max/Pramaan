@@ -644,6 +644,9 @@ export function Popup() {
         >
           {viewState === "loading" ? t("input.verifyingBtn") : t("input.verifyBtn")}
         </Button>
+        <p style={{ color: "var(--color-text-muted)" }} className="m-0 mt-2 text-xs">
+          {t("input.privacyNotice")}
+        </p>
       </footer>
 
       <FeedbackSheet

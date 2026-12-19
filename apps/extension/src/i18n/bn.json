@@ -14,6 +14,7 @@
   "input.verifyBtn": "যাচাই করুন",
   "input.verifyingBtn": "যাচাই চলছে…",
   "input.cancelBtn": "বাতিল করুন",
+  "input.privacyNotice": "যাচাইয়ের জন্য পোস্টের লেখা ও ছবি Google, Groq এবং NewsAPI-তে পাঠানো হতে পারে। কোনো পেজে Pramaan খুললেই যাচাই শুরু হতে পারে, তাই ব্যক্তিগত বার্তায় এটি খুলবেন না।",
   "input.loadMockBtn": "নমুনা দেখুন",
   "empty.title": "যাচাইয়ের জন্য প্রস্তুত",
   "empty.body": "একটি পোস্ট খুলে যাচাই চাপুন, অথবা নিচে লেখা পেস্ট করুন।",
