@@ -263,7 +263,7 @@ export function Popup() {
     if (primaryImageUrl) {
       setExtractedImageUrl(primaryImageUrl);
       loadedFile = await tryLoadImageFromUrl(primaryImageUrl);
-      if (abortRef.current !== request) return;
+      if (readRef.current !== read || abortRef.current !== request) return;
       if (loadedFile) {
         setImageFile(loadedFile);
         setImagePreviewUrl(URL.createObjectURL(loadedFile));

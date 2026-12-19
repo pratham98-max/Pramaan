@@ -321,6 +321,41 @@ describe("Popup Phase 8 full UI", () => {
     });
   });
 
+  it("lets a newer page read win while the first one still loads its image", async () => {
+    const page = (text: string) => ({ text, imageUrls: ["https://n.example/a.jpg"], meta: {} });
+    const reads: Array<(post: unknown) => void> = [];
+    const chromeMock = {
+      runtime: {},
+      tabs: {
+        query: (_q: unknown, cb: (tabs: unknown[]) => void) =>
+          cb([{ id: 7, url: "https://n.example/a" }]),
+        sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) =>
+          void reads.push(cb),
+      },
+    };
+    Object.defineProperty(globalThis, "chrome", { value: chromeMock, configurable: true });
+    const images: Array<(error: Error) => void> = [];
+    const checked: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) => {
+      if (init?.method !== "POST") return new Promise((_ok, fail) => void images.push(fail));
+      checked.push(String((init.body as FormData).get("text")));
+      return Promise.resolve(new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE)));
+    });
+    render(<Popup />); // reads the page by itself
+    await waitFor(() => expect(reads).toHaveLength(1));
+    await act(async () => reads[0](page("First page about a flood in Pune")));
+    expect(images).toHaveLength(1);
+
+    fireEvent.click(screen.getByText("Read page post"));
+    await waitFor(() => expect(reads).toHaveLength(2));
+    await act(async () => images[0](new TypeError("CORS")));
+    await act(async () => reads[1](page("Second page about a fire in Delhi")));
+    expect(screen.getByLabelText("Post caption or claim")).toHaveValue(
+      "Second page about a fire in Delhi"
+    );
+    expect(checked).toEqual([]);
+  });
+
   it("drops a page read that finishes after the user started their own check", async () => {
     let reply: (post: unknown) => void = () => undefined;
     const chromeMock = {
