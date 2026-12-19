@@ -31,21 +31,24 @@ TOTAL_SECONDS = 30.0
 ImageAssessment = Literal["authentic", "ai_generated", "manipulated", "unclear", "none"]
 
 
+_TEXT_LIMITS = {"claim": 300, "rationale": 600, "image_finding": 400, "caption_finding": 400}
+
+
 class MMVerifierOutput(BaseModel):
     """Strict structured JSON schema emitted by the optional MM-LLM verifier.
 
     Contains no URL fields; citations are restricted to retrieved `doc_id` references.
     """
 
-    claim: str = Field(min_length=1, max_length=300)
+    claim: str = Field(min_length=1, max_length=_TEXT_LIMITS["claim"])
     supported: Literal["supported", "contradicted", "insufficient"]
     confidence: float = Field(ge=0.0, le=1.0)
-    rationale: str = Field(min_length=1, max_length=600)
+    rationale: str = Field(min_length=1, max_length=_TEXT_LIMITS["rationale"])
     cited_doc_ids: list[str] = Field(default_factory=list)
     image_assessment: ImageAssessment = "none"
-    image_finding: str | None = Field(default=None, max_length=400)
+    image_finding: str | None = Field(default=None, max_length=_TEXT_LIMITS["image_finding"])
     image_matches_caption: bool | None = None
-    caption_finding: str | None = Field(default=None, max_length=400)
+    caption_finding: str | None = Field(default=None, max_length=_TEXT_LIMITS["caption_finding"])
     answered_by: str = ""  # set by us, never read from the model's reply
 
 
@@ -59,22 +62,13 @@ def sanitize_mm_verifier_output(
     allowed_doc_ids: set[str],
 ) -> MMVerifierOutput:
     """Validate strict schema, strip any generated URLs, and enforce retrieved doc_ids only."""
-    parsed = MMVerifierOutput.model_validate(raw_payload)
+    cleaned = dict(raw_payload)
+    for name, limit in _TEXT_LIMITS.items():
+        if isinstance(cleaned.get(name), str):  # a long answer is still an answer: shorten it
+            cleaned[name] = strip_urls(cleaned[name])[:limit]
+    parsed = MMVerifierOutput.model_validate(cleaned)
     valid_ids = [doc_id for doc_id in parsed.cited_doc_ids if doc_id in allowed_doc_ids]
-    cleaned_finding = strip_urls(parsed.image_finding)[:400] if parsed.image_finding else None
-    return MMVerifierOutput(
-        claim=strip_urls(parsed.claim),
-        supported=parsed.supported,
-        confidence=parsed.confidence,
-        rationale=strip_urls(parsed.rationale),
-        cited_doc_ids=valid_ids,
-        image_assessment=parsed.image_assessment,
-        image_finding=cleaned_finding,
-        image_matches_caption=parsed.image_matches_caption,
-        caption_finding=(
-            strip_urls(parsed.caption_finding)[:400] if parsed.caption_finding else None
-        ),
-    )
+    return parsed.model_copy(update={"cited_doc_ids": valid_ids, "answered_by": ""})
 
 
 def build_grounded_prompt(

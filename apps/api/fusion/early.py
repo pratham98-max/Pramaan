@@ -22,6 +22,7 @@ class CombinedVerdict:
     retrieval_summary: str
     reason_flags: list[str]
     reason_details: dict[str, str]
+    ratings_off_topic: bool = False  # the AI read the contradicting ratings as another story
 
 
 def combine_branch_results(
@@ -41,6 +42,7 @@ def combine_branch_results(
     related_cnt = sum(1 for ev in evidence if ev.stance == "related")
     allowlisted_source = bool(metadata_res.features.get("allowlisted_source"))
 
+    # The only way the AI may set ratings aside: they are about another story.
     mm_cleared = bool(
         mm_output is not None
         and mm_output.supported == "insufficient"
@@ -92,6 +94,8 @@ def combine_branch_results(
 
     p_credible = (weighted_sum / total_w) if total_w > 0 else 0.5
 
+    # A bad image does not make news that fact-checkers confirm misleading: uncertain at most.
+    news_supported = supports_cnt > 0 and effective_contradicts == 0
     mm_ai_or_morph = bool(
         mm_output is not None and mm_output.image_assessment in {"ai_generated", "manipulated"}
     )
@@ -106,18 +110,20 @@ def combine_branch_results(
             and not mm_mismatch
         ):
             p_credible = max(p_credible, 0.5 * p_credible + 0.5 * mm_output.confidence)
-        elif mm_output.supported == "contradicted" and mm_output.confidence >= 0.7:
+        elif (
+            mm_output.supported == "contradicted"
+            and mm_output.confidence >= 0.7
+            and not news_supported
+        ):
             p_credible = min(p_credible, 0.35)
 
-    # A bad image does not make news that fact-checkers confirm misleading: uncertain at most.
-    news_supported = supports_cnt > 0 and effective_contradicts == 0
     if mm_ai_or_morph:
         p_credible = min(p_credible, 0.50 if news_supported else 0.32)
     elif mm_mismatch:
         p_credible = min(p_credible, 0.50 if news_supported else 0.38)
 
     if stale_result.stale_image_flag:
-        p_credible = min(p_credible, 0.28)
+        p_credible = min(p_credible, 0.50 if news_supported else 0.28)
     if refuted:
         p_credible = min(p_credible, 0.30)
 
@@ -179,7 +185,8 @@ def combine_branch_results(
             details["MM_LLM_VERIFIED"] = mm_output.rationale[: 500 - len(by)] + by
         if detect_classifier_disagreement(prelim_score, mm_output):
             flags.append("MM_LLM_DISAGREEMENT")
-            insufficient = True
+            # Fact-checkers decide: the AI disagreeing with them is said, not obeyed.
+            insufficient = insufficient or not (refuted or news_supported)
 
     final_score, final_band = score_to_band(p_credible, insufficient_evidence=insufficient)
     return CombinedVerdict(
@@ -190,4 +197,5 @@ def combine_branch_results(
         retrieval_summary=retrieval_summary,
         reason_flags=flags,
         reason_details=details,
+        ratings_off_topic=mm_cleared,
     )

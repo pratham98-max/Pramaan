@@ -70,6 +70,8 @@ def _to_branch_score(res: BranchResult) -> BranchScore:
 
 def _safe_branch_result(raw: Any, label: str) -> BranchResult:
     if isinstance(raw, BaseException):
+        # The type only: an error message can quote the post.
+        logger.warning("%s check crashed: %s", label, type(raw).__name__)
         return BranchResult(score=0.5, status="unavailable", summary=f"{label} check unavailable")
     if isinstance(raw, BranchResult):
         return raw
@@ -112,6 +114,9 @@ async def _gather_evidence(
     )
     # Only a fact-checker's rating moves the verdict, so only a lost rating makes it incomplete.
     complete = not isinstance(ev_batches[1], BaseException)
+    for name, batch in zip(("index", "fact-check", "news", "RSS"), ev_batches, strict=True):
+        if isinstance(batch, BaseException):
+            logger.warning("%s search failed: %s", name, type(batch).__name__)
     min_similarity = getattr(retriever, "min_similarity", 0.50)
     candidates: list[EvidenceCandidate] = []
     for batch in ev_batches:
@@ -246,17 +251,20 @@ def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str
     session_factory = getattr(request.app.state, "db_session_factory", None)
     if session_factory is None:
         return
-    with session_factory() as session:
-        rec = VerificationRecord(
-            id=resp.verification_id,
-            post_hash=post_hash,
-            lang=resp.detected_lang,
-            score=resp.score,
-            band=resp.band,
-            model_versions_json=json.dumps(resp.model_versions),
-        )
-        session.add(rec)
-        session.commit()
+    try:
+        with session_factory() as session:
+            rec = VerificationRecord(
+                id=resp.verification_id,
+                post_hash=post_hash,
+                lang=resp.detected_lang,
+                score=resp.score,
+                band=resp.band,
+                model_versions_json=json.dumps(resp.model_versions),
+            )
+            session.add(rec)
+            session.commit()
+    except Exception as exc:  # the user still gets the finished result
+        logger.error("%s not saved: %s", resp.verification_id, type(exc).__name__)
 
 
 def _image_dhash(raw: bytes) -> str | None:
@@ -436,6 +444,7 @@ async def verify_post(
         text_task, image_task, cons_task, meta_task, ev_task, rev_task, return_exceptions=True
     )
     text_raw, img_raw, cons_raw, meta_raw, ev_raw, rev_raw = branch_raw
+    crashed = any(isinstance(raw, BaseException) for raw in branch_raw)
 
     text_res = _safe_branch_result(text_raw, "Text")
     image_res = _safe_branch_result(img_raw, "Image")
@@ -445,6 +454,7 @@ async def verify_post(
         evidence_items, mm_candidates, evidence_complete = ev_raw
     else:
         evidence_items, mm_candidates, evidence_complete = [], [], False
+        logger.warning("evidence search crashed: %s", type(ev_raw).__name__)
     rev_matches: list[ReverseImageMatch] = rev_raw if isinstance(rev_raw, list) else []
 
     stale_res = evaluate_stale_image(
@@ -474,6 +484,13 @@ async def verify_post(
         mm_output=mm_output,
         mm_failed=mm_failed,
     )
+
+    judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
+    if combined.ratings_off_topic:  # show them the way they were counted
+        evidence_items = [
+            ev.model_copy(update={"stance": "related"}) if ev.stance == "contradicts" else ev
+            for ev in evidence_items
+        ]
 
     # Generate explanations (SHAP + Grad-CAM + localized plain-language reasons)
     predict_fn = text_res.features.get("predict_credible_fn")
@@ -515,7 +532,6 @@ async def verify_post(
         image_compare=image_compare,
     )
 
-    judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
     retrieval_ok = evidence_complete or judged
     retrieval_branch_score = BranchScore(
         score=combined.retrieval_score,
@@ -558,7 +574,7 @@ async def verify_post(
 
     _persist_verification(request, response, post_hash)
     # Never cache a result made without a check that was down: the outage would last 24 hours.
-    if verify_cache is not None and evidence_complete and not mm_failed:
+    if verify_cache is not None and evidence_complete and not mm_failed and not crashed:
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
     if explain_cache is not None:

@@ -36,7 +36,10 @@ ANSWER = {
 
 
 def _fuse(
-    stances: list[str], mm: MMVerifierOutput | None = None, mm_failed: bool = False
+    stances: list[str],
+    mm: MMVerifierOutput | None = None,
+    mm_failed: bool = False,
+    stale: bool = False,
 ) -> CombinedVerdict:
     ok = BranchResult(score=0.6, status="ok", summary="s")
     return combine_branch_results(
@@ -55,7 +58,7 @@ def _fuse(
             )
             for s in stances
         ],
-        stale_result=StaleImageResult(False, None, None, None, None),
+        stale_result=StaleImageResult(stale, None, None, None, None),
         mm_output=mm,
         mm_failed=mm_failed,
     )
@@ -149,7 +152,7 @@ async def test_a_rate_limit_is_waited_out_or_given_up(delay: str, asks: int) -> 
     assert len(times) == asks and (out is not None) == (asks == 2)
     assert time.monotonic() - start < 5  # a limit longer than our time is not waited for
     if asks == 2:
-        assert times[1] - times[0] >= 0.19
+        assert times[1] - times[0] >= 0.15  # Windows timers tick every 16 ms
 
 
 @pytest.mark.parametrize("seen", ["authentic", "unclear", "ai_generated", "none"])
@@ -241,3 +244,39 @@ def test_every_listed_ai_image_is_usable() -> None:
     lines = Path(AI_IMAGES).read_text("utf-8").splitlines()
     assert len(LocalPHashBackend(Path(AI_IMAGES)).entries) == len(lines) > 0
     assert all(is_allowlisted_url(json.loads(line)["url"]) for line in lines)
+
+
+def _says(supported: str, confidence: float = 0.95) -> MMVerifierOutput:
+    return MMVerifierOutput(claim="c", supported=supported, confidence=confidence, rationale="r")
+
+
+def test_the_ai_cannot_overrule_a_fact_checker() -> None:
+    false, true = _fuse(["contradicts"]), _fuse(["supports"])
+    for verdict, said in ((false, _says("supported")), (true, _says("contradicted"))):
+        stance = "contradicts" if verdict is false else "supports"
+        with_ai = _fuse([stance], said)
+        assert with_ai.band == verdict.band and with_ai.insufficient_evidence is False
+        assert "MM_LLM_DISAGREEMENT" in with_ai.reason_flags  # still said, just not obeyed
+    # It may say that a rating is about another story: "Queen Elizabeth did not die on Feb. 22".
+    off_topic = _fuse(["contradicts"], _says("insufficient"))
+    assert off_topic.band == "uncertain" and off_topic.ratings_off_topic is True
+    assert false.ratings_off_topic is False
+
+
+def test_an_old_photo_does_not_make_confirmed_news_false() -> None:
+    confirmed = _fuse(["supports"], stale=True)
+    assert confirmed.band == "uncertain" and confirmed.score <= 50
+    assert {"STALE_IMAGE", "SUPPORTING_SOURCES"} <= set(confirmed.reason_flags)
+    assert _fuse([], stale=True).score <= 28
+    assert _fuse(["supports", "contradicts"], stale=True).score <= 28
+
+
+@pytest.mark.asyncio
+async def test_a_long_ai_answer_is_shortened_not_thrown_away() -> None:
+    link = "www.a.in "  # its replacement is longer, so the text grows after the links are removed
+    long = ANSWER | {"claim": link * 80, "rationale": link * 130, "image_finding": "w " * 500}
+    reply = {"candidates": [{"content": {"parts": [{"text": json.dumps(long)}]}}]}
+    out = await _ask(lambda _: httpx.Response(200, json=reply))
+    assert out is not None and out.supported == "supported"
+    assert len(out.claim) <= 300 and len(out.rationale) <= 600
+    assert len(out.image_finding or "") <= 400 and "www." not in out.rationale

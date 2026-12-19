@@ -19,6 +19,7 @@ from apps.api.branches.image import ImageBranch
 from apps.api.branches.text import TextBranch
 from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.live_lookup import FactCheckUnavailableError, lookup_google_factcheck
+from apps.api.llm.mm_verifier import MMVerifierOutput
 from apps.api.routers import verify
 
 POST = "Drinking hot lemon water cures dengue fever completely"
@@ -31,6 +32,7 @@ class _Api:
 
     def __init__(self, client: httpx.AsyncClient) -> None:
         self.client = client
+        self.state: Any = None
         self.google = 200
         self.link = 200
 
@@ -64,6 +66,7 @@ async def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             fake = _Api(client)
+            fake.state = app.state
             empty = httpx.MockTransport(lambda _: httpx.Response(200, json={}))
             app.state.db_session_factory = None
             app.state.news_transport = empty
@@ -163,3 +166,55 @@ async def test_a_silent_ai_check_is_shown_and_not_cached(
     first, second = await api.verify(), await api.verify()
     assert "ai_check_unavailable" in [r["id"] for r in first["reasons"]]
     assert first["verification_id"] != second["verification_id"]
+
+
+@pytest.mark.asyncio
+async def test_a_crashed_model_is_logged_and_not_cached(
+    api: _Api, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> None:
+        raise RuntimeError("CUDA out of memory for " + POST)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ImageBranch, "predict", broken)
+        first = (await api.upload(_jpeg())).json()
+    assert first["branches"]["image"]["status"] == "unavailable"
+    assert "Image" in caplog.text and "RuntimeError" in caplog.text
+    assert POST not in caplog.text  # post text must never reach the log
+    second = (await api.upload(_jpeg())).json()
+    assert second["branches"]["image"]["status"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_a_broken_database_does_not_lose_the_result(
+    api: _Api, caplog: pytest.LogCaptureFixture
+) -> None:
+    def locked() -> None:
+        raise RuntimeError("database is locked")
+
+    api.state.db_session_factory = locked
+    assert (await api.verify())["band"] == "likely_false"
+    assert "not saved" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_missing_google_key_is_not_reported_as_no_evidence(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GOOGLE_FACTCHECK_API_KEY", "")
+    assert (await api.verify())["branches"]["retrieval"]["status"] == "unavailable"
+    monkeypatch.setenv("GOOGLE_FACTCHECK_API_KEY", "dummy")
+    assert (await api.verify())["band"] == "likely_false"
+
+
+@pytest.mark.asyncio
+async def test_an_off_topic_rating_is_shown_as_related(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def off_topic(*_: object, **__: object) -> MMVerifierOutput:
+        return MMVerifierOutput(claim="c", supported="insufficient", confidence=1.0, rationale="r")
+
+    monkeypatch.setattr(verify, "verify_with_mm_llm", off_topic)
+    body = await api.verify()
+    assert body["band"] == "uncertain"
+    assert [e["stance"] for e in body["evidence"]] == ["related"]

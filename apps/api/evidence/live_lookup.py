@@ -129,11 +129,14 @@ async def lookup_google_factcheck(
     Up to six searches run one after another; no new one starts after `budget` seconds.
 
     Raises:
-        FactCheckUnavailableError: nothing was found and at least one search failed.
+        FactCheckUnavailableError: there is no API key, or nothing was found and at least one
+            search failed.
     """
     key = api_key if api_key is not None else os.getenv("GOOGLE_FACTCHECK_API_KEY", "").strip()
-    if not key or not query.strip():
+    if not query.strip():
         return []
+    if not key:
+        raise FactCheckUnavailableError("GOOGLE_FACTCHECK_API_KEY is not set")
 
     # Google's search is literal: a whole post often finds nothing while a few keywords do.
     terms = [query[:200], build_search_keywords(query, 6), build_search_keywords(query, 3)]
@@ -171,7 +174,7 @@ async def lookup_google_factcheck(
     except (httpx.HTTPError, ValueError):
         failed = True
     if failed:
-        raise FactCheckUnavailableError
+        raise FactCheckUnavailableError("a search failed")
     return []
 
 
