@@ -32,7 +32,8 @@ and timings only (`apps/api/core/logging.py`).
 
 - **Google Fact Check**: the post's main claim. **NewsAPI**: keywords from it, only with `NEWS_API_KEY`.
 - **Gemini, with Groq as backup**: the post's text and image, only with `USE_MM_LLM` on.
-- A reverse-image service gets the image's hash, only if one is configured; none is by default.
+- A reverse-image service gets the image and its hash, only if one is configured; none is by default, and the
+  notice does not name it.
 
 The popup says this under the Verify button (`input.privacyNotice`, `apps/extension/src/popup/Popup.tsx:648`).
 
