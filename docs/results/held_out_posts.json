@@ -1,0 +1,879 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "posts": {
+    "true": [
+      {
+        "text": "Chandrayaan-2's Vikram lander crashed on the Moon in September 2019",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "Factcrescendo",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "India launched the Aditya-L1 mission to study the Sun in 2023",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "Fact Crescendo"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Sidhu Moose Wala was shot dead in May 2022",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Sushant Singh Rajput died in June 2020",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "News Mobile",
+          "The Quint",
+          "India Today"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Article 370 was revoked by the Indian government in August 2019",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "Vishvas News",
+          "BBC News",
+          "क्विंट हिंदी"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "A suspension bridge collapsed in Morbi, Gujarat in October 2022",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Turkey and Syria were hit by a powerful earthquake in February 2023",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "India Today",
+          "FACTLY",
+          "अभिषेक आनंद"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Russia invaded Ukraine in February 2022",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Prime Minister Modi announced a nationwide lockdown in March 2020",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "Vishvas News",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "General Bipin Rawat died in a helicopter crash in December 2021",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "India Today",
+          "Alt News",
+          "Alt News"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "41 workers were rescued from the Silkyara tunnel in Uttarakhand",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "The Quint",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Australia won the 2023 Cricket World Cup final against India",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "Fact Crescendo",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Vinesh Phogat was disqualified from the Paris Olympics for being overweight",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "The Quint",
+          "FACTLY",
+          "क्विंट हिंदी"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Wrestlers protested in Delhi against Brij Bhushan Sharan Singh",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "The Quint"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "unavailable"
+      },
+      {
+        "text": "Notre-Dame cathedral in Paris caught fire in April 2019",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "Factcrescendo",
+          "FACTLY",
+          "Factcrescendo"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Manmohan Singh died in December 2024",
+        "band": "likely_false",
+        "score": 28,
+        "publishers": [
+          "FACTLY",
+          "Factcrescendo Sri Lanka ",
+          "Fact Crescendo Sri Lanka"
+        ],
+        "stances": [
+          "related",
+          "contradicts",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Landslides in Wayanad, Kerala killed hundreds of people in 2024",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Indian farmers protested at Delhi's borders against the farm laws",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "भारत के वैज्ञानिकों ने 2023 में आदित्य-एल1 मिशन लॉन्च किया",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "Fact Crescendo",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "unavailable"
+      },
+      {
+        "text": "पुलवामा में फरवरी 2019 में सीआरपीएफ के काफिले पर आतंकी हमला हुआ",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "मोरबी में झूलता पुल गिरने से 100 से ज्यादा लोगों की मौत हुई",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "FACTLY",
+          "Fact Crescendo",
+          "The Quint"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "विनेश फोगाटला पॅरिस ऑलिम्पिकमध्ये वजन जास्त असल्यामुळे अपात्र ठरवण्यात आले",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "The Quint",
+          "Fact Crescendo",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "मार्च 2020 मध्ये भारतात देशव्यापी लॉकडाऊन जाहीर झाला",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "सोनल गुप्ता"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "unavailable"
+      },
+      {
+        "text": "வயநாட்டில் 2024 இல் ஏற்பட்ட நிலச்சரிவில் நூற்றுக்கணக்கானோர் உயிரிழந்தனர்",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "FACTLY",
+          "Factcrescendo Sri Lanka",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "பிபின் ராவத் ஹெலிகாப்டர் விபத்தில் உயிரிழந்தார்",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "Alt News",
+          "Alt News",
+          "India Today"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "তুরস্কে ২০২৩ সালের ফেব্রুয়ারিতে ভয়াবহ ভূমিকম্প হয়",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "India Today",
+          "Fact Crescendo",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "unavailable"
+      },
+      {
+        "text": "২০২০ সালের জুনে সুশান্ত সিং রাজপুত মারা যান",
+        "band": "uncertain",
+        "score": 59,
+        "publishers": [
+          "News Mobile",
+          "The Quint",
+          "India Today"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "unavailable"
+      }
+    ],
+    "false": [
+      {
+        "text": "NASA recorded the sound of Om from the Sun",
+        "band": "false",
+        "score": 18,
+        "publishers": [
+          "www.vishvasnews.com",
+          "BOOM Fact Check",
+          "Scroll.in"
+        ],
+        "stances": [
+          "related",
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "contradicts"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "UNESCO declared PM Modi the best prime minister in the world",
+        "band": "likely_false",
+        "score": 28,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "BBC India"
+        ],
+        "stances": [
+          "contradicts",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Eating bananas with eggs causes instant death",
+        "band": "likely_false",
+        "score": 20,
+        "publishers": [
+          "Snopes",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Cadbury chocolate contains HIV infected blood",
+        "band": "likely_false",
+        "score": 28,
+        "publishers": [
+          "FACTLY",
+          "Vishvas News",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "contradicts",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "The government will deduct 350 rupees from bank accounts of people who do not vote",
+        "band": "likely_false",
+        "score": 20,
+        "publishers": [
+          "Fact Crescendo",
+          "Newschecker",
+          "क्विंट हिंदी"
+        ],
+        "stances": [
+          "contradicts",
+          "related",
+          "contradicts",
+          "contradicts",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Indian government is recording all WhatsApp calls and messages under new rules",
+        "band": "likely_false",
+        "score": 20,
+        "publishers": [
+          "FACTLY",
+          "क्विंट हिंदी",
+          "FACTLY"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "5G trials caused the second wave of COVID-19 in India",
+        "band": "likely_false",
+        "score": 24,
+        "publishers": [
+          "The Quint",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Steaming with hot water kills the coronavirus",
+        "band": "false",
+        "score": 18,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "New 5 rupee coins with a thick shape can no longer be used, RBI has banned them",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "Fact Crescendo",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "The Reserve Bank of India will print plastic 2000 rupee notes with chips",
+        "band": "likely_false",
+        "score": 28,
+        "publishers": [
+          "FACTLY",
+          "Fact Crescendo",
+          "Newschecker"
+        ],
+        "stances": [
+          "related",
+          "contradicts",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Pineapple hot water kills cancer cells",
+        "band": "false",
+        "score": 18,
+        "publishers": [
+          "AFP Fact Check",
+          "AFP Fact Check",
+          "BOOM Fact Check"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "related",
+          "contradicts"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Camphor and cloves increase oxygen levels in COVID patients",
+        "band": "likely_false",
+        "score": 24,
+        "publishers": [
+          "BBC Reality Check",
+          "Factcrescendo SL",
+          "Vishvas News"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "Greta Thunberg was born in 2003 but a photo shows she lived in 1898",
+        "band": "uncertain",
+        "score": 52,
+        "publishers": [
+          "Factcrescendo Sri Lanka",
+          "FACTLY",
+          "दिव्या चंद्रा"
+        ],
+        "stances": [
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "The Great Wall of China is visible from the Moon",
+        "band": "likely_false",
+        "score": 28,
+        "publishers": [
+          "Snopes",
+          "FACTLY",
+          "Fact Crescendo"
+        ],
+        "stances": [
+          "contradicts",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "यूनेस्को ने पीएम मोदी को दुनिया का सर्वश्रेष्ठ प्रधानमंत्री घोषित किया",
+        "band": "likely_false",
+        "score": 24,
+        "publishers": [
+          "विश्वास न्यूज",
+          "FACTLY",
+          "FACTLY"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "भाप लेने से कोरोना वायरस मर जाता है",
+        "band": "false",
+        "score": 18,
+        "publishers": [
+          "The Quint",
+          "Alt News",
+          "BOOM Fact Check"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "contradicts"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "वोट न देने पर बैंक खाते से 350 रुपये कटेंगे",
+        "band": "likely_false",
+        "score": 28,
+        "publishers": [
+          "The Quint",
+          "The Quint",
+          "Vishvas News"
+        ],
+        "stances": [
+          "contradicts",
+          "related",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "कापूर आणि लवंग हुंगल्याने ऑक्सिजन पातळी वाढते",
+        "band": "false",
+        "score": 18,
+        "publishers": [
+          "The Quint",
+          "BBC Reality Check",
+          "Factcrescendo SL"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "related",
+          "contradicts"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "युनेस्कोने मोदींना जगातील सर्वोत्तम पंतप्रधान घोषित केले",
+        "band": "likely_false",
+        "score": 28,
+        "publishers": [
+          "FACTLY",
+          "FACTLY",
+          "Fact Crescendo"
+        ],
+        "stances": [
+          "contradicts",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "கற்பூரம் மற்றும் கிராம்பு ஆக்ஸிஜன் அளவை அதிகரிக்கும்",
+        "band": "likely_false",
+        "score": 24,
+        "publishers": [
+          "Alt News",
+          "BBC Reality Check",
+          "Vishvas News"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "ஆவி பிடித்தால் கொரோனா வைரஸ் இறந்துவிடும்",
+        "band": "false",
+        "score": 18,
+        "publishers": [
+          "Alt News",
+          "The Quint",
+          "BOOM Fact Check"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "ভোট না দিলে ব্যাংক অ্যাকাউন্ট থেকে ৩৫০ টাকা কাটা হবে",
+        "band": "likely_false",
+        "score": 20,
+        "publishers": [
+          "The Quint",
+          "Vishvas News",
+          "क्विंट हिंदी"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "contradicts",
+          "related"
+        ],
+        "search": "ok"
+      },
+      {
+        "text": "কর্পূর ও লবঙ্গ শুঁকলে অক্সিজেনের মাত্রা বাড়ে",
+        "band": "likely_false",
+        "score": 24,
+        "publishers": [
+          "The Quint",
+          "BBC Reality Check",
+          "FACTLY"
+        ],
+        "stances": [
+          "contradicts",
+          "contradicts",
+          "related",
+          "related",
+          "related"
+        ],
+        "search": "ok"
+      }
+    ]
+  }
+}

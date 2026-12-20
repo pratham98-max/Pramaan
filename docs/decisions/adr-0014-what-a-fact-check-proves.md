@@ -46,6 +46,9 @@ posts; the 50 new ones were written before and used once (scratch run; the posts
 | True posts with a rating counted against them | 6 of 27 | 1 of 27 |
 | False posts with a rating counted against them | 20 of 23 | 20 of 23 |
 
+The same posts through the whole live app (`docs/results/held_out_posts.md`): 1 of 27 true posts called
+misleading, 26 uncertain; 21 of 23 false posts called misleading, 2 uncertain.
+
 The one left is "Manmohan Singh died in December 2024", matched to a fact-check of his "last photograph".
 
 ## Alternatives rejected
