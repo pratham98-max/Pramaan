@@ -69,6 +69,24 @@ def extract_exif_metadata(image_bytes: bytes) -> ExifMetadata:
     return ExifMetadata(date_taken=iso_date, software=software, has_gps=has_gps, raw_tags=parsed)
 
 
+def ai_label(image_bytes: bytes) -> str | None:
+    """What the file itself says: "ai_generated", "manipulated" (edited with AI), or None.
+
+    AI tools write a standard label (IPTC digital source type, in XMP or Content Credentials), and
+    Stable Diffusion programs save their settings in the PNG. Most social networks remove both, so
+    None proves nothing. The label is not checked for forgery.
+    """
+    if b"compositeWithTrainedAlgorithmicMedia" in image_bytes:
+        return "manipulated"
+    if b"digitalsourcetype/trainedAlgorithmicMedia" in image_bytes:
+        return "ai_generated"
+    with Image.open(BytesIO(image_bytes)) as img:
+        text = {k: str(v) for k, v in img.info.items() if k in ("parameters", "prompt")}
+    if "Steps: " in text.get("parameters", "") or '"class_type"' in text.get("prompt", ""):
+        return "ai_generated"
+    return None
+
+
 def compute_ela_map(image_bytes: bytes, quality: int = 90) -> NDArray[np.float32]:
     """Compute Error Level Analysis absolute pixel residual map scaled to [0, 255]."""
     with Image.open(BytesIO(image_bytes)) as img:

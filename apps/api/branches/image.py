@@ -11,7 +11,7 @@ from PIL import Image
 
 from apps.api.branches.base import BranchResult
 from apps.api.explain.gradcam import GradCamResult, generate_gradcam_overlay
-from ml.image.ela import compute_dhash, compute_ela_features, extract_exif_metadata
+from ml.image.ela import ai_label, compute_dhash, compute_ela_features, extract_exif_metadata
 
 _EDITOR_TOOLS = ("photoshop", "gimp", "snapseed", "lightroom", "canva")
 # The ViT flags an image as edited at this "tampered" probability; docs/results/image_casia.md
@@ -121,6 +121,7 @@ class ImageBranch:
                 "ela": ela,
                 "vit_tampered_prob": vit_fake,
                 "manipulation_flag": manipulation_flag,
+                "ai_label": ai_label(img_bytes),
                 "clean_bytes": clean_bytes,
             },
         )

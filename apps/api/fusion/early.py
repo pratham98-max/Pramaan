@@ -86,9 +86,10 @@ def combine_branch_results(
 
     # A bad image does not make news that fact-checkers confirm misleading: uncertain at most.
     news_supported = supports_cnt > 0 and contradicts_cnt == 0
-    mm_ai_or_morph = bool(
-        mm_output is not None and mm_output.image_assessment in {"ai_generated", "manipulated"}
-    )
+    # The file's own "made with AI" label beats a look at the picture, and works without the AI.
+    ai_label = image_res.features.get("ai_label")
+    assessment = ai_label or (mm_output.image_assessment if mm_output is not None else "none")
+    mm_ai_or_morph = assessment in {"ai_generated", "manipulated"}
     mm_mismatch = bool(mm_output is not None and mm_output.image_matches_caption is False)
 
     if mm_output is not None:
@@ -144,19 +145,17 @@ def combine_branch_results(
         flags.append("AI_CHECK_UNAVAILABLE")
         if image_res.status == "ok":
             details["AI_CHECK_UNAVAILABLE"] = "The image was not checked for AI generation."
-    if mm_output is not None and mm_ai_or_morph:
-        code = "AI_IMAGE" if mm_output.image_assessment == "ai_generated" else "IMAGE_MANIPULATION"
+    if mm_ai_or_morph:
+        code = "AI_IMAGE" if assessment == "ai_generated" else "IMAGE_MANIPULATION"
         flags.append(code)
-        if mm_output.image_finding:
+        if ai_label:
+            details[code] = "The image file carries a label saying it was made or edited with AI."
+        elif mm_output is not None and mm_output.image_finding:
             details[code] = mm_output.image_finding
     elif image_res.status == "ok" and image_res.features.get("manipulation_flag"):
         flags.append("IMAGE_MANIPULATION")
-    elif (
-        mm_output is not None
-        and mm_output.image_assessment in {"authentic", "unclear"}
-        and not stale_result.stale_image_flag
-    ):
-        clean = mm_output.image_assessment == "authentic"
+    elif assessment in {"authentic", "unclear"} and not stale_result.stale_image_flag:
+        clean = assessment == "authentic"
         flags.append("NO_AI_SIGNS" if clean else "AI_CHECK_UNCLEAR")
     if (consistency_res.status == "ok" and consistency_res.features.get("low_clip_sim")) or (
         mm_mismatch

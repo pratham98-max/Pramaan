@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from apps.api.core.config import get_settings
+from apps.api.core.config import get_settings, is_placeholder
 from apps.api.db.models import FeedbackRecord
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
@@ -34,13 +34,14 @@ class ReviewActionRequest(BaseModel):
 
 def require_admin_bearer(authorization: str | None = Header(default=None)) -> str:
     """Validate Authorization: Bearer <ADMIN_BEARER_TOKEN>."""
-    settings = get_settings()
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token."
         )
     token = authorization[7:].strip()
-    if not hmac.compare_digest(token, settings.admin_bearer_token):
+    expected = get_settings().admin_bearer_token
+    # The example token is public, so it opens nothing. Bytes: a non-ASCII string raises.
+    if is_placeholder(expected) or not hmac.compare_digest(token.encode(), expected.encode()):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid admin token.")
     return token
 
@@ -97,6 +98,10 @@ async def review_feedback(
         row = session.get(FeedbackRecord, feedback_id)
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Feedback not found.")
+        if row.status != "pending":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Feedback was already reviewed."
+            )
         row.status = body.status
         row.reviewer = body.reviewer
         session.commit()

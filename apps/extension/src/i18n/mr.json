@@ -31,6 +31,8 @@
   "error.unsupported_media.body": "कृपया JPEG, PNG किंवा WebP प्रतिमा वापरा.",
   "error.timeout.title": "विनंती रद्द झाली",
   "error.timeout.body": "तपासणी रद्द झाली किंवा वेळ संपला. कृपया पुन्हा प्रयत्न करा.",
+  "error.rate_limited.title": "खूप जास्त तपासण्या",
+  "error.rate_limited.body": "कृपया एक मिनिट थांबा, मग पुन्हा प्रयत्न करा.",
   "error.unknown.title": "काहीतरी चूक झाली",
   "error.unknown.body": "पडताळणी पूर्ण होऊ शकली नाही. पुन्हा प्रयत्न करा.",
   "error.retry": "पुन्हा प्रयत्न करा",

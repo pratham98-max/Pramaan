@@ -115,6 +115,7 @@ def generate_gradcam_overlay(
     """Generate a Grad-CAM (when ViT + pytorch-grad-cam provided) or ELA saliency PNG overlay."""
     with Image.open(BytesIO(image_bytes)) as img:
         base_rgb = img.convert("RGB")
+    base_rgb.thumbnail((1024, 1024))  # shown in a small popup; full size made a 17.8 MB reply
 
     saliency: NDArray[np.float32] | None = None
     if vit_model is not None and input_tensor is not None:

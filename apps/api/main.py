@@ -16,6 +16,7 @@ from apps.api.branches.consistency import load_consistency_branch
 from apps.api.branches.image import ImageBranch
 from apps.api.branches.metadata import MetadataBranch
 from apps.api.branches.text import TextBranch
+from apps.api.core.body_limit import LimitBodySize
 from apps.api.core.cache import TTLLRUCache
 from apps.api.core.config import get_settings
 from apps.api.core.rate_limit import SlidingWindowRateLimiter
@@ -60,10 +61,26 @@ def load_retriever(index_dir: Path, min_similarity: float) -> LocalCorpusRetriev
     return LocalCorpusRetriever(VectorIndex(empty, []), embedder)
 
 
+def load_feed(index_dir: Path, retriever: LocalCorpusRetriever) -> LocalCorpusRetriever | None:
+    """Google's fact-check file (retrieval.factcheck_feed), or None when it was not built."""
+    meta_path = index_dir / "index_meta.json"
+    if not meta_path.exists():
+        return None
+    try:
+        built_with = json.loads(meta_path.read_text(encoding="utf-8"))["embedder"]
+        if Path(built_with).name != retriever.version:
+            raise ValueError(f"built with {built_with}, but {retriever.version} is loaded")
+        return retriever.same_model(VectorIndex.load(index_dir))
+    except Exception as exc:  # start without it rather than not at all
+        logger.warning("fact-check file not loaded: %s", exc)
+        return None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialize DB, branches, retrieval index, caches, and rate limiter once at startup."""
     settings = get_settings()
+    settings.check_production()
     app.state.settings = settings
 
     engine, session_factory = init_db(settings.database_url)
@@ -84,13 +101,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         Path("retrieval/index"), float(retrieval_cfg.get("min_similarity", 0.50))
     )
 
+    app.state.feed_retriever = load_feed(Path("retrieval/index/feed"), app.state.retriever)
+
     phash_index = Path("retrieval/index/image_hashes.jsonl")
     app.state.local_phash = LocalPHashBackend(phash_index if phash_index.exists() else None)
     app.state.external_reverse_image = ExternalReverseImageBackend()
 
     app.state.verify_cache = TTLLRUCache(maxsize=256, ttl_seconds=86400)
     app.state.explain_cache = TTLLRUCache(maxsize=256, ttl_seconds=86400)
-    app.state.rate_limiter = SlidingWindowRateLimiter(max_requests=60, window_seconds=60)
+    app.state.rate_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
     app.state.require_public_dns = True
     app.state.models_loaded = True
 
@@ -110,6 +129,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # One image and its text fields; the fields have their own, smaller limits.
+    app.add_middleware(LimitBodySize, max_bytes=settings.max_image_bytes + 1024 * 1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

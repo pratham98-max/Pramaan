@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
@@ -113,7 +114,7 @@ async def validate_evidence_url(
 
     if not is_allowlisted_url(cleaned_url, domains):
         return LinkCheckResult(False, None, cleaned_url, domain, "domain_not_allowlisted")
-    if require_public_dns and not is_safe_public_url(cleaned_url):
+    if require_public_dns and not await asyncio.to_thread(is_safe_public_url, cleaned_url):
         return LinkCheckResult(False, None, cleaned_url, domain, "ssrf_blocked")
 
     current_url = cleaned_url
@@ -139,7 +140,9 @@ async def validate_evidence_url(
                         return LinkCheckResult(
                             False, resp.status_code, next_url, domain, "redirect_not_allowlisted"
                         )
-                    if require_public_dns and not is_safe_public_url(next_url):
+                    if require_public_dns and not await asyncio.to_thread(
+                        is_safe_public_url, next_url
+                    ):
                         return LinkCheckResult(
                             False, resp.status_code, next_url, domain, "redirect_ssrf_blocked"
                         )

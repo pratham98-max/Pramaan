@@ -31,6 +31,8 @@
   "error.unsupported_media.body": "कृपया JPEG, PNG या WebP छवि चुनें।",
   "error.timeout.title": "अनुरोध रद्द",
   "error.timeout.body": "जांच रद्द हो गई या समय समाप्त हो गया। पुनः प्रयास करें।",
+  "error.rate_limited.title": "बहुत अधिक जांच",
+  "error.rate_limited.body": "कृपया एक मिनट रुकें, फिर पुनः प्रयास करें।",
   "error.unknown.title": "कुछ गलत हो गया",
   "error.unknown.body": "सत्यापन पूरा नहीं हो सका। पुनः प्रयास करें।",
   "error.retry": "पुनः प्रयास करें",

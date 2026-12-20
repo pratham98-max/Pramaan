@@ -8,7 +8,7 @@ import type {
 
 const DEFAULT_API_BASE = "http://localhost:8000";
 
-export type ApiErrorKind = "server_down" | "image_too_large" | "unsupported_media" | "timeout" | "unknown";
+export type ApiErrorKind = "server_down" | "image_too_large" | "unsupported_media" | "timeout" | "rate_limited" | "unknown";
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -56,7 +56,9 @@ export async function verifyPost({
     form.append("image_url", imageUrl);
   }
   if (meta) {
-    form.append("meta", JSON.stringify(meta));
+    // The server refuses longer values (422), and a cut link would be a wrong link.
+    const source_url = (meta.source_url ?? "").length > 2048 ? undefined : meta.source_url;
+    form.append("meta", JSON.stringify({ ...meta, source_url, author: meta.author?.slice(0, 200) }));
   }
 
   let resp: Response;
@@ -79,6 +81,9 @@ export async function verifyPost({
     }
     if (resp.status === 415) {
       throw new ApiError("unsupported_media", "Unsupported image format (use JPEG, PNG, or WebP).", resp.status);
+    }
+    if (resp.status === 429) {
+      throw new ApiError("rate_limited", "Too many requests.", resp.status);
     }
     throw new ApiError("unknown", `Server returned status ${resp.status}.`, resp.status);
   }

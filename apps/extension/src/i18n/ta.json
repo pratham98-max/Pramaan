@@ -31,6 +31,8 @@
   "error.unsupported_media.body": "JPEG, PNG அல்லது WebP படத்தைப் பயன்படுத்தவும்.",
   "error.timeout.title": "கோரிக்கை ரத்து செய்யப்பட்டது",
   "error.timeout.body": "சரிபார்ப்பு ரத்து செய்யப்பட்டது அல்லது நேரம் முடிந்தது.",
+  "error.rate_limited.title": "அதிகமான சரிபார்ப்புகள்",
+  "error.rate_limited.body": "ஒரு நிமிடம் காத்திருந்து மீண்டும் முயற்சிக்கவும்.",
   "error.unknown.title": "பிழை ஏற்பட்டது",
   "error.unknown.body": "சரிபார்ப்பை முடிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
   "error.retry": "மீண்டும் முயற்சி",

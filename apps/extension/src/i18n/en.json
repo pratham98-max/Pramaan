@@ -31,6 +31,8 @@
   "error.unsupported_media.body": "Please attach a JPEG, PNG, or WebP image.",
   "error.timeout.title": "Request cancelled",
   "error.timeout.body": "Verification was cancelled or timed out. Please try again.",
+  "error.rate_limited.title": "Too many checks",
+  "error.rate_limited.body": "Please wait a minute, then try again.",
   "error.unknown.title": "Something went wrong",
   "error.unknown.body": "Could not complete verification. Please retry.",
   "error.retry": "Try again",
