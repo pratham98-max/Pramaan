@@ -2,7 +2,7 @@
 title: Live demo guide
 type: operation
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-20
 sources:
   - code: config/sources.yaml
   - code: apps/extension/src/popup/Popup.tsx
@@ -80,12 +80,13 @@ uses the indexed file itself; resized or recompressed copies still match, croppe
 
 ## An edited image
 
-Drop `data/interim/casia/test/tampered/Tp_D_NNN_M_N_nat10112_nat10122_11360.jpg` (model score
-0.82) with any caption. The image check reports possible editing. Compare with
-`data/interim/casia/test/authentic/Au_ani_30168.jpg` (0.004). Both are from the held-out test split.
+Drop `data/interim/casia/test/tampered/Tp_S_NRD_S_B_ani00065_ani00065_00185.jpg` (one squirrel copied next to the
+other, TruFor score 1.00) with any caption. The image check reports possible editing and the heatmap under **Why**
+marks the edited part. Compare with `data/interim/casia/test/authentic/Au_ani_30168.jpg` (0.10), where nothing is
+marked. TruFor was not trained on the first photo.
 
-> ⚠️ The heatmap under **Why** shows what the model weighted, not where the edit is: its peak is in
-> the edited area no more often than chance. Do not present it as locating the edit. With no
+> ⚠️ This needs TruFor (`python -m ml.image.trufor`, see `docs/artifacts.md`). TruFor misses many careful edits, so
+> never say that an unflagged photo is unedited. Say that TruFor is not ours, and credit GRIP-UNINA. With no
 > fact-check rating the score stays in the Uncertain range (40-59); the editing warning is a reason.
 
 ## Say this if asked

@@ -81,7 +81,6 @@ and the popup mixing two posts. D2 to D8 were these.
   so nothing is lost yet; a 21st would be dropped without a warning.
 - A `null` publisher in a Google reply raises an error and loses every fact-check in that reply
   (`apps/api/evidence/live_lookup.py:212`). *Reproduced* with a made-up reply.
-- The ViT model failing to load is not logged (`apps/api/branches/image.py:33`). *Read.*
 - News, RSS and Google failures are not logged, and log lines have no request id. *Read.*
 - `test_a_rate_limit_is_waited_out_or_given_up` allows only 10 ms of timer error and failed once on
   Windows (0.188 s against 0.19 s). *Reproduced.*

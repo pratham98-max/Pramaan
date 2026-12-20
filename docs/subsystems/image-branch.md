@@ -6,6 +6,7 @@ updated: 2026-12-20
 sources:
   - code: apps/api/branches/image.py
   - code: apps/api/explain/gradcam.py
+  - code: ml/image/trufor.py
   - code: ml/image/ela.py
   - code: ml/image/prepare_casia.py
   - code: ml/image/train_casia.py
@@ -14,18 +15,17 @@ sources:
   - code: ml/image/eval_crossdataset.py
   - code: docs/results/image_casia.md
   - code: docs/results/gradcam_casia.md
-verified_at: a5f3a3d
+verified_at: b82cf6d
 ---
 
 # Image branch (tampering, EXIF, heatmap)
 
 ## At run time
 
-`ImageBranch` (`apps/api/branches/image.py:46`) reads EXIF first, then computes error-level
-statistics, the 64-bit dHash used by the reused-image check, and the ViT tampering probability
-when `models/image_vit` exists. `strip_exif_bytes` re-encodes the image without EXIF before it is
-passed on (`apps/api/branches/image.py:37`). The ViT flags an edit at 0.60
-([[adr-0006-vit-flag-threshold]]).
+`ImageBranch` (`apps/api/branches/image.py`) reads EXIF first, then computes error-level statistics, the 64-bit dHash
+used by the reused-image check, and TruFor's edit score when `models/trufor` is there (`ml/image/trufor.py`).
+`strip_exif_bytes` re-encodes the image without EXIF before it is passed on. A photo is flagged at 0.90
+([[adr-0016-trufor-finds-edits]]).
 
 `ai_label` (`ml/image/ela.py`) reads what the file says about itself: the standard "made with AI" or "edited with AI"
 label, or the settings Stable Diffusion programs save in a PNG. A label counts like Gemini's answer and works
@@ -34,21 +34,22 @@ without it (`apps/api/fusion/early.py`).
 > ⚠️ Most social networks remove these labels, so their absence proves nothing: of the 29 AI pictures we collected
 > from fact-check sites none had one. A label can also be forged.
 
-The heatmap is Grad-CAM from the ViT, or an error-level map without one
-(`apps/api/explain/gradcam.py:108`). Neither locates the edit
-([[adr-0008-gradcam-not-localisation]]).
+The heatmap is TruFor's map of the edited area, drawn only when the photo is flagged, or an error-level map without
+TruFor (`apps/api/explain/gradcam.py`). The error-level map does not locate an edit. The API field is still called
+`gradcam_png_base64`, so that installed extensions keep working.
 
-> ⚠️ The ViT model is shared by request threads: prediction and Grad-CAM run under one lock
-> (`_model_lock`, `apps/api/branches/image.py:53`, used at `:63` and `:76`). Grad-CAM registers
-> hooks on the model, so it must not run beside a prediction on another thread. Keep both calls
-> inside the lock.
+> ⚠️ TruFor is optional at run time: the app starts without it, logs "TruFor is not installed", and then rarely flags
+> anything. Check that `model_versions.image` in a reply says `trufor + ela-exif`.
 
-## Training and tests (offline)
+> ⚠️ TruFor's code is imported as the top-level package `models`. Do not add an `__init__.py` to the repository's
+> `models/` folder: the two would clash.
+
+## Our earlier model (offline, no longer used by the app)
 
 1. `python -m ml.image.prepare_casia` splits CASIA v2 by **source photo**, so an edit and its
    original never land in different splits, and re-saves every image as JPEG
    (`ml/image/prepare_casia.py`). 616 edits whose two sources fell in different splits are left out.
-2. `python -m ml.image.train_casia` trains, then reports the ViT at 0.5, at the app's 0.60, after
+2. `python -m ml.image.train_casia` trains, then reports the ViT at 0.5, at 0.60, after
    re-saving at JPEG 75, and the ELA + EXIF baseline (`docs/results/image_casia.md`);
    `--eval-only` re-measures a trained model.
 3. `python -m ml.image.gradcam_pointing` runs the pointing test on tamper masks

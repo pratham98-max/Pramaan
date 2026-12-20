@@ -24,7 +24,8 @@ the development laptop (2026-12-15).
 | `retrieval/index/feed/` | 28,369 rated claims from Google's fact-check file (optional) | `python -m retrieval.factcheck_feed`, then restart the API |
 | `retrieval/index/image_hashes.jsonl` | 162 fact-checked image hashes for the reused-image check (only links on the evidence allowlist) | First `python -m ml.consistency.factdrill_pairs` (downloads the images to `data/raw/clip_eval/images/`), then `python -m retrieval.image_index`; check that it prints about 160 entries, then restart the API. **`factdrill_pairs` also re-scores CLIP and overwrites `docs/results/clip_factdrill.json` and `.md` with the new sample**: restore them with `git checkout -- docs/results/clip_factdrill.json docs/results/clip_factdrill.md` unless you mean to publish new results |
 | `data/interim/casia/` | CASIA v2 split into train, val and test folders (the demo's two test images are here) | `python -m ml.image.prepare_casia` (needs the CASIA v2 download; see the README) |
-| `models/image_vit/` | Image tampering model (top-level weights; `checkpoint-*` can be deleted) | `python -m ml.image.prepare_casia`, then `python -m ml.image.train_casia` |
+| `models/trufor/` (275 MB) | TruFor, the edited-photo detector the app uses, by GRIP-UNINA. **Licence: non-profit use only, credit required** | `python -m ml.image.trufor` (the authors' server is slow: allow up to an hour), then restart the API |
+| `models/image_vit/` | Our earlier image tampering model, not used by the app (top-level weights; `checkpoint-*` can be deleted) | `python -m ml.image.prepare_casia`, then `python -m ml.image.train_casia` |
 
 Checkpoint folders inside `models/style_*` can be deleted to save disk; the final weights sit at
 the top of each folder.

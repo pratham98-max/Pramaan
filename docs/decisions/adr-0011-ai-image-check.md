@@ -56,12 +56,14 @@ compared with the question the app uses (scratch run; unverified: no saved recor
 | 20 AI images from generators, called AI or edited | 10 | 17 |
 | 20 real photos, called AI or edited | 0 | 7 |
 | 29 AI pictures from fact-check sites, called AI | 24 | 28 |
-| 30 photos from 2013-2021 fact-checks, called AI | 0 | 0 |
-| The same 30 photos, called edited | 4 | 17 |
+| 30 pictures from 2013-2021 fact-checks (too old to be AI), called AI | 0 | 0 |
 | CASIA: 20 edited and 20 real photos, called edited | not run | 4 and 2 |
 
 It invents faults in real photos, and it does not find edits. Calling a real photo fake is the worse mistake, so
 the app's question stays. What was added is the file's own "made with AI" label ([[image-branch]]).
+
+> ⚠️ Do not use fact-check pictures as "unedited" photos: most carry a "FACT CHECKED" stamp, added text or a
+> collage. How often they were called edited is therefore left out.
 
 > ⚠️ The pictures from fact-check sites are famous, and some carry a stamp, so 24 of 29 is optimistic.
 

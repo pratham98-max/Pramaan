@@ -31,7 +31,7 @@ Restart the API after changing any of them.
 | `limits.max_text_chars` | 5000 | nothing: the real limit is `max_text_chars` in `apps/api/core/config.py:44` |
 | `retrieval.min_similarity` | 0.8467 | e5 cut-off ([[evidence-index]]) |
 
-Code constants that are not in YAML: `VIT_FLAG_THRESHOLD` 0.60 in `apps/api/branches/image.py`
+Code constants that are not in YAML: `EDIT_FLAG_THRESHOLD` 0.90 in `apps/api/branches/image.py`
 and `RATING_MIN_OVERLAP` 0.5 / `RATING_MIN_SHARED_WORDS` 2 in `apps/api/evidence/live_lookup.py`.
 
 ## Other YAML files

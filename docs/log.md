@@ -144,3 +144,10 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - [[known-defects]]: D9, D10, D13, D14, D15, D17 and most of D11 fixed; D18 split off. [[storage-and-security]],
   [[configuration]], [[request-flow]], [[state-machines]] and the final report updated.
 - [[adr-0011-ai-image-check]] records a sharper question that was rejected; [[image-branch]] the AI label.
+
+## [2026-12-20] update | TruFor finds edited photos, in place of our ViT
+
+- [[adr-0016-trufor-finds-edits]] added; it replaces [[adr-0006-vit-flag-threshold]] and
+  [[adr-0008-gradcam-not-localisation]]. [[image-branch]], [[verdict-and-evidence]], [[configuration]], [[demo]],
+  [[known-defects]], the README and the final report updated.
+- [[adr-0011-ai-image-check]]: a count on stamped fact-check pictures was removed.

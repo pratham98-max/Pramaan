@@ -39,7 +39,7 @@ Why each rule is the way it is: [[adr-0001-rating-only-verdict]], [[adr-0002-unr
 request: [[request-flow]].
 
 > ⚠️ Do not let the image or caption checks move an unrated score below 40. Before this was fixed,
-> a ViT flag and a low CLIP match gave 29 labelled "uncertain", the same number the demo shows as
+> an "edited" flag and a low CLIP match gave 29 labelled "uncertain", the same number the demo shows as
 > "likely misleading". Their warnings appear as reasons instead.
 
 This was decided by the user after measuring. Word overlap scored a death hoax 82 "credible"
@@ -133,11 +133,10 @@ an unrated hit can end the search before a rated one is found.
 > (`consistency.languages`: en, hi, mr). Tamil scored no better than chance and Bengali is untested;
 > adding them would put wrong "caption does not match" warnings on posts.
 
-> ⚠️ The heatmap is Grad-CAM only when a ViT is loaded (`apps/api/explain/gradcam.py:76`); its alt
-> text then starts "Grad-CAM". Do not describe it as showing the edit: its peak lands in the
-> edited area at chance rate (`docs/results/gradcam_casia.md`). Grad-CAM hooks the shared model, so
-> `apps/api/branches/image.py` holds a lock around both forward passes. The `pytorch_grad_cam` package must be installed after the CUDA build
-> of torch, or it replaces torch with a CPU-only version (`requirements-ml.txt`).
+> ⚠️ The heatmap shows where TruFor sees an edit, only on a photo it flags ([[adr-0016-trufor-finds-edits]]). Without
+> TruFor it is an error-level map, which does not show where an edit is. For the training scripts, install
+> `pytorch_grad_cam` after the CUDA build of torch, or it replaces torch with a CPU-only version
+> (`requirements-ml.txt`).
 
 > ⚠️ `models/`, `retrieval/index/` and `data/raw/` are not in git. The app and tests fall back
 > without them, so a green test run does not show the real model or index working. Build

@@ -10,7 +10,7 @@
 - [AGENTS.md](AGENTS.md) — Engineering standards, security boundaries, and commands
 - [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Phased roadmap, with a status table of what is built
 - [docs/index.md](docs/index.md) — Project wiki: request flow, each branch, API and configuration reference, setup, and reading routes
-- [docs/decisions/](docs/decisions/) — Decision records (ADR-0001 to ADR-0015) and [known defects](docs/decisions/known-defects.md): why the running system differs from the design, and its open bugs
+- [docs/decisions/](docs/decisions/) — Decision records (ADR-0001 to ADR-0016) and [known defects](docs/decisions/known-defects.md): why the running system differs from the design, and its open bugs
 - [docs/report/FINAL_REPORT.md](docs/report/FINAL_REPORT.md) and [docs/report/ERROR_ANALYSIS.md](docs/report/ERROR_ANALYSIS.md) — Measured results and failure cases
 - [docs/artifacts.md](docs/artifacts.md) — Where models, indexes and datasets live and how to rebuild them
 
@@ -67,7 +67,9 @@ python -m retrieval.factdrill
 python -m retrieval.factcheck_feed         # optional: Google's fact-check file, searched by meaning
 python -m ml.text.eval_evidence --retrieval
 python -m ml.text.eval_evidence --stance
-# 4. Image tampering model (writes models/image_vit) and the image-caption check
+# 4. Images: TruFor finds edited photos (non-profit licence; about 250 MB from a slow server)
+python -m ml.image.trufor
+# Our earlier image model (writes models/image_vit, not used by the app) and the image-caption check
 python -m ml.image.prepare_casia
 python -m ml.image.train_casia            # --eval-only re-measures a trained model
 python -m ml.image.gradcam_pointing       # does the heatmap point at the edit?
@@ -95,7 +97,8 @@ response's `model_versions` says what actually ran.
 | Marathi target | Not measured on the PRD gold set; on 87 X-Fact claims (all misleading) recall is 0.575, below 0.75 ([comparison](docs/results/text_style_comparison.md)) | False alarms in Marathi are not measured |
 | Hindi / other language targets | **Not met or not measurable** | Hindi, Marathi and Bangla X-Fact data has almost no true claims, so no macro-F1 for them |
 | Final 0-100 score | **Not measured** | It comes from hand-set rules, not a trained or calibrated model |
-| Image tampering (ViT) | Accuracy 0.781, macro-F1 0.753 on held-out CASIA v2; **no better than the ELA baseline** (0.781 / 0.753) ([results](docs/results/image_casia.md)) | At the app's flag threshold (0.60) it catches 50% of tampered images and flags 11% of real ones. Only CASIA v2 is tested, so real social-media photos are not measured. The Grad-CAM heatmap's peak falls in the edited area 8% of the time, the same as chance ([results](docs/results/gradcam_casia.md)): it does not show where an edit is |
+| Edited photos ([TruFor](https://github.com/grip-unina/TruFor), GRIP-UNINA, CVPR 2023; not our model) | On 38 ordinary photos: 27 pasted and 24 copied edits caught, 1 real photo wrongly flagged | Small test with edits we made, and the threshold was chosen on it. On careful CASIA edits it never saw it caught 65 of 150. Non-profit licence |
+| Our earlier image model (ViT), no longer used | Accuracy 0.781, macro-F1 0.753 on held-out CASIA v2; **no better than the ELA baseline** (0.781 / 0.753) ([results](docs/results/image_casia.md)) | On the same 38 ordinary photos it wrongly flagged 13 real ones. Its heatmap pointed at the edit no more often than chance ([results](docs/results/gradcam_casia.md)) |
 | Image-caption match (CLIP) | ROC-AUC 0.85 (95% CI 0.79-0.91) for en, hi and mr together; en 0.96, hi 0.83, mr 0.76 (0.59-0.90); ta 0.39 (no better than chance); Bengali untested ([results](docs/results/clip_factdrill.md)) | About 20 images per language, with fact-checkers' headlines, which is easier than real posts. The app checks only en, hi, mr (chosen from these results, so optimistic); there it catches 64% of mismatches and flags 10% of matched pairs |
 | Explanations | Similar deletion drop for word removal, LIME and the SHAP library, but word removal's insertion gain is about 25-30% lower; it is 4 to 26 times faster ([results](docs/results/explain_xlmr.md)) | 60 claims, no confidence intervals. The app uses word removal for speed. No user study was done |
 | Fusion | **Not trained** | No labelled text-and-image data was found; the score comes from rules. Files named `*_sample*`, `eval_summary.md` and `text_summary.md` in `docs/results/` are smoke tests on tiny or synthetic samples |
