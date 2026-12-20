@@ -51,13 +51,15 @@ therefore reads "uncertain".
 > though it looks like the obvious way to make the demo livelier. Both failures above came
 > from that.
 
-> ⚠️ The optional model cannot overrule a rating. It can only say that one is about another claim, which
-> turns it into "related" ([[adr-0012-same-claim-check]]).
+> ⚠️ The optional model cannot overrule a rating. It can only say that one does not show the post itself
+> to be true or false, which turns it into "related" ([[adr-0014-what-a-fact-check-proves]]).
 
 ## How evidence is gathered
 
 A post that is not in English and found no rating is also searched in English, if Gemini is on
 ([[adr-0013-search-in-english-too]]).
+
+Google's fact-check file, when built, adds up to 4 matches by meaning ([[evidence-index]]).
 
 The local index gets the **whole post**; the live lookups get one extracted sentence
 (`apps/api/routers/verify.py:112-126`).

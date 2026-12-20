@@ -25,7 +25,7 @@ differs. This page follows one `POST /v1/verify` through the code. Fields: [[api
 `lifespan` (`apps/api/main.py:64`) loads everything once: the database, the text, image,
 consistency and metadata branches, the lexical stance classifier, the FactDrill retriever, the
 local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP rate limiter
-(60 requests a minute).
+(20 requests a minute).
 
 > ⚠️ `/health` reports `models_loaded: true` as soon as startup finishes
 > (`apps/api/main.py:95`), whether or not a model folder was found: every branch falls back

@@ -40,8 +40,8 @@ values and status strings. "Gap" marks a transition that is missing or wrong; ea
 | 7 | Stale image | no claimed date (never flagged); dated -> fresh or stale, from EXIF or an earlier match | `apps/api/evidence/reverse_image.py:209` | - |
 | 8 | Result cache | absent -> stored (24 h, 256 entries) -> expired or pushed out. Not stored when a search for ratings, the AI check, a model or the save failed, or when a rating counts without Gemini's answer that it fits the post | `apps/api/routers/verify.py:623` | - |
 | 9 | Explanation cache | always stored -> expired or pushed out -> 404 | `apps/api/routers/verify.py:643` | - |
-| 10 | Feedback review | pending -> approved or rejected -> either again | `apps/api/routers/admin.py:100` | D13 |
-| 11 | Rate limit, per client | under the limit -> full (429) -> under, as hits leave the 60 s window | `apps/api/core/rate_limit.py:21` | D9 |
+| 10 | Feedback review | pending -> approved or rejected (final: 409) | `apps/api/routers/admin.py:100` | - |
+| 11 | Rate limit, per client | under the limit -> full (429) -> under, as hits leave the 60 s window | `apps/api/core/rate_limit.py:21` | - |
 | 12 | RSS feed cache | absent -> fresh -> expired. A failed fetch is not stored | `apps/api/evidence/live_lookup.py:252` | - |
 | 13 | Model loading, once at startup | trained model, fallback (TF-IDF, ELA, empty index) or unavailable (CLIP) | `apps/api/main.py:64` | D12 |
 
@@ -49,8 +49,8 @@ values and status strings. "Gap" marks a transition that is missing or wrong; ea
 
 Order matters. Caps add up: each can only lower the score, so the lowest one applies:
 
-1. Gemini says a rated fact-check is about another claim -> it becomes "related"
-   ([[adr-0012-same-claim-check]]).
+1. Gemini says a rated fact-check does not show the post itself to be true or false -> it becomes "related"
+   ([[adr-0014-what-a-fact-check-proves]]).
 2. `contradicts > 0` and `supports == 0` -> **refuted** (at most 30).
 3. Both -> **disputed**. Only `supports` -> **supported**. Neither -> **unjudged**. In a refuted
    result the AI's own opinion is shown as a reason but changes nothing. In a supported one it cannot

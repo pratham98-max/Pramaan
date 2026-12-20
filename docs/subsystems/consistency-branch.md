@@ -2,7 +2,7 @@
 title: Consistency branch (does the caption match the image)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-20
 sources:
   - code: apps/api/branches/consistency.py
   - code: ml/consistency/clip_score.py
@@ -12,7 +12,7 @@ sources:
   - code: config/models.yaml
   - code: config/thresholds.yaml
   - code: docs/results/clip_factdrill.md
-verified_at: a5f3a3d
+verified_at: 475380c
 ---
 
 # Consistency branch (does the caption match the image)
@@ -26,7 +26,8 @@ Multilingual CLIP (`clip-ViT-B-32-multilingual-v1` for text and `clip-ViT-B-32` 
 
 - `skipped` when there is no image;
 - `unavailable` when the models are not in the local folders of `config/models.yaml`, or the
-  language is not in `consistency.languages` ([[adr-0007-clip-languages]]);
+  language is not in `consistency.languages` ([[adr-0007-clip-languages]]). A Tamil or Bengali caption is put
+  into English first, so it is unavailable only without Gemini ([[adr-0015-captions-in-english]]);
 - otherwise the cosine similarity, with `low_clip_sim` below `consistency.min_similarity`
   (0.2127).
 

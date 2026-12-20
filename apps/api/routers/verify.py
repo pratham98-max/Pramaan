@@ -100,7 +100,7 @@ def _translate_once(request: Request, query: str) -> Translation:
 async def _check_caption(
     branch: Any, text: str, lang: SupportedLang, image_bytes: bytes | None, translation: Translation
 ) -> BranchResult:
-    """Compare image and caption; in English for a language the model cannot read (ADR-0007)."""
+    """Compare image and caption; in English for a language the model cannot read (ADR-0015)."""
     measured = getattr(branch, "languages", None)  # None: every language
     if image_bytes and measured is not None and lang not in measured:
         try:

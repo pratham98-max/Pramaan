@@ -2,7 +2,7 @@
 title: "ADR-0011: Judge the image and the news separately, with Gemini for AI images"
 type: decision
 created: 2026-12-18
-updated: 2026-12-19
+updated: 2026-12-20
 sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/fusion/early.py
@@ -45,6 +45,25 @@ caption" hid "AI-generated". (These counts are unverified: no saved record.)
   clock alone made it "likely false" (28) before 2026-12-19.
 - The AI's opinion of the news never overrules a fact-checker's rating ([[adr-0001-rating-only-verdict]]). It
   is still shown as a reason.
+
+## A sharper question, tested on 2026-12-20 and rejected
+
+`gemini-3.1-flash-lite` was asked about the image alone, told to check hands, text, shadows and edges, and
+compared with the question the app uses (scratch run; unverified: no saved record).
+
+| Images | App's question | Sharper question |
+|---|---|---|
+| 20 AI images from generators, called AI or edited | 10 | 17 |
+| 20 real photos, called AI or edited | 0 | 7 |
+| 29 AI pictures from fact-check sites, called AI | 24 | 28 |
+| 30 photos from 2013-2021 fact-checks, called AI | 0 | 0 |
+| The same 30 photos, called edited | 4 | 17 |
+| CASIA: 20 edited and 20 real photos, called edited | not run | 4 and 2 |
+
+It invents faults in real photos, and it does not find edits. Calling a real photo fake is the worse mistake, so
+the app's question stays. What was added is the file's own "made with AI" label ([[image-branch]]).
+
+> ⚠️ The pictures from fact-check sites are famous, and some carry a stamp, so 24 of 29 is optimistic.
 
 ## Consequences
 

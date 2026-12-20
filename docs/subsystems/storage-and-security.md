@@ -9,13 +9,14 @@ sources:
   - code: apps/api/core/security.py
   - code: apps/api/core/logging.py
   - code: apps/api/core/rate_limit.py
+  - code: apps/api/core/body_limit.py
   - code: apps/api/core/cache.py
   - code: apps/api/core/config.py
   - code: apps/api/routers/admin.py
   - code: apps/api/routers/feedback.py
   - code: apps/api/main.py
   - code: apps/api/evidence/link_check.py
-verified_at: 2bb8008
+verified_at: 475380c
 ---
 
 # Storage, privacy and API security
@@ -44,19 +45,24 @@ The popup says this under the Verify button (`input.privacyNotice`, `apps/extens
 
 - **SSRF**: every fetched URL (image URLs, evidence links, redirects) must be HTTP(S) on a public
   address (`is_safe_public_url`, `apps/api/core/security.py:17`); evidence links must also be on
-  the allowlist in `config/sources.yaml` (`apps/api/evidence/link_check.py`).
+  the allowlist in `config/sources.yaml` (`apps/api/evidence/link_check.py`). An image link is fetched from the
+  very address that was checked, so a second look-up cannot point it inside.
 - **Uploads**: JPEG, PNG or WebP up to 5 MB; text up to 5000 characters (`apps/api/core/config.py`).
-- **Rate limit**: 60 requests a minute per client IP, in memory (`apps/api/core/rate_limit.py`), on
-  `/v1/verify` only. The IP comes from `X-Forwarded-For`, which a client can fake ([[known-defects]], D9).
+- **Rate limit**: 20 requests a minute per client address, in memory (`apps/api/core/rate_limit.py`), on
+  `/v1/verify` and `/v1/feedback`. The address is the connection's; `X-Forwarded-For` is ignored.
+- **Request size**: anything over the image limit plus 1 MB is stopped while it arrives
+  (`apps/api/core/body_limit.py`); photos over 20 megapixels are refused.
 - **CORS**: the configured origins plus any `chrome-extension://` origin and localhost
-  (`apps/api/main.py:114`), no credentials.
+  (`apps/api/main.py:135`), no credentials.
 - **Admin**: `/v1/admin/feedback` needs `Authorization: Bearer <ADMIN_BEARER_TOKEN>`, compared in
-  constant time (`apps/api/routers/admin.py:35`).
+  constant time (`apps/api/routers/admin.py:44`).
 
-> ⚠️ `ADMIN_BEARER_TOKEN` and `HASH_SALT` have development defaults in
-> `apps/api/core/config.py` and nothing refuses them outside development, and
-> `docker/docker-compose.yml` loads `.env.example`. Set both in `.env` before running anywhere but
-> your own machine; with the default salt the stored hashes can be recomputed from guessed posts.
+> ⚠️ Going online: set `APP_ENV=production` and your own `ADMIN_BEARER_TOKEN` and `HASH_SALT` in `.env`. The
+> API then refuses to start with the example values; in development it starts, but the example token opens
+> nothing. `docker/docker-compose.yml` loads `.env.example`, so it needs a real `.env` first.
+
+> ⚠️ Behind a proxy every visitor has the proxy's address and shares one limit. Start uvicorn with
+> `--proxy-headers --forwarded-allow-ips <proxy address>`, never `*`, or the limit can be faked again.
 
 > ⚠️ The rate limiter and both caches live in one process. Behind several workers each has its
 > own, so the real limit multiplies.

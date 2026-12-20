@@ -12,7 +12,7 @@ verified_at: a56b806
 
 # ADR-0012: Gemini says which fact-checks are about the post's claim
 
-**Status:** accepted (user approval).
+**Status:** accepted; the question was replaced by [[adr-0014-what-a-fact-check-proves]] (user approval).
 
 ## Context
 

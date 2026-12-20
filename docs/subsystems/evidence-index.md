@@ -2,9 +2,10 @@
 title: Evidence index (FactDrill corpus and fact-checked images)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 sources:
   - code: retrieval/factdrill.py
+  - code: retrieval/factcheck_feed.py
   - code: retrieval/build_index.py
   - code: retrieval/embed.py
   - code: retrieval/build_corpus.py
@@ -47,6 +48,12 @@ fallback keeps 0.50. Recall is measured by `python -m ml.text.eval_evidence --re
 (`docs/results/retrieval_factdrill.json`: recall@5 0.837). `retrieval/build_corpus.py`,
 `retrieval/build_index.py` (`make index`) and `retrieval/eval_retrieval.py` are the generic pipeline from the original
 design, used by the smoke tests.
+
+## Text: Google's fact-check file (optional)
+
+`python -m retrieval.factcheck_feed` downloads Google's file (about 210 MB) and writes 28,369 rated claims from
+our allowlisted publishers to `retrieval/index/feed/`; embedding takes about 45 s on a GPU. Restart the API after it. Its
+matches count only with Gemini's answer ([[adr-0014-what-a-fact-check-proves]]). `--no-download` reuses the file.
 
 ## Images: fact-checked photos
 

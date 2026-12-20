@@ -136,3 +136,11 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 ## [2026-12-20] update | two improvements tested, not added
 
 - The final report (section 9) has the results for Google's fact-check collection and an open AI-image detector.
+
+## [2026-12-20] update | ratings must prove something, Google's file, captions in English, security
+
+- [[adr-0014-what-a-fact-check-proves]] and [[adr-0015-captions-in-english]] added, with
+  `docs/results/clip_via_english.md` and `docs/results/held_out_posts.md`.
+- [[known-defects]]: D9, D10, D13, D14, D15, D17 and most of D11 fixed; D18 split off. [[storage-and-security]],
+  [[configuration]], [[request-flow]], [[state-machines]] and the final report updated.
+- [[adr-0011-ai-image-check]] records a sharper question that was rejected; [[image-branch]] the AI label.

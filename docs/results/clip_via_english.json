@@ -1,0 +1,54 @@
+{
+  "threshold": 0.2127,
+  "translated_with": "gemini-3.1-flash-lite",
+  "rows": {
+    "Tamil, as written": {
+      "pairs": 80,
+      "roc_auc": 0.527,
+      "roc_auc_95ci": [
+        0.392,
+        0.656
+      ],
+      "mismatches": 40,
+      "caught": 18,
+      "matched": 40,
+      "wrongly_flagged": 13
+    },
+    "Tamil, through English": {
+      "pairs": 80,
+      "roc_auc": 0.791,
+      "roc_auc_95ci": [
+        0.689,
+        0.883
+      ],
+      "mismatches": 40,
+      "caught": 19,
+      "matched": 40,
+      "wrongly_flagged": 5
+    },
+    "Bengali, as written": {
+      "pairs": 80,
+      "roc_auc": 0.547,
+      "roc_auc_95ci": [
+        0.416,
+        0.669
+      ],
+      "mismatches": 40,
+      "caught": 14,
+      "matched": 40,
+      "wrongly_flagged": 13
+    },
+    "Bengali, through English": {
+      "pairs": 80,
+      "roc_auc": 0.893,
+      "roc_auc_95ci": [
+        0.82,
+        0.952
+      ],
+      "mismatches": 40,
+      "caught": 18,
+      "matched": 40,
+      "wrongly_flagged": 0
+    }
+  }
+}

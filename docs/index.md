@@ -45,13 +45,15 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[adr-0004-accept-403-for-used-ratings]] -- 403 links only for ratings that decide the stance
 - [[adr-0005-style-model-weight-zero]] -- the style model is shown but not scored
 - [[adr-0006-vit-flag-threshold]] -- the ViT flags at 0.60
-- [[adr-0007-clip-languages]] -- caption check only for en, hi, mr
+- [[adr-0007-clip-languages]] -- captions are matched as written only for en, hi, mr
 - [[adr-0008-gradcam-not-localisation]] -- the heatmap does not show the edit
 - [[adr-0009-factdrill-evidence-corpus]] -- FactDrill with e5 as stored evidence
 - [[adr-0010-non-atomic-index-rebuild]] -- the index rebuild is not atomic (accepted risk)
 - [[adr-0011-ai-image-check]] -- image and news are judged separately; Gemini checks for AI images
 - [[adr-0012-same-claim-check]] -- Gemini says which fact-checks are about the post's claim
 - [[adr-0013-search-in-english-too]] -- regional-language posts are also searched in English
+- [[adr-0014-what-a-fact-check-proves]] -- a rating counts only if it proves the post true or false
+- [[adr-0015-captions-in-english]] -- Tamil and Bengali captions are compared with the image in English
 - [[known-defects]] -- open bugs found in the audit of 2026-12-19; read before a demo or a release
 
 ## reference

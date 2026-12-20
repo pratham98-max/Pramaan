@@ -2,7 +2,7 @@
 title: Configuration (YAML files and environment variables)
 type: reference
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 sources:
   - code: apps/api/core/config.py
   - code: config/thresholds.yaml
@@ -27,7 +27,7 @@ Restart the API after changing any of them.
 | `evidence_gate.uncertain_score_cap` | 59 | [[adr-0002-unrated-score-clamp]] |
 | `stale_image.stale_days` | 30 | earlier match this much older than the claimed date is stale |
 | `consistency.min_similarity` | 0.2127 | [[adr-0007-clip-languages]] |
-| `consistency.languages` | en, hi, mr | same |
+| `consistency.languages` | en, hi, mr | matched as written; other languages in English ([[adr-0015-captions-in-english]]) |
 | `limits.max_text_chars` | 5000 | nothing: the real limit is `max_text_chars` in `apps/api/core/config.py:44` |
 | `retrieval.min_similarity` | 0.8467 | e5 cut-off ([[evidence-index]]) |
 
@@ -53,7 +53,8 @@ and `RATING_MIN_OVERLAP` 0.5 / `RATING_MIN_SHARED_WORDS` 2 in `apps/api/evidence
 | `GROQ_API_KEY` | optional backup, asked only when Gemini gives no usable answer; sends the post and image to Groq |
 | `REVERSE_IMAGE_API_KEY`, `REVERSE_IMAGE_ENDPOINT` | optional external reverse-image search |
 | `CORS_ORIGINS` | allowed web origins |
-| `APP_ENV`, `LOG_LEVEL` | nothing yet: read into settings but never used |
+| `APP_ENV` | `production` refuses to start with the example admin token or salt ([[storage-and-security]]) |
+| `LOG_LEVEL` | nothing yet: read into settings but never used |
 | `HF_TOKEN`, `WANDB_API_KEY`, `YOUTUBE_API_KEY` | offline training and scraping only |
 
 > ⚠️ Never print, log or commit a key, and never paste one into a doc page; copy

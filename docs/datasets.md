@@ -47,6 +47,7 @@
 | **CASIA v1.0 / Columbia / COVER** | Image forensics (test) | N/A | `TBD (verify)` | Authentic / Tampered | Research-only | Cross-dataset drop expected; report honestly |
 | **COSMOS** | Image–text consistency (test) | `en` (translated pairs for Indic) | `TBD (verify)` | Out-of-context / In-context | `TBD (verify academic licence)` | English-centric; Indic requires translation |
 | **NewsCLIPpings** | Image–text consistency | `en` | `TBD (verify)` | Pristine / Falsified | `TBD (verify)` | Synthetic mismatch distribution |
+| **Google fact-check file (Data Commons)** | Evidence | Many (incl. `hi, mr, ta, bn, en`) | 99,699 claims; 28,369 used | Publishers' own ratings | Licence not found on the pages checked (2026-12-20); local use only, confirm before release | Well-known rumours; updated by Google at any time |
 | **MuMiN (Indic subset)** | Fusion, Retrieval | 41 langs | `TBD (verify)` | Factuality / Veracity | `TBD (verify academic/Twitter dehydrated IDs)` | Many tweet IDs may be stale/deleted |
 | **Pramaan Gold v1 (custom)** | Text, Image, Fusion | `mr` ($\ge 500$ target), `hi` ($\ge 500$ target) | `0` (Phase 1 pipeline ready) | `credible`, `misleading`, `unverifiable` | Internal research (dehydrated IDs/URLs + labels only) | Annotator calibration ($\kappa$) required before training |
 

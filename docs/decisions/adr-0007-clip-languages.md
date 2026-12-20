@@ -13,7 +13,7 @@ verified_at: a5f3a3d
 
 # ADR-0007: The image-caption check runs only for English, Hindi and Marathi
 
-**Status:** accepted.
+**Status:** accepted. Since [[adr-0015-captions-in-english]] a Tamil or Bengali caption is compared in English.
 
 ## Context
 

@@ -2,7 +2,7 @@
 title: Image branch (tampering, EXIF, heatmap)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-20
 sources:
   - code: apps/api/branches/image.py
   - code: apps/api/explain/gradcam.py
@@ -26,6 +26,13 @@ statistics, the 64-bit dHash used by the reused-image check, and the ViT tamperi
 when `models/image_vit` exists. `strip_exif_bytes` re-encodes the image without EXIF before it is
 passed on (`apps/api/branches/image.py:37`). The ViT flags an edit at 0.60
 ([[adr-0006-vit-flag-threshold]]).
+
+`ai_label` (`ml/image/ela.py`) reads what the file says about itself: the standard "made with AI" or "edited with AI"
+label, or the settings Stable Diffusion programs save in a PNG. A label counts like Gemini's answer and works
+without it (`apps/api/fusion/early.py`).
+
+> ⚠️ Most social networks remove these labels, so their absence proves nothing: of the 29 AI pictures we collected
+> from fact-check sites none had one. A label can also be forged.
 
 The heatmap is Grad-CAM from the ViT, or an error-level map without one
 (`apps/api/explain/gradcam.py:108`). Neither locates the edit
