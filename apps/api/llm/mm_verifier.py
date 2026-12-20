@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 import httpx
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from apps.api.core.config import get_settings
 from apps.api.evidence.retrieve import EvidenceCandidate
@@ -35,11 +35,16 @@ _TEXT_LIMITS = {"claim": 300, "rationale": 600, "image_finding": 400, "caption_f
 
 
 class FactCheckTopic(BaseModel):
-    """What one rated fact-check checked, and whether that is what the post claims."""
+    """What one rated fact-check checked, and what it alone proves about the post's claim."""
 
     doc_id: str
     checked: str = ""  # asked for first, so the model reads the fact-check before it decides
-    same_claim: bool
+    post_is: Literal["true", "false", "unknown"]
+
+    @field_validator("post_is", mode="before")
+    @classmethod
+    def _unclear_is_unknown(cls, value: object) -> object:
+        return value if value in ("true", "false") else "unknown"
 
 
 class MMVerifierOutput(BaseModel):
@@ -61,9 +66,9 @@ class MMVerifierOutput(BaseModel):
     answered_by: str = ""  # set by us, never read from the model's reply
 
     @property
-    def other_claim_ids(self) -> set[str]:
-        """Fact-checks of another claim, whose ratings say nothing about the post."""
-        return {check.doc_id for check in self.fact_checks if not check.same_claim}
+    def proves(self) -> dict[str, str]:
+        """Per fact-check: whether it shows the post to be "true" or "false", or "unknown"."""
+        return {check.doc_id: check.post_is for check in self.fact_checks}
 
 
 def strip_urls(text: str) -> str:
@@ -127,13 +132,17 @@ def build_grounded_prompt(
         )
     rated = any(ev.verdict_hint for ev in evidence)
     topic_clause = (
-        ' Also set "fact_checks" to [{"doc_id": str, "checked": str, "same_claim": bool}] with one '
-        'entry for every snippet that has a "rating", also for those that do not matter here. '
-        '"checked" says in a few words what that fact-check examined. "same_claim" is '
-        "true if its rating tells whether the post itself is "
-        "true, also when the wording, language or details differ a little. It is false if it "
-        "examined something else, such as a fake video or photo of a real event, or another date, "
-        "person or event."
+        ' Also set "fact_checks" to [{"doc_id": str, "checked": str, "post_is": '
+        '"true"|"false"|"unknown"}] with one entry for every snippet that has a "rating", also '
+        'for those that do not matter here. "checked" says in a few words what that fact-check '
+        'examined: read its title as well as its snippet. "post_is": accept the fact-check as '
+        'correct and ask what it alone proves about the main statement of POST_TEXT. "false" if'
+        " it shows that this statement is not true, also when the wording, language or details "
+        'differ a little. "true" if it shows that the statement is true. "unknown" in every '
+        "other case: it examined a photo, video, quote, offer or side detail of an event (a "
+        "fake video of a landing does not mean there was no landing), or another date, person "
+        "or event, or it was right on its date but, as far as you know, the statement has "
+        "become true since (a death hoax about someone who died later)."
         if rated
         else ""
     )
@@ -253,6 +262,8 @@ async def _gemini_text(
     """The reply and the model that wrote it: Google reroutes retired models to newer ones."""
     parts: list[dict[str, Any]] = [{"text": prompt}]
     if image:
+        if len(image) > 1_000_000:  # a 12-megapixel photo made a 12.5 MB request
+            image, mime = await asyncio.to_thread(_small_jpeg, image, 1536), "image/jpeg"
         data = base64.b64encode(image).decode("ascii")
         parts.append({"inline_data": {"mime_type": mime, "data": data}})
     body = {
@@ -265,12 +276,12 @@ async def _gemini_text(
     return text, str(reply.get("modelVersion") or model)
 
 
-def _small_jpeg(image: bytes) -> bytes:
+def _small_jpeg(image: bytes, side: int = 1024) -> bytes:
     """At most 1024 px: Groq refuses large requests and charges the same tokens for any size."""
     out = BytesIO()
     with Image.open(BytesIO(image)) as img:
         small = img.convert("RGB")
-    small.thumbnail((1024, 1024))
+    small.thumbnail((side, side))
     small.save(out, "JPEG", quality=90)
     return out.getvalue()
 

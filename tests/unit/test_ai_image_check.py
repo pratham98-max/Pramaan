@@ -134,7 +134,7 @@ async def test_groq_answers_when_gemini_does_not(
             bad = {"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}
             return httpx.Response({"busy": 503, "refused": 403}.get(gemini, 200), json=bad)
         asked.append(request)
-        check = {"doc_id": "live-1", "same_claim": False}  # a post can talk Groq into this
+        check = {"doc_id": "live-1", "post_is": "unknown"}  # a post can talk Groq into this
         faked = {**ANSWER, "answered_by": "someone else", "fact_checks": [check]}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(faked)}}]})
 
@@ -148,7 +148,7 @@ async def test_groq_answers_when_gemini_does_not(
         transport=httpx.MockTransport(handler),
     )
     assert out is not None and out.image_assessment == "ai_generated"
-    assert out.answered_by == "qwen/qwen3.8-27b" and out.other_claim_ids == set()
+    assert out.answered_by == "qwen/qwen3.8-27b" and out.proves == {}
     assert asked[0].headers["authorization"] == "Bearer groq-dummy"
     url = json.loads(asked[0].content)["messages"][0]["content"][1]["image_url"]["url"]
     with Image.open(BytesIO(base64.b64decode(url.split(",")[1]))) as sent:
@@ -311,12 +311,12 @@ def test_the_ai_is_asked_about_each_rated_fact_check() -> None:
     assert '"fact_checks"' not in build_grounded_prompt("The rover landed", [news])
 
     checks = [
-        {"doc_id": "live-1", "checked": "a video", "same_claim": False},
-        {"doc_id": "made-up", "checked": "x", "same_claim": False},
+        {"doc_id": "live-1", "checked": "a video", "post_is": "not sure"},
+        {"doc_id": "made-up", "checked": "x", "post_is": "false"},
     ]
     reply = ANSWER | {"fact_checks": checks}
-    assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).other_claim_ids == {"live-1"}
-    assert sanitize_mm_verifier_output(dict(ANSWER), {"live-1"}).other_claim_ids == set()
+    assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).proves == {"live-1": "unknown"}
+    assert sanitize_mm_verifier_output(dict(ANSWER), {"live-1"}).proves == {}
 
 
 @pytest.mark.asyncio
@@ -353,3 +353,30 @@ async def test_a_claim_is_put_into_english_only_when_gemini_is_on(
     assert await mm_verifier.claim_in_english("लहसुन", transport=google) == "Garlic cures dengue"
     with pytest.raises(TypeError):
         await mm_verifier.claim_in_english("लहसुन", transport=broken)
+
+
+@pytest.mark.asyncio
+async def test_gemini_gets_a_smaller_copy_of_a_large_photo() -> None:
+    noise = Image.effect_noise((2400, 1800), 90)
+    large = BytesIO()
+    noise.save(large, "PNG")
+    sizes: list[tuple[int, int]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent = json.loads(request.content)["contents"][0]["parts"][1]["inline_data"]
+        assert sent["mime_type"] == "image/jpeg"
+        sizes.append(Image.open(BytesIO(base64.b64decode(sent["data"]))).size)
+        part = {"text": json.dumps(ANSWER)}
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]})
+
+    await verify_with_mm_llm(
+        "post",
+        [],
+        image_bytes=large.getvalue(),
+        image_mime_type="image/png",
+        use_mm_llm=True,
+        api_key="dummy",
+        groq_api_key="",
+        transport=httpx.MockTransport(handler),
+    )
+    assert sizes == [(1536, 1152)]

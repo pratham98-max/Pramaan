@@ -298,6 +298,22 @@ async def _gather_evidence(
     return items, retained, complete
 
 
+def _rating_counts(item: EvidenceItem, cand: EvidenceCandidate, proves: dict[str, str]) -> bool:
+    """Whether a rating says something about the post itself, not only about its topic.
+
+    The AI can only set a rating aside, never add one (ADR-0012). Without its answer a rating
+    counts only if it was found by the post's own words: a translation may say something else, and
+    a match by meaning may only share the topic.
+    """
+    needed = {"contradicts": "false", "supports": "true"}.get(item.stance)
+    if needed is None:
+        return True
+    answer = proves.get(cand.doc_id)
+    if answer is None:
+        return not (cand.english_claim or cand.by_meaning)
+    return answer == needed
+
+
 async def _gather_reverse_matches(
     request: Request,
     image_bytes: bytes | None,
@@ -585,17 +601,15 @@ async def verify_post(
             for item, cand in zip(evidence_items, mm_candidates, strict=True)
         ):
             mm_complete = False  # a rating counts, but Gemini did not say it is about this claim
-    # A translation may say something else than the post, and a match by meaning may only share
-    # its topic, so these ratings need Gemini's yes.
-    checks = mm_output.fact_checks if mm_output is not None else []
-    same = {check.doc_id for check in checks if check.same_claim}
-    other = {cand.doc_id for cand in mm_candidates if cand.english_claim or cand.by_meaning} - same
-    if mm_output is not None:
-        other |= mm_output.other_claim_ids
+    proves = mm_output.proves if mm_output is not None else {}
     evidence_items = [
-        item.model_copy(update={"stance": "related"}) if cand.doc_id in other else item
+        (
+            item
+            if _rating_counts(item, cand, proves)
+            else item.model_copy(update={"stance": "related"})
+        )
         for item, cand in zip(evidence_items, mm_candidates, strict=True)
-        if not (cand.doc_id in other and cand.link_blocked)
+        if _rating_counts(item, cand, proves) or not cand.link_blocked
     ]
 
     combined = combine_branch_results(

@@ -81,7 +81,9 @@ async def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[
 
 
 def _says_same_claim(evidence: list[EvidenceCandidate], same: bool | None) -> MMVerifierOutput:
-    checks = [{"doc_id": ev.doc_id, "same_claim": same} for ev in evidence if same is not None]
+    """`same`: the fact-check proves the post false, says nothing about it, or was not judged."""
+    post_is = "false" if same else "unknown"
+    checks = [{"doc_id": ev.doc_id, "post_is": post_is} for ev in evidence if same is not None]
     answer = {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}
     return MMVerifierOutput.model_validate(answer | {"fact_checks": checks})
 
