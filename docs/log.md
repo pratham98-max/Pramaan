@@ -132,3 +132,7 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 ## [2026-12-20] update | privacy notice in the popup
 
 - [[storage-and-security]] lists what is sent to which service; the popup shows it in five languages.
+
+## [2026-12-20] update | two improvements tested, not added
+
+- The final report (section 9) has the results for Google's fact-check collection and an open AI-image detector.
