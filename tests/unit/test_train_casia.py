@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from apps.api.branches.image import VIT_FLAG_THRESHOLD
-from ml.image.train_casia import render, summarise
+from ml.image.train_casia import VIT_FLAG_THRESHOLD, render, summarise
 from ml.image.vit_train import ImageSample
 
 SAMPLES = [
@@ -38,5 +37,5 @@ def test_the_report_row_for_the_app_uses_the_app_metrics() -> None:
         "vit_jpeg75": default,
         "ela_baseline": default,
     }
-    app_row = next(line for line in render(results).splitlines() if "what the app flags" in line)
+    app_row = next(line for line in render(results).splitlines() if "used by the app" in line)
     assert "| 0.500 |" in app_row and "| 0.000 |" in app_row  # recall 0.5, nothing real flagged

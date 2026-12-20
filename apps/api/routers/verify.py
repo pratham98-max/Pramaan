@@ -625,7 +625,7 @@ async def verify_post(
 
     judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
 
-    # Generate explanations (SHAP + Grad-CAM + localized plain-language reasons)
+    # Generate explanations (SHAP + edit map + localized plain-language reasons)
     predict_fn = text_res.features.get("predict_credible_fn")
     token_highlights: list[TokenHighlight] = []
     if callable(predict_fn):
@@ -635,7 +635,7 @@ async def verify_post(
     gradcam_alt: str | None = None
     if image_bytes is not None:
         try:
-            gcam = await asyncio.to_thread(image_branch.explain, image_bytes)
+            gcam = await asyncio.to_thread(image_branch.explain, image_bytes, image_res.features)
             gradcam_png = gcam.png_base64
             gradcam_alt = gcam.alt_text
         except Exception as exc:  # the heatmap is optional; keep the result without it

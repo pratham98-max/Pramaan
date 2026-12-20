@@ -4,9 +4,8 @@
 
 | Map | Peak inside the edit |
 |---|---|
-| Grad-CAM from the ViT (shown in the app) | 0.080 |
+| Grad-CAM from the ViT (shown by the app until TruFor) | 0.080 |
 | Error-level map | 0.110 |
 | Chance (average edited share of the image) | 0.080 |
 
-- The map shows what the model weighted, not where an image was edited; the app's
-  alt text says so.
+- The map shows what the model weighted, not where an image was edited.
