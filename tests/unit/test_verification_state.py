@@ -278,3 +278,64 @@ async def test_a_crashed_index_search_is_not_cached(
         patch.setattr(api.state.retriever, "retrieve", broken)
         first = await api.verify()
     assert (await api.verify())["verification_id"] != first["verification_id"]
+
+
+async def _verify_hindi(
+    api: _Api, monkeypatch: pytest.MonkeyPatch, same: bool | None, english: str | None = POST
+) -> dict[str, Any]:
+    """A Hindi post whose fact-check Google only finds in English. `same` is Gemini's label."""
+
+    async def translated(*_: object, **__: object) -> str:
+        if english is None:
+            raise TimeoutError
+        return english
+
+    async def judged(_: str, evidence: list[EvidenceCandidate], **__: object) -> MMVerifierOutput:
+        return _says_same_claim(evidence, same)
+
+    nothing = httpx.Response(200, json={})
+    api.state.factcheck_transport = httpx.MockTransport(
+        lambda req: FOUND if "lemon" in str(req.url) else nothing
+    )
+    monkeypatch.setattr(verify, "claim_in_english", translated)
+    monkeypatch.setattr(verify, "verify_with_mm_llm", judged)
+    post = {"text": "गर्म नींबू पानी पीने से डेंगू बुखार पूरी तरह ठीक हो जाता है"}
+    return (await api.client.post("/v1/verify", data=post)).json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("same", "band", "stance"),
+    [
+        (True, "likely_false", "contradicts"),
+        (False, "uncertain", "related"),
+        (None, "uncertain", "related"),  # a translation may say something else: no label, no rating
+    ],
+)
+async def test_an_english_fact_check_counts_for_a_hindi_post_once_gemini_matched_it(
+    api: _Api, monkeypatch: pytest.MonkeyPatch, same: bool | None, band: str, stance: str
+) -> None:
+    body = await _verify_hindi(api, monkeypatch, same)
+    assert body["band"] == band
+    assert [e["stance"] for e in body["evidence"]] == [stance]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_translation_is_not_cached(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    down = await _verify_hindi(api, monkeypatch, True, english=None)
+    assert (down["band"], down["evidence"]) == ("uncertain", [])
+    assert (await _verify_hindi(api, monkeypatch, True))["band"] == "likely_false"
+
+
+@pytest.mark.asyncio
+async def test_an_english_post_is_not_translated(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(*_: object, **__: object) -> str:
+        raise AssertionError("translated an English post")
+
+    monkeypatch.setattr(verify, "claim_in_english", never)
+    api.state.factcheck_transport = httpx.MockTransport(lambda _: httpx.Response(200, json={}))
+    assert (await api.verify())["branches"]["retrieval"]["status"] == "ok"

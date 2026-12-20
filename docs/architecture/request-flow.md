@@ -32,11 +32,11 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 > silently (TF-IDF for text, ELA for images, "unavailable" for CLIP). Check the startup log and
 > the `model_versions` field of a response, not `/health`, to know what is loaded.
 
-## One request (`apps/api/routers/verify.py:337`)
+## One request (`apps/api/routers/verify.py:361`)
 
 1. **Validate.** Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An
    image must be JPEG, PNG or WebP and at most 5 MB; an `image_url` is fetched with the SSRF guard
-   (`_fetch_image_from_url`, `apps/api/routers/verify.py:289`).
+   (`_fetch_image_from_url`, `apps/api/routers/verify.py:313`).
 2. **Language and cache.** `detect_language` picks the script with the most letters
    ([[verdict-and-evidence]]). The cache key is the salted post hash, SHA-256 of the image, reason language,
    claimed date and `source_url`.
@@ -61,7 +61,7 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:596`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:625`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
 

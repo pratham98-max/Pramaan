@@ -336,3 +336,20 @@ async def test_an_answer_without_the_caption_check_is_only_used_without_an_image
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=reply)),
     )
     assert (out is None) == (image is not None)
+
+
+@pytest.mark.asyncio
+async def test_a_claim_is_put_into_english_only_when_gemini_is_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reply = {
+        "candidates": [{"content": {"parts": [{"text": '{"english": "Garlic cures dengue"}'}]}}]
+    }
+    google = httpx.MockTransport(lambda _: httpx.Response(200, json=reply))
+    broken = httpx.MockTransport(lambda _: httpx.Response(400))
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    assert await mm_verifier.claim_in_english("लहसुन", transport=google) == ""
+    monkeypatch.setattr(mm_verifier.get_settings(), "use_mm_llm", True)
+    assert await mm_verifier.claim_in_english("लहसुन", transport=google) == "Garlic cures dengue"
+    with pytest.raises(TypeError):
+        await mm_verifier.claim_in_english("लहसुन", transport=broken)

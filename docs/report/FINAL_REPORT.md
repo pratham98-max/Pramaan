@@ -65,6 +65,7 @@ Full dataset cards, unified schemas (`RawPost`, `GoldItem`), binary label mappin
 | AI-image check (Groq backup, `qwen/qwen3.8-27b`) | Same 40 images: 13 of 20 AI images and 5 of 20 real photos flagged. Counting only "AI-generated" answers: 8 of 20 and 0 of 20 (unverified: no saved record) | It calls single photos "collages" (4 of the 5 real photos; the fifth had been edited) and counts three circles in a drawing of one, so the app ignores its "edited" answers. That rule was chosen on these images, so 8/20 and 0/20 are optimistic |
 | Explanations | 60 X-Fact claims: deletion drop / insertion gain, word removal 0.101 / 0.084 (112 ms), LIME 0.109 / 0.117 (438 ms), SHAP library 0.099 / 0.110 (2,917 ms) | Similar deletion drop; word removal's insertion gain is 25-30% lower (no intervals; deletion by single words favours word removal). The app keeps it for speed ([explain_xlmr.md](../results/explain_xlmr.md)) |
 | Live end-to-end check | With a Google Fact Check key: "Drinking hot water kills the coronavirus" 20 (28 earlier; live Google results vary), "5G कोरोना वायरस" 28, "Garlic cures coronavirus" 24, "UNESCO declared Jana Gana Mana the best national anthem" 18; an indexed 2019 image posted as "today in Pune" (Marathi) 28 with the reused-image reason; a real photo captioned "A photo of an animal" 59 | **False alarm:** "Chandrayaan-3 landed on the Moon's south pole" (true) 28, from a rating of "China landed first" (EA-21); "RBI has announced new 500 rupee notes" was 28 from a rating about plastic notes; after the two-way denial check it is 52 (uncertain). 50 true Tamil X-Fact claims: 0 misleading, but 0 got a rating, so wrong matches are untested there ([true_claims_live.md](../results/true_claims_live.md)). Timings not recorded |
+| English search for regional posts | 35 hand-written Hindi, Marathi, Tamil and Bengali posts, live with Gemini on: false posts called misleading 5 of 21 without it, 13 of 21 with it; true posts 0 of 14 both times (`docs/results/regional_search.md`) | Small set of well-known rumours, not an accuracy figure. Needs `USE_MM_LLM` |
 | API speed | Median 0.83 s, p95 3.3 s per request on a laptop with the real model, mostly link checks (implementer measurement before the Google fallback searches were added; not in `docs/results/`) | The Google lookup can now make up to six searches, capped at 8 s in total, so posts with no fact-check are slower; not re-measured. 40 claims only; text-only and text-plus-image requests were not timed separately, so the PRD P1/P2 targets are not formally checked |
 | Tests | 234 Python tests and 15 extension tests pass; ruff, black, mypy clean | Also pass without the models and index |
 | **Not done** | ViT on CASIA v1 / Columbia / COVER, CLIP on COSMOS, learned fusion on real data, MM-LLM ablation, user study (n >= 15) | `make eval` and the `*_sample*` files in `docs/results/` are smoke tests on tiny or synthetic data: do not quote them as results |
@@ -91,14 +92,14 @@ Known measurement flaws are listed in [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
 
 ## 8. Ethics, Privacy & Limitations
 
-- **Privacy**: Raw post text is never stored in `verifications` or logs; only salted SHA-256 hashes are persisted unless a user explicitly submits feedback.
+- **Privacy**: Raw post text is never stored in `verifications` or logs; only salted SHA-256 hashes are persisted unless a user explicitly submits feedback. To check a post, its claim goes to Google Fact Check and NewsAPI, and with the AI check on its text and image go to Google Gemini or Groq; the popup says so. Opening the popup on a page starts this by itself.
 - **Security**: SSRF IP blocking, 5 s external timeout, 5 MB upload limits, EXIF stripping after extraction, and server-side-only API keys.
 - **Limitations**:
   - Social platforms (X, Facebook) restrict automated scraping; dataset collection prioritizes fact-checkers and public APIs.
   - `COSMOS` / `NewsCLIPpings` are English-centric and require caption translation for Indic evaluation.
   - `STALE_IMAGE` depends on EXIF availability or prior indexing of archival visuals in local pHash / external reverse search, and on the post having a claimed date.
   - Without a Google Fact Check API key nearly every post reads "uncertain"; the verdict rests on fact-checker ratings, which is a deliberate choice after word-matching produced confidently wrong verdicts (see ERROR_ANALYSIS EA-13).
-  - A rating for a similar but different claim can still set the verdict, and negation handling is one-way and English-centred.
+  - A rating for a similar but different claim can still set the verdict, and negation handling is one-way and English-centred. In a live test on 2026-12-20 the app called the true post "Ram temple in Ayodhya was inaugurated in January 2024" likely false (28).
   - Evidence from FactDrill covers 2013-2020 only, and 1.6% of its documents are on sites outside the allowlist.
   - The AI-image check misses most realistic AI images (8 of 20 caught in a small test), so a post with a convincing AI photo can still score high.
   - The image model is tested only on CASIA v2; the image-caption check only on fact-checked images (easier than real out-of-context posts), and not for Tamil or Bengali.
@@ -106,6 +107,26 @@ Known measurement flaws are listed in [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
 ---
 
 ## 9. Future Work
+
+### Tested on 2026-12-20, not added
+
+One-off tests outside the app, on small sets of well-known claims, so not accuracy figures. The scripts are not in the repository.
+
+**Google's downloadable fact-check collection** (99,699 claims; 28,369 have a rating and are on our allowlist), searched by meaning with the app's e5 model. A match counted only if Gemini said it was the same claim.
+
+| Posts | App as it is | With the collection |
+|---|---|---|
+| False, Hindi, Marathi, Tamil and Bengali, called misleading | 13 of 21 | 17 of 21 |
+| False, English, called misleading | 14 of 28 | 20 of 28 |
+| True, all five languages, wrongly called misleading | 1 of 38 | 3 of 38 |
+
+- Not added because it made more mistakes on true posts. One matched a 2019 rumour that came true in 2023 (the 2000-rupee notes), one matched fact-checks about fake videos of a real event (Chandrayaan-3), and one matched a Sinhala fact-check worded as a question (the 2016 demonetisation).
+- Next step: ignore fact-checks older than the event and those about a video or photo, then test again on new posts. The collection's licence must also be confirmed.
+- The regional "as it is" figures come from the earlier run in section 5. With the collection, 11 posts whose live search or link check failed were run again; one failed again.
+
+**Community Forensics**, an open AI-image detector (CVPR 2025): it caught 2 of 20 AI images, where Gemini flagged 8 of the same 20 (7 as AI-generated, 1 as edited), and flagged none of 180 real photos. Our copy gave the same scores as its authors on their five example images. Not added.
+
+### Planned
 
 - Test the ViT on other datasets (CASIA v1, Columbia, COVER) and real social-media photos, and CLIP on COSMOS and Indic out-of-context pairs.
 - Build a hand-labelled Marathi set with true and false claims in the same style (the only proper fix for the writing-style model), with inter-annotator kappa.

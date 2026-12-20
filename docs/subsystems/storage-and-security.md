@@ -2,7 +2,7 @@
 title: Storage, privacy and API security
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 sources:
   - code: apps/api/db/models.py
   - code: apps/api/db/session.py
@@ -27,6 +27,18 @@ SQLite by default (`DATABASE_URL`), PostgreSQL 16 in `docker/docker-compose.yml`
 feedback (user corrections waiting for review) and an evidence link-check table that nothing writes
 or reads. Logs carry hashes
 and timings only (`apps/api/core/logging.py`).
+
+## What leaves the server
+
+- **Google Fact Check**: the post's main claim. **NewsAPI**: keywords from it, only with `NEWS_API_KEY`.
+- **Gemini, with Groq as backup**: the post's text and image, only with `USE_MM_LLM` on.
+- A reverse-image service gets the image and its hash, only if one is configured; none is by default, and the
+  notice does not name it.
+
+The popup says this under the Verify button (`input.privacyNotice`, `apps/extension/src/popup/Popup.tsx:648`).
+
+> ⚠️ Opening the popup on a page starts a check by itself, so a post is sent before the user can read the
+> notice. Anyone adding a new outside service must update the notice in all five languages.
 
 ## Guards
 

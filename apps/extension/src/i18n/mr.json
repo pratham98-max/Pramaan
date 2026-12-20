@@ -14,6 +14,7 @@
   "input.verifyBtn": "पडताळणी करा",
   "input.verifyingBtn": "तपासत आहे…",
   "input.cancelBtn": "रद्द करा",
+  "input.privacyNotice": "तपासणीसाठी पोस्टचा मजकूर आणि चित्र Google, Groq आणि NewsAPI कडे पाठवले जाऊ शकते. पेजवर Pramaan उघडताच तपासणी सुरू होऊ शकते, म्हणून ते खाजगी संदेशांवर उघडू नका.",
   "input.loadMockBtn": "नमुना पहा",
   "empty.title": "तपासणीसाठी सज्ज",
   "empty.body": "पोस्ट उघडून Verify दाबा, किंवा खाली मजकूर पेस्ट करा.",

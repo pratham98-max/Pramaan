@@ -51,6 +51,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[adr-0010-non-atomic-index-rebuild]] -- the index rebuild is not atomic (accepted risk)
 - [[adr-0011-ai-image-check]] -- image and news are judged separately; Gemini checks for AI images
 - [[adr-0012-same-claim-check]] -- Gemini says which fact-checks are about the post's claim
+- [[adr-0013-search-in-english-too]] -- regional-language posts are also searched in English
 - [[known-defects]] -- open bugs found in the audit of 2026-12-19; read before a demo or a release
 
 ## reference
