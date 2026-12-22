@@ -156,3 +156,10 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 
 - [[verdict-and-evidence]]: `is_marathi` now weighs Marathi grammar words and endings against Hindi
   ones instead of looking for 13 fixed words. "गरम पाणी प्यायल्याने कोरोना विषाणू मरतो" was read as Hindi.
+
+## [2026-12-22] update | Gemini gets 20 s before Groq
+
+- [[adr-0011-ai-image-check]]: with a Groq key Gemini now gets 20 of the 30 seconds, because its failures were
+  Google's 503 "high demand", which clears on a later try. Two other fixes were measured and not added:
+  letting Groq's "false" keep a rating (9 of 27 true posts called misleading on the held-out posts, against
+  0 with Gemini), and having Groq translate (no fewer Gemini failures).

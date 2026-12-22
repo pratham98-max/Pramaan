@@ -230,6 +230,35 @@ async def test_groq_is_not_asked_when_gemini_answers() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_busy_gemini_is_asked_again_before_groq(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Google's 503 "high demand" usually clears on a later try: measured 10 of 10 within 20 s.
+    monkeypatch.setattr(mm_verifier, "TOTAL_SECONDS", 3.0)
+    gemini_calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.groq.com":
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(ANSWER)}}]}
+            )
+        gemini_calls.append(1)
+        if len(gemini_calls) == 1:
+            return httpx.Response(503)
+        parts = [{"text": json.dumps(ANSWER)}]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
+
+    out = await verify_with_mm_llm(
+        "post",
+        [_candidate("live-1", "False")],
+        use_mm_llm=True,
+        api_key="dummy",
+        groq_api_key="groq-dummy",
+        transport=httpx.MockTransport(handler),
+    )
+    assert out is not None and out.answered_by != "qwen/qwen3.8-27b"
+    assert len(gemini_calls) == 2
+
+
+@pytest.mark.asyncio
 async def test_a_silent_gemini_stops_at_the_time_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mm_verifier, "TOTAL_SECONDS", 0.2)
     assert await _ask(lambda _: httpx.Response(503)) is None

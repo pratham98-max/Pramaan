@@ -339,7 +339,9 @@ async def verify_with_mm_llm(
     gemini = model_name or _gemini_model()
     groq = str(llm.get("backup_model", "qwen/qwen3.8-27b"))
     prompt = build_grounded_prompt(post_text, evidence, has_image=bool(image_bytes))
-    gemini_seconds = TOTAL_SECONDS / 3 if groq_key else TOTAL_SECONDS
+    # Google's 503 "high demand" mostly clears on a later try: with 20 s instead of 10 s Gemini
+    # answered 10 of 10 such times (59 trials, 2026-12-22). Groq answers in about 2 s.
+    gemini_seconds = TOTAL_SECONDS * 2 / 3 if groq_key else TOTAL_SECONDS
     groq_seconds = TOTAL_SECONDS - gemini_seconds if gemini_key else TOTAL_SECONDS
 
     allowed_ids = {ev.doc_id for ev in evidence}

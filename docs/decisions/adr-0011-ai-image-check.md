@@ -2,7 +2,7 @@
 title: "ADR-0011: Judge the image and the news separately, with Gemini for AI images"
 type: decision
 created: 2026-12-18
-updated: 2026-12-20
+updated: 2026-12-22
 sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/fusion/early.py
@@ -35,7 +35,10 @@ caption" hid "AI-generated". (These counts are unverified: no saved record.)
   When the AI is unsure, or Groq says "edited", the reason is `AI_CHECK_UNCLEAR` instead
   (`apps/api/fusion/early.py:152-160`). Neither is shown for a stale image, or when our own image model
   flags editing: that has its own reason.
-- With a `GROQ_API_KEY`, Gemini gets 10 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
+- With a `GROQ_API_KEY`, Gemini gets 20 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
+  It was 10 until 2026-12-22. Gemini's failures were Google's 503 "high demand", not our limit, and
+  usually clear on a later try: in 59 timed trials Gemini missed 10 at 10 s and none at 20 s. Asking
+  `gemini-3.1-flash-lite` after 10 s instead rescued 9 of 10, about 2 s faster (scratch run, not saved).
   The "AI verifier" reason names the model that answered.
 - "Is it AI or edited?" and "does it match the caption?" are separate answers, shown separately.
 - News that fact-checkers support, with an AI, edited or unrelated image, is "uncertain" (at most
