@@ -21,6 +21,15 @@ def test_detect_language_scripts() -> None:
     )
 
 
+def test_marathi_and_hindi_told_apart_by_grammar_not_place_names() -> None:
+    # No word from a short fixed list: the "-ल्याने" ending makes it Marathi.
+    assert detect_language("गरम पाणी प्यायल्याने कोरोना विषाणू मरतो") == "mr"
+    # "का" ends a Marathi question; it is not the Hindi possessive here.
+    assert detect_language("महाराष्ट्रात गुटख्यात कोरोनाचा विषाणू सापडला का? वाचा सत्य") == "mr"
+    # A Marathi city in a Hindi sentence stays Hindi.
+    assert detect_language("मुंबई पुलिस के नाम से वायरल ऑडियो क्लिप फ़र्ज़ी है") == "hi"
+
+
 def test_normalize_text_nfc() -> None:
     raw = "  caf\u0065\u0301  "
     assert normalize_text(raw) == "caf\u00e9"

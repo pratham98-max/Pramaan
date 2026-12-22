@@ -151,3 +151,8 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
   [[adr-0008-gradcam-not-localisation]]. [[image-branch]], [[verdict-and-evidence]], [[configuration]], [[demo]],
   [[known-defects]], the README and the final report updated.
 - [[adr-0011-ai-image-check]]: a count on stamped fact-check pictures was removed.
+
+## [2026-12-22] update | Marathi told from Hindi by grammar words
+
+- [[verdict-and-evidence]]: `is_marathi` now weighs Marathi grammar words and endings against Hindi
+  ones instead of looking for 13 fixed words. "गरम पाणी प्यायल्याने कोरोना विषाणू मरतो" was read as Hindi.

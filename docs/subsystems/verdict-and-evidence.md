@@ -2,7 +2,7 @@
 title: Verdict and evidence
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-20
+updated: 2026-12-22
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/fusion/early.py
@@ -113,9 +113,15 @@ an unrated hit can end the search before a rated one is found.
 > ⚠️ Indian-language text must be split with `WORD_RE` (`apps/api/core/lang.py:13`). Python's
 > `\w` drops vowel signs and cuts words apart.
 
-> ⚠️ The language is the script with the most letters (`apps/api/core/lang.py:61`). Checking
+> ⚠️ The language is the script with the most letters (`apps/api/core/lang.py:71`). Checking
 > "any Tamil letter first" made an English post with one stray Tamil character Tamil, which turned
 > off the image-caption check for it.
+
+> ⚠️ Marathi and Hindi share a script, so `is_marathi` counts grammar words and endings of each
+> (`apps/api/core/lang.py:36`). Do not add place names: Hindi posts mention मुंबई and पुणे too, and
+> a short fixed list of Marathi words missed 1 Marathi headline in 5. Do not put का or की on the
+> Hindi list: Marathi uses both. On Fact Crescendo Marathi and Hindi fact-check headlines it
+> gets 98.7% of Marathi and 100% of Hindi right.
 
 > ⚠️ A stale image is flagged only when the post has a claimed date
 > (`apps/api/evidence/reverse_image.py:226`). Falling back to today flags every old photo.
