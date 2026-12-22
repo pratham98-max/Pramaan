@@ -163,3 +163,8 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
   Google's 503 "high demand", which clears on a later try. Two other fixes were measured and not added:
   letting Groq's "false" keep a rating (9 of 27 true posts called misleading on the held-out posts, against
   0 with Gemini), and having Groq translate (no fewer Gemini failures).
+
+## [2026-12-22] decision | Every regional post searched in English
+
+- [[adr-0017-english-search-for-every-regional-post]]: the English search no longer waits for the post's own
+  language to find no rating. On 35 regional posts: 17 of 21 false caught (was 16), 0 of 14 true flagged (was 1).

@@ -56,8 +56,8 @@ therefore reads "uncertain".
 
 ## How evidence is gathered
 
-A post that is not in English and found no rating is also searched in English, if Gemini is on
-([[adr-0013-search-in-english-too]]).
+A post that is not in English is also searched in English, if Gemini is on
+([[adr-0013-search-in-english-too]], [[adr-0017-english-search-for-every-regional-post]]).
 
 Google's fact-check file, when built, adds up to 4 matches by meaning ([[evidence-index]]).
 

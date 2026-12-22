@@ -2,7 +2,7 @@
 title: "ADR-0013: Regional-language posts are also searched in English"
 type: decision
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-22
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/llm/mm_verifier.py
@@ -12,7 +12,8 @@ verified_at: 5af7eca
 
 # ADR-0013: Regional-language posts are also searched in English
 
-**Status:** accepted (user approval).
+**Status:** accepted (user approval). Since 2026-12-22 the English search runs for every regional post, not only
+those with no rating: [[adr-0017-english-search-for-every-regional-post]].
 
 ## Context
 

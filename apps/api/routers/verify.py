@@ -119,19 +119,19 @@ async def _search_fact_checks(
 ) -> tuple[list[EvidenceCandidate], bool]:
     """Google's fact-checks for the claim, and whether every search completed.
 
-    Most fact-checks are in English, so a post in another language with no rating is also searched
-    in English (ADR-0013).
+    Most fact-checks are in English, so a post in another language is also searched in English
+    (ADR-0013), even when its own language found a rating: that one may be about another claim.
     """
     transport = getattr(request.app.state, "factcheck_transport", None)
     found = await lookup_google_factcheck(query, lang=lang, transport=transport)
-    if lang == "en" or any(is_rated_factcheck(c) for c in found):
+    if lang == "en":
         return found, True
     try:
         english = await translation()
         more = await lookup_google_factcheck(english, lang="en", transport=transport)
     except Exception as exc:
         logger.warning("English fact-check search failed: %s", type(exc).__name__)
-        return found, False
+        return found, any(is_rated_factcheck(c) for c in found)  # no worse than before ADR-0013
     return found + [replace(c, english_claim=english) for c in more], True
 
 
