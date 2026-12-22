@@ -6,6 +6,7 @@ updated: 2026-12-22
 sources:
   - code: apps/api/routers/verify.py
   - code: tests/unit/test_verification_state.py
+  - code: apps/api/llm/mm_verifier.py
 verified_at: a598ca4
 ---
 
@@ -44,7 +45,13 @@ Live runs vary by a post or two, so this shows the fix does no harm, not how muc
 > ⚠️ Every regional post now uses two Gemini requests, not only the ones with no rating. The free plan allows
 > 500 a day and 15 a minute.
 
-> ⚠️ About 6 of the 35 translations failed in both runs with `TypeError` (Gemini's reply was not the JSON
-> asked for). Such a post falls back to its own-language search. Not fixed here.
+> ⚠️ A translation gets 15 seconds, and each request 5 (`TRANSLATE_SECONDS`, `TRANSLATE_TRY_SECONDS`,
+> `apps/api/llm/mm_verifier.py:29`). With 5 seconds in all, 6 of 35 translations failed: Google answered 503
+> "high demand", or never answered one request, which then used the whole time. A dropped request is sent again
+> and usually answers in a second. After the change, 34 of 35 translated (scratch run, `gemini-3.1-flash-lite`).
+> An earlier note here blamed badly formatted replies: that was wrong, the replies were fine.
+
+> ⚠️ Do not raise `TRANSLATE_TRY_SECONDS` to the main check's 15 seconds: one silent request would then use up
+> the whole translation time again.
 
 Related: [[verdict-and-evidence]].

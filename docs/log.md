@@ -168,3 +168,9 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 
 - [[adr-0017-english-search-for-every-regional-post]]: the English search no longer waits for the post's own
   language to find no rating. On 35 regional posts: 17 of 21 false caught (was 16), 0 of 14 true flagged (was 1).
+
+## [2026-12-22] update | Translations survive a busy or silent Gemini
+
+- [[adr-0017-english-search-for-every-regional-post]]: translations failed because Gemini was busy or never
+  answered one request, not because of badly formatted replies (corrects the entry above). A translation now gets
+  15 s with 5 s per request: 34 of 35 regional posts translated, against 29 of 35 before.

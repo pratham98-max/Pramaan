@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import time
@@ -380,8 +381,27 @@ async def test_a_claim_is_put_into_english_only_when_gemini_is_on(
     assert await mm_verifier.claim_in_english("लहसुन", transport=google) == ""
     monkeypatch.setattr(mm_verifier.get_settings(), "use_mm_llm", True)
     assert await mm_verifier.claim_in_english("लहसुन", transport=google) == "Garlic cures dengue"
-    with pytest.raises(TypeError):
+    with pytest.raises(mm_verifier.NoAnswerError):
         await mm_verifier.claim_in_english("लहसुन", transport=broken)
+    calls: list[int] = []
+
+    def busy_once(_: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(503) if len(calls) == 1 else httpx.Response(200, json=reply)
+
+    busy = httpx.MockTransport(busy_once)  # Google's "high demand" usually clears on a later try
+    assert await mm_verifier.claim_in_english("लहसुन", transport=busy) == "Garlic cures dengue"
+
+    async def silent_once(_: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) == 3:
+            await asyncio.sleep(30)  # Google sometimes never answers a request
+        return httpx.Response(200, json=reply)
+
+    monkeypatch.setattr(mm_verifier, "TRANSLATE_TRY_SECONDS", 0.2)
+    monkeypatch.setattr(mm_verifier, "TRANSLATE_SECONDS", 2.0)
+    silent = httpx.MockTransport(silent_once)
+    assert await mm_verifier.claim_in_english("लहसुन", transport=silent) == "Garlic cures dengue"
 
 
 @pytest.mark.asyncio
