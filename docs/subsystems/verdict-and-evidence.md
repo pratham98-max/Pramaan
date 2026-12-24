@@ -2,7 +2,7 @@
 title: Verdict and evidence
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-24
+updated: 2026-12-25
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/fusion/early.py
@@ -17,7 +17,7 @@ sources:
   - code: apps/api/branches/consistency.py
   - code: apps/api/explain/gradcam.py
   - code: retrieval/image_index.py
-verified_at: 1dfaeb8
+verified_at: a8f8374
 ---
 
 # Verdict and evidence
@@ -90,9 +90,9 @@ not applied (`apps/api/evidence/stance.py:230`). A "not" in an unrelated sentenc
 
 Google's search is literal, so the lookup tries the post's first claim sentence, then 6 and 3
 keywords, each with and without the language filter, within 8 seconds. It stops at the first search
-that returns any allowlisted fact-check, rated or not (`apps/api/evidence/live_lookup.py:116`), so
-an unrated hit, or one about another claim, can end the search before the matching one is found
-(D19 in [[known-defects]]).
+with a rating that matches the post (`apps/api/evidence/live_lookup.py:116`). If none does, the first
+fact-checks found are shown as "related"; if a search failed as well, the lookup counts as failed, because
+that search may have held the match.
 
 > ⚠️ Google returns any checked claim that shares words with the search: fake landing videos for
 > "Chandrayaan-3 landed", "animal cells" for "a photo of an animal". Every Google hit keeps its

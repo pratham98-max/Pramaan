@@ -185,3 +185,9 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
   once). `APP_ENV` is no longer listed as unused.
 - Docs synced to `1dfaeb8`: [[request-flow]], [[verdict-and-evidence]], [[api]], [[extension]] corrected; shifted
   line numbers fixed in the ADRs and other pages.
+
+## [2026-12-25] fix | D19, D20 and D21
+
+- [[known-defects]]: the Google search no longer stops at a fact-check of another claim; feedback works on a result
+  that was shown but not saved; two admins cannot both review one item. [[state-machines]],
+  [[verdict-and-evidence]] and [[api]] updated.

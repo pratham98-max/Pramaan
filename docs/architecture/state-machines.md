@@ -2,7 +2,7 @@
 title: Implicit state machines
 type: architecture
 created: 2026-12-19
-updated: 2026-12-24
+updated: 2026-12-25
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/routers/admin.py
@@ -20,7 +20,7 @@ sources:
   - code: apps/api/main.py
   - code: apps/extension/src/popup/Popup.tsx
   - code: apps/extension/src/components/FeedbackSheet.tsx
-verified_at: 1dfaeb8
+verified_at: a8f8374
 ---
 
 # Implicit state machines
@@ -33,16 +33,16 @@ values and status strings. "Gap" marks a transition that is missing or wrong; ea
 
 | # | Machine | States and transitions | Where | Gap |
 |---|---|---|---|---|
-| 1 | Request | size checked -> rate checked -> validated -> cached (return) or running -> scored -> saved -> cached -> logged. A failed save is logged and the result still returned | `apps/api/routers/verify.py:445` | D20 |
+| 1 | Request | size checked -> rate checked -> validated -> cached (return) or running -> scored -> saved -> cached -> logged. A failed save is logged and the result still returned | `apps/api/routers/verify.py:445` | - |
 | 2 | Branch status | `ok`, `skipped` (nothing to check), `unavailable` (no model, or it crashed) | `apps/api/routers/verify.py:73` | - |
-| 3 | Fact-check search | no key -> failed; up to six searches in 8 s, stopping at the first that finds any allowlisted fact-check -> found, empty, or failed (raises). A post not in English is then searched again in English (machine 21): complete, or incomplete if that fails and its own language found no rating | `apps/api/evidence/live_lookup.py:116`, `apps/api/routers/verify.py:117` | D19 |
+| 3 | Fact-check search | no key -> failed; up to six searches in 8 s, stopping at the first with a rating that matches the post -> found; otherwise the first fact-checks of other claims (as related), empty, or failed (raises) if any search failed. A post not in English is then searched again in English (machine 21): complete, or incomplete if that fails and its own language found no rating | `apps/api/evidence/live_lookup.py:116`, `apps/api/routers/verify.py:117` | - |
 | 4 | Evidence item | found -> allowlisted -> rated or unrated -> link ok, 403 accepted, or dropped -> supports, contradicts or related | `apps/api/routers/verify.py:142`, `apps/api/evidence/link_check.py:89` | - |
 | 5 | Verdict | ratings that do not prove the post true or false become related (machine 22); then unjudged, supported, refuted or disputed; then caps for AI image, caption mismatch and stale image | `apps/api/fusion/early.py:27` | D1 |
 | 6 | AI check | off; Gemini for 20 s (busy or no answer: ask again; limit longer than the time left: give up) -> usable answer, else Groq for the last 10 s -> usable answer, else failed. Without a Groq key Gemini gets all 30 s. An answer without a caption call for a post with an image is not usable. A Groq answer loses its fact-check answers and an "edited" call | `apps/api/llm/mm_verifier.py:334` | - |
 | 7 | Stale image | no claimed date (never flagged); dated -> fresh or stale, from EXIF or an earlier match | `apps/api/evidence/reverse_image.py:209` | - |
 | 8 | Result cache | absent -> stored (24 h, 256 entries) -> expired or pushed out. Not stored when a search for ratings, the AI check, a model or the save failed, or when a rating counts but Gemini gave no answer about it | `apps/api/routers/verify.py:712` | - |
 | 9 | Explanation cache | always stored -> expired or pushed out -> 404 | `apps/api/routers/verify.py:715` | - |
-| 10 | Feedback review | pending -> approved or rejected (final: 409) | `apps/api/routers/admin.py:85` | D21 |
+| 10 | Feedback review | pending -> approved or rejected (final: 409), in one conditional update | `apps/api/routers/admin.py:85` | - |
 | 11 | Rate limit, per client | under the limit -> full (429) -> under, as hits leave the 60 s window. 20 a minute, for checks and feedback; an IPv6 client counts as its /64 network; quiet clients are forgotten past 10,000 | `apps/api/core/rate_limit.py:22` | - |
 | 12 | RSS feed cache | absent -> fresh (15 min) -> expired. A failed fetch is not stored | `apps/api/evidence/live_lookup.py:263` | - |
 | 13 | Startup | production with the example admin token or salt -> refuses to start. Otherwise each model is loaded or replaced: trained model or fallback (TF-IDF, ELA, empty index), CLIP or unavailable, TruFor or file data only, Google's fact-check file or none (missing, or built with another embedder) | `apps/api/main.py:80` | D12 |
@@ -84,7 +84,7 @@ Order matters. Caps add up: each can only lower the score, so the lowest one app
 | 16 | Page read | idle -> asking the tab -> script injected -> read or not available; on open it verifies by itself at 20 characters or more. `readRef` counts reads, so an older read that is still loading its image cannot overwrite a newer one | `apps/extension/src/popup/Popup.tsx:219` | - |
 | 17 | Image | none, file chosen, link only, or link downloaded to a file | `apps/extension/src/popup/Popup.tsx:98` | - |
 | 18 | Post details | manual -> page details (link, date, author) -> manual, when the text is no longer part of the page's text or a demo is loaded | `apps/extension/src/popup/Popup.tsx:97` | - |
-| 19 | Feedback | closed -> open -> sending -> closed, or still open after an error | `apps/extension/src/popup/Popup.tsx:105` | D20 |
+| 19 | Feedback | closed -> open -> sending -> closed, or still open after an error. The server accepts a saved result, or one still in the explanation cache | `apps/extension/src/popup/Popup.tsx:105` | - |
 | 20 | Small view states | result tab, reason open or closed, heatmap shown or hidden, drop zone dragging or error, toast shown for 4 s (it no longer catches clicks) | `apps/extension/src/components/` | - |
 
 > ⚠️ The popup keeps the view, the result, the text, the image and the page details in separate
