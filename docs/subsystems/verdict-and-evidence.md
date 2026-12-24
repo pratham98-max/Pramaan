@@ -98,7 +98,7 @@ that search may have held the match.
 > "Chandrayaan-3 landed", "animal cells" for "a photo of an animal". Every Google hit keeps its
 > rating only if its checked claim covers half the content words of the post's first claim sentence
 > (the searched text, `apps/api/routers/verify.py:139`) and at least two of them
-> (`apps/api/evidence/live_lookup.py:185`); otherwise it is "related". Word overlap still passes
+> (`apps/api/evidence/live_lookup.py:187`); otherwise it is "related". Word overlap still passes
 > some different claims ("China landed first on the south pole"; EA-21).
 
 > ⚠️ Link checks send an identifying User-Agent (AP News answers 403 without one) and accept a 403

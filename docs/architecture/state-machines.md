@@ -42,7 +42,7 @@ values and status strings. "Gap" marks a transition that is missing or wrong; ea
 | 7 | Stale image | no claimed date (never flagged); dated -> fresh or stale, from EXIF or an earlier match | `apps/api/evidence/reverse_image.py:209` | - |
 | 8 | Result cache | absent -> stored (24 h, 256 entries) -> expired or pushed out. Not stored when a search for ratings, the AI check, a model or the save failed, or when a rating counts but Gemini gave no answer about it | `apps/api/routers/verify.py:712` | - |
 | 9 | Explanation cache | always stored -> expired or pushed out -> 404 | `apps/api/routers/verify.py:715` | - |
-| 10 | Feedback review | pending -> approved or rejected (final: 409), in one conditional update | `apps/api/routers/admin.py:85` | - |
+| 10 | Feedback review | pending -> approved or rejected (final: 409), in one conditional update | `apps/api/routers/admin.py:86` | - |
 | 11 | Rate limit, per client | under the limit -> full (429) -> under, as hits leave the 60 s window. 20 a minute, for checks and feedback; an IPv6 client counts as its /64 network; quiet clients are forgotten past 10,000 | `apps/api/core/rate_limit.py:22` | - |
 | 12 | RSS feed cache | absent -> fresh (15 min) -> expired. A failed fetch is not stored | `apps/api/evidence/live_lookup.py:263` | - |
 | 13 | Startup | production with the example admin token or salt -> refuses to start. Otherwise each model is loaded or replaced: trained model or fallback (TF-IDF, ELA, empty index), CLIP or unavailable, TruFor or file data only, Google's fact-check file or none (missing, or built with another embedder) | `apps/api/main.py:80` | D12 |

@@ -2,7 +2,7 @@
 title: Storage, privacy and API security
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-25
 sources:
   - code: apps/api/db/models.py
   - code: apps/api/db/session.py
@@ -16,7 +16,7 @@ sources:
   - code: apps/api/routers/feedback.py
   - code: apps/api/main.py
   - code: apps/api/evidence/link_check.py
-verified_at: 475380c
+verified_at: a8f8374
 ---
 
 # Storage, privacy and API security
@@ -55,7 +55,8 @@ The popup says this under the Verify button (`input.privacyNotice`, `apps/extens
 - **CORS**: the configured origins plus any `chrome-extension://` origin and localhost
   (`apps/api/main.py:135`), no credentials.
 - **Admin**: `/v1/admin/feedback` needs `Authorization: Bearer <ADMIN_BEARER_TOKEN>`, compared in
-  constant time (`apps/api/routers/admin.py:44`).
+  constant time (`apps/api/routers/admin.py:45`). An item can be reviewed once: the second review gets 409,
+  also when two admins act at the same moment.
 
 > ⚠️ Going online: set `APP_ENV=production` and your own `ADMIN_BEARER_TOKEN` and `HASH_SALT` in `.env`. The
 > API then refuses to start with the example values; in development it starts, but the example token opens

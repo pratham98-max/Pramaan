@@ -7,7 +7,7 @@ sources:
   - code: apps/api/evidence/live_lookup.py
   - code: apps/api/routers/verify.py
   - code: apps/api/evidence/stance.py
-verified_at: 1dfaeb8
+verified_at: a8f8374
 ---
 
 # ADR-0003: A Google rating counts only if it covers half the searched claim
@@ -26,7 +26,7 @@ ratings then set the verdict for a post about something else.
 Every Google hit keeps its rating only if the checked claim shares at least
 `max(2, 0.5 × content words)` of the **searched claim**, which is the post's first claim sentence
 (`claims[0]`, `apps/api/routers/verify.py:139`). Otherwise the hit is shown as `related`
-(`RATING_MIN_OVERLAP` and `RATING_MIN_SHARED_WORDS`, `apps/api/evidence/live_lookup.py:185`).
+(`RATING_MIN_OVERLAP` and `RATING_MIN_SHARED_WORDS`, `apps/api/evidence/live_lookup.py:187`).
 Content words come from `content_tokens` in `apps/api/evidence/stance.py`.
 
 ## Alternatives rejected
