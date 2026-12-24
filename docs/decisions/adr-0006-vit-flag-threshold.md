@@ -6,7 +6,7 @@ updated: 2026-12-20
 sources:
   - code: ml/image/train_casia.py
   - code: docs/results/image_casia.md
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0006: The image model flags an edit at 0.60, not 0.50

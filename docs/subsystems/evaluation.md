@@ -16,7 +16,7 @@ sources:
   - code: ml/fusion/models.py
   - code: ml/fusion/ablations.py
   - code: ml/text/eval_true_claims.py
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # Evaluation scripts and published results

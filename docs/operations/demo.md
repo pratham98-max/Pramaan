@@ -7,7 +7,7 @@ sources:
   - code: config/sources.yaml
   - code: apps/extension/src/popup/Popup.tsx
   - code: retrieval/image_index.py
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # Live demo guide
@@ -44,7 +44,7 @@ Google Fact Check API key. Scores can change a little when Google's index or the
 4. Rehearse each post once: the first request after starting is the slowest.
 
 > ⚠️ Restart the API after rebuilding `retrieval/index/image_hashes.jsonl`: it reads the file only
-> at startup (`apps/api/main.py:87`), so a running API keeps matching against the old index.
+> at startup (`apps/api/main.py:106`), so a running API keeps matching against the old index.
 
 ## Posts that work (paste into the popup, press "Verify post")
 

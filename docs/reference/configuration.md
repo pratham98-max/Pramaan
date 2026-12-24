@@ -10,7 +10,7 @@ sources:
   - code: config/sources.yaml
   - code: config/languages.yaml
   - code: .env.example
-verified_at: 2bb8008
+verified_at: 1dfaeb8
 ---
 
 # Configuration (YAML files and environment variables)
@@ -28,7 +28,7 @@ Restart the API after changing any of them.
 | `stale_image.stale_days` | 30 | earlier match this much older than the claimed date is stale |
 | `consistency.min_similarity` | 0.2127 | [[adr-0007-clip-languages]] |
 | `consistency.languages` | en, hi, mr | matched as written; other languages in English ([[adr-0015-captions-in-english]]) |
-| `limits.max_text_chars` | 5000 | nothing: the real limit is `max_text_chars` in `apps/api/core/config.py:44` |
+| `limits.max_text_chars` | 5000 | nothing: the real limit is `max_text_chars` in `apps/api/core/config.py:49` |
 | `retrieval.min_similarity` | 0.8467 | e5 cut-off ([[evidence-index]]) |
 
 Code constants that are not in YAML: `EDIT_FLAG_THRESHOLD` 0.90 in `apps/api/branches/image.py`

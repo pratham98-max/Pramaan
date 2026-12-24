@@ -13,7 +13,7 @@ sources:
   - code: scripts/export_openapi.py
   - code: scripts/package_extension.py
   - code: pyproject.toml
-verified_at: 2bb8008
+verified_at: 1dfaeb8
 ---
 
 # Setup, checks and CI

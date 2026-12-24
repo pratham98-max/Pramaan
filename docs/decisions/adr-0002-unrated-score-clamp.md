@@ -7,7 +7,7 @@ sources:
   - code: apps/api/fusion/calibrate.py
   - code: config/thresholds.yaml
   - code: tests/unit/test_fusion.py
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0002: A score with no rating stays in the uncertain band (40-59)

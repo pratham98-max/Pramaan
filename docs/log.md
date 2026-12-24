@@ -174,3 +174,14 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - [[adr-0017-english-search-for-every-regional-post]]: translations failed because Gemini was busy or never
   answered one request, not because of badly formatted replies (corrects the entry above). A translation now gets
   15 s with 5 s per request: 34 of 35 regional posts translated, against 29 of 35 before.
+
+## [2026-12-24] audit | Implicit state machines, second pass
+
+- [[state-machines]]: 27 machines (was 20). New: the once-per-post English translation, whether a rating counts,
+  the caption check's language, the image link fetch, the request size gate, where TruFor runs, and the image
+  file's own AI label. Request, fact-check search, AI check, rate limit and startup updated.
+- [[known-defects]]: D19 (the Google search stops at a fact-check of another claim; reproduced with a made-up
+  reply), D20 (feedback on a result that was not saved always gets 404) and D21 (two admins reviewing one item at
+  once). `APP_ENV` is no longer listed as unused.
+- Docs synced to `1dfaeb8`: [[request-flow]], [[verdict-and-evidence]], [[api]], [[extension]] corrected; shifted
+  line numbers fixed in the ADRs and other pages.

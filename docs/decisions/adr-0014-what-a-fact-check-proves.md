@@ -9,7 +9,7 @@ sources:
   - code: apps/api/main.py
   - code: retrieval/factcheck_feed.py
   - code: ml/text/eval_held_out.py
-verified_at: 475380c
+verified_at: 1dfaeb8
 ---
 
 # ADR-0014: A rating counts only if the fact-check proves the post true or false

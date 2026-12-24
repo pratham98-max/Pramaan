@@ -7,7 +7,7 @@ sources:
   - code: retrieval/factdrill.py
   - code: apps/api/main.py
   - code: docs/results/retrieval_factdrill.json
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0009: FactDrill with e5 embeddings is the stored evidence corpus
@@ -24,7 +24,7 @@ was available as spreadsheets.
 
 `python -m retrieval.factdrill` turns 22,371 FactDrill fact-checks into documents (title plus the
 first 1000 characters of the investigation) embedded with `multilingual-e5-base` in FAISS, or
-NumPy when FAISS is absent (`retrieval/factdrill.py`, loaded by `apps/api/main.py:33`). The whole
+NumPy when FAISS is absent (`retrieval/factdrill.py`, loaded by `apps/api/main.py:34`). The whole
 post is the query. Recall@5 is 0.837 on 2000 held-out claims (optimistic: the indexed text may
 quote the claim; `docs/results/retrieval_factdrill.json`). Stored documents are shown as `related`
 ([[adr-0001-rating-only-verdict]]). The investigation text is searched but never displayed: a

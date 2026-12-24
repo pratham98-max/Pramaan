@@ -7,7 +7,7 @@ sources:
   - code: apps/api/routers/verify.py
   - code: tests/unit/test_verification_state.py
   - code: apps/api/llm/mm_verifier.py
-verified_at: a598ca4
+verified_at: 1dfaeb8
 ---
 
 # ADR-0017: Every regional-language post is also searched in English

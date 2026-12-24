@@ -2,14 +2,14 @@
 title: HTTP API
 type: reference
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-24
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/routers/feedback.py
   - code: apps/api/routers/health.py
   - code: apps/api/routers/admin.py
   - code: apps/api/schemas/verify.py
-verified_at: 2bb8008
+verified_at: 1dfaeb8
 ---
 
 # HTTP API
@@ -46,9 +46,14 @@ reasons; defaults to the detected language).
 | `model_versions` | what was actually loaded; check this, not `/health` ([[request-flow]]) |
 | `latency_ms`, `is_stub` | timing; `is_stub` is false for every real response |
 
-Errors: 422 for empty text or invalid `meta`, 413 for text or image over the limit, 415 for a damaged image, one with too many
-pixels, or an
-unsupported image type (as labelled by the client), 429 from the rate limiter, 404 when an explanation is no longer cached.
+Errors: 411 for a POST without `Content-Length`, 413 for a body, text or image over the limit, 422 for empty
+text or invalid `meta`, 415 for an image labelled as another type than JPEG, PNG or WebP, or one that is damaged,
+over 20 megapixels or not really one of those types, 429 from the rate limiter (20 a minute per client, shared by
+`/v1/verify` and `/v1/feedback`), 404 when an explanation is no longer cached.
+
+`/v1/feedback` answers 404 for a `verification_id` that was never saved. The admin calls answer 401 without a
+bearer token, 403 for a wrong one (and for every token while `ADMIN_BEARER_TOKEN` is the example value), and
+409 when the item was already reviewed.
 
 > ⚠️ An `image_url` that cannot be downloaded gives no error: the post is checked without it and the image
 > branch says "No image attached".

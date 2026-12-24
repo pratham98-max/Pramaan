@@ -2,7 +2,7 @@
 title: Verdict and evidence
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-22
+updated: 2026-12-24
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/fusion/early.py
@@ -16,9 +16,8 @@ sources:
   - code: apps/api/evidence/link_check.py
   - code: apps/api/branches/consistency.py
   - code: apps/api/explain/gradcam.py
-  - code: apps/api/core/lang.py
   - code: retrieval/image_index.py
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # Verdict and evidence
@@ -27,8 +26,8 @@ verified_at: a5f3a3d
 
 Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:282`).
 News, unrated fact-check feeds and FactDrill matches are shown as "related". A reused (stale)
-image and the optional multimodal LLM are the only other things that can give a confident
-verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:120`), and its score
+image, an image file labelled as made with AI, and the optional multimodal LLM are the only other
+things that can give a confident verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:121`), and its score
 stays between 40 and 59 (`apps/api/fusion/calibrate.py:29`).
 
 With that optional model on, supported news with an AI, edited or unrelated image is "uncertain" (at
@@ -52,7 +51,10 @@ therefore reads "uncertain".
 > from that.
 
 > ⚠️ The optional model cannot overrule a rating. It can only say that one does not show the post itself
-> to be true or false, which turns it into "related" ([[adr-0014-what-a-fact-check-proves]]).
+> to be true or false, which turns it into "related" ([[adr-0014-what-a-fact-check-proves]]). Without its
+> answer (off, failed, or Groq answered), a rating found through the English translation or by meaning in
+> Google's file is "related" too; one found by the post's own words still counts
+> (`apps/api/routers/verify.py:301`, defect D1 in [[known-defects]]).
 
 ## How evidence is gathered
 
@@ -62,18 +64,18 @@ A post that is not in English is also searched in English, if Gemini is on
 Google's fact-check file, when built, adds up to 4 matches by meaning ([[evidence-index]]).
 
 The local index gets the **whole post**; the live lookups get one extracted sentence
-(`apps/api/routers/verify.py:112-126`).
+(`apps/api/routers/verify.py:161-172`).
 
 > ⚠️ Do not send the local index the one-sentence claim. Recall@5 falls from 0.84 to 0.52
 > (`docs/results/retrieval_factdrill.json`).
 
 Live results are listed first, rated ones ahead, then at most three corpus matches, counted after
-link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:156-215`).
+link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:204-261`).
 
 > ⚠️ Do not rank all candidates by similarity. Corpus similarities run higher than live ones
 > and pushed a live "False" rating out of the results.
 
-FactDrill matches are never judged (`apps/api/routers/verify.py:219-229`). Its cut-off,
+FactDrill matches are never judged (`apps/api/routers/verify.py:266-275`). Its cut-off,
 `retrieval.min_similarity`, was measured for e5 and does not reject near misses: matches are
 often about another story.
 
@@ -89,18 +91,19 @@ not applied (`apps/api/evidence/stance.py:230`). A "not" in an unrelated sentenc
 Google's search is literal, so the lookup tries the post's first claim sentence, then 6 and 3
 keywords, each with and without the language filter, within 8 seconds. It stops at the first search
 that returns any allowlisted fact-check, rated or not (`apps/api/evidence/live_lookup.py:116`), so
-an unrated hit can end the search before a rated one is found.
+an unrated hit, or one about another claim, can end the search before the matching one is found
+(D19 in [[known-defects]]).
 
 > ⚠️ Google returns any checked claim that shares words with the search: fake landing videos for
 > "Chandrayaan-3 landed", "animal cells" for "a photo of an animal". Every Google hit keeps its
 > rating only if its checked claim covers half the content words of the post's first claim sentence
-> (the searched text, `apps/api/routers/verify.py:112`) and at least two of them
+> (the searched text, `apps/api/routers/verify.py:139`) and at least two of them
 > (`apps/api/evidence/live_lookup.py:185`); otherwise it is "related". Word overlap still passes
 > some different claims ("China landed first on the south pole"; EA-21).
 
 > ⚠️ Link checks send an identifying User-Agent (AP News answers 403 without one) and accept a 403
-> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:178`
-> and `:236`), because BOOM blocks every automated check. A rated hit that ends up "related"
+> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:225`
+> and `:249`), because BOOM blocks every automated check. A rated hit that ends up "related"
 > ("Partly true", or blocked by the denial check) is dropped if its link answered 403. Accepting
 > 403 for those, news or stored documents would show links that never passed a check.
 
@@ -124,7 +127,7 @@ an unrated hit can end the search before a rated one is found.
 > gets 98.7% of Marathi and 100% of Hindi right.
 
 > ⚠️ A stale image is flagged only when the post has a claimed date
-> (`apps/api/evidence/reverse_image.py:226`). Falling back to today flags every old photo.
+> (`apps/api/evidence/reverse_image.py:252`). Falling back to today flags every old photo.
 
 > ⚠️ A dHash within 8 bits of all zeros comes from a flat image and matches every other flat
 > image, so such hashes are neither indexed nor looked up
@@ -135,9 +138,11 @@ an unrated hit can end the search before a rated one is found.
 > the evidence allowlist, writes a uniquely named temporary file and replaces the index in one
 > step, never with an empty one. The API reads the index only at startup.
 
-> ⚠️ The image-caption check runs only for the languages in `config/thresholds.yaml`
-> (`consistency.languages`: en, hi, mr). Tamil scored no better than chance and Bengali is untested;
-> adding them would put wrong "caption does not match" warnings on posts.
+> ⚠️ CLIP compares an image with its caption only in the languages in `config/thresholds.yaml`
+> (`consistency.languages`: en, hi, mr). Tamil scored no better than chance and Bengali is untested, so
+> their captions are compared in English, translated by Gemini; without that translation the check is
+> "unavailable" (`apps/api/routers/verify.py:100`, [[adr-0015-captions-in-english]]). Do not add ta or bn to
+> the list: that would put wrong "caption does not match" warnings on posts.
 
 > ⚠️ The heatmap shows where TruFor sees an edit, only on a photo it flags ([[adr-0016-trufor-finds-edits]]). Without
 > TruFor it is an error-level map, which does not show where an edit is. For the training scripts, install

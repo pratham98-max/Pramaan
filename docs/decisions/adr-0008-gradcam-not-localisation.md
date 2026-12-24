@@ -7,7 +7,7 @@ sources:
   - code: apps/api/explain/gradcam.py
   - code: ml/image/gradcam_pointing.py
   - code: docs/results/gradcam_casia.md
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0008: The heatmap is shown, but labelled as not locating the edit

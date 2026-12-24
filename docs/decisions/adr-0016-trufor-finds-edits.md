@@ -8,7 +8,7 @@ sources:
   - code: apps/api/branches/image.py
   - code: apps/api/explain/gradcam.py
   - code: tests/unit/test_trufor.py
-verified_at: b82cf6d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0016: TruFor finds edited photos, in place of our own model

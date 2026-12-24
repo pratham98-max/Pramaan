@@ -7,7 +7,7 @@ sources:
   - code: retrieval/factdrill.py
   - code: retrieval/build_index.py
   - code: retrieval/image_index.py
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0010: The evidence index rebuild is not atomic (accepted risk)

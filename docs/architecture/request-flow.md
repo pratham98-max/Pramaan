@@ -2,7 +2,7 @@
 title: Request flow (one verification)
 type: architecture
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-24
 sources:
   - code: apps/api/main.py
   - code: apps/api/routers/verify.py
@@ -11,7 +11,8 @@ sources:
   - code: apps/api/evidence/claim_extract.py
   - code: apps/api/explain/reasons.py
   - code: apps/api/llm/mm_verifier.py
-verified_at: 3ecda39
+  - code: apps/api/core/body_limit.py
+verified_at: 1dfaeb8
 ---
 
 # Request flow (one verification)
@@ -22,38 +23,51 @@ differs. This page follows one `POST /v1/verify` through the code. Fields: [[api
 
 ## Startup
 
-`lifespan` (`apps/api/main.py:64`) loads everything once: the database, the text, image,
-consistency and metadata branches, the lexical stance classifier, the FactDrill retriever, the
-local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP rate limiter
-(20 requests a minute).
+`lifespan` (`apps/api/main.py:80`) loads everything once: the database, the text, image,
+consistency and metadata branches (TruFor in the image branch if it was downloaded), the lexical
+stance classifier, the FactDrill retriever, Google's fact-check file if it was built with the same
+embedder, the local image-hash index, two 24-hour LRU caches (256 entries each) and a per-client rate
+limiter (20 requests a minute, for checks and feedback). With `APP_ENV=production` it refuses to start
+while the admin token or the hash salt is still the example value.
 
 > ⚠️ `/health` reports `models_loaded: true` as soon as startup finishes
-> (`apps/api/main.py:95`), whether or not a model folder was found: every branch falls back
+> (`apps/api/main.py:114`), whether or not a model folder was found: every branch falls back
 > silently (TF-IDF for text, ELA for images, "unavailable" for CLIP). Check the startup log and
 > the `model_versions` field of a response, not `/health`, to know what is loaded.
 
-## One request (`apps/api/routers/verify.py:361`)
+## One request (`apps/api/routers/verify.py:445`)
 
-1. **Validate.** Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An
-   image must be JPEG, PNG or WebP and at most 5 MB; an `image_url` is fetched with the SSRF guard
-   (`_fetch_image_from_url`, `apps/api/routers/verify.py:313`).
+1. **Validate.** Before the body is read, a POST without `Content-Length` gets 411 and one over the
+   image limit plus 1 MB gets 413 (`apps/api/core/body_limit.py:19`); then the rate limit (429).
+   Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An image must be
+   JPEG, PNG or WebP, at most 5 MB and at most 20 megapixels; an `image_url` is fetched from the
+   public address that was checked, for each of up to three redirects
+   (`_fetch_image_from_url`, `apps/api/routers/verify.py:398`).
 2. **Language and cache.** `detect_language` picks the script with the most letters
    ([[verdict-and-evidence]]). The cache key is the salted post hash, SHA-256 of the image, reason language,
    claimed date and `source_url`.
 3. **Claims.** `extract_claims` ranks sentences without an LLM and keeps up to three
-   (`apps/api/evidence/claim_extract.py:47`). `claims[0]` is the Google search query.
+   (`apps/api/evidence/claim_extract.py:47`). `claims[0]` is the Google search query
+   (`apps/api/routers/verify.py:139`). A post not in English also gets this claim translated by
+   Gemini, at most once per post ([[adr-0017-english-search-for-every-regional-post]]).
 4. **In parallel** (`asyncio.gather`): text branch ([[text-branch]]), image branch
-   ([[image-branch]]), caption check ([[consistency-branch]]), metadata branch, evidence
-   ([[evidence-index]] plus Google and news), and the reverse-image lookup. A branch that raises
+   ([[image-branch]]), caption check ([[consistency-branch]], in English for a language CLIP was not
+   measured on, [[adr-0015-captions-in-english]]), metadata branch, evidence ([[evidence-index]],
+   Google's search in the post's language and in English, Google's fact-check file, news and RSS),
+   and the reverse-image lookup. A branch that raises
    becomes "unavailable" instead of failing the request (logged by type only, and the result is
    not cached).
 5. **Stale image.** Earlier matches of the image are compared with the claimed date.
 6. **Optional MM-LLM** when `USE_MM_LLM` is on: Gemini sees only the retrieved evidence, its URLs
    are stripped and only retrieved doc ids are allowed (`apps/api/llm/mm_verifier.py`). It also
-   judges the image; it is asked again for up to 30 seconds ([[adr-0011-ai-image-check]]).
+   judges the image and says what each rated fact-check proves about the post. It is asked again
+   for 20 seconds, then Groq for the last 10 ([[adr-0011-ai-image-check]]). A rating counts only if
+   it proves the post true or false; without Gemini's answer, only if the post's own words found it
+   ([[adr-0014-what-a-fact-check-proves]]).
 7. **Fusion and band.** Rule-based, [[verdict-and-evidence]] and
    [[adr-0001-rating-only-verdict]].
-8. **Explain.** Word-removal attribution on the text model, the heatmap, and up to five reasons
+8. **Explain.** Word-removal attribution on the text model, the heatmap (TruFor's edit map, or ELA
+   without it), and up to five reasons
    rendered in the user's language from templates (`apps/api/explain/reasons.py:218`).
 9. **Persist.** Only the salted hash and the verdict summary are stored ([[storage-and-security]]),
    then the response is cached.
@@ -61,7 +75,7 @@ local image-hash index, two 24-hour LRU caches (256 entries each) and a per-IP r
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:625`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:712`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
 

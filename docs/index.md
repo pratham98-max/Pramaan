@@ -23,7 +23,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 ## architecture
 
 - [[request-flow]] -- one verification from startup to response, and what `/health` does not tell you
-- [[state-machines]] -- the 20 implicit state machines in the API and popup, and their gaps
+- [[state-machines]] -- the 27 implicit state machines in the API and popup, and their gaps
 
 ## subsystems
 

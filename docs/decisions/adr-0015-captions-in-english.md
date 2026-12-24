@@ -8,7 +8,7 @@ sources:
   - code: apps/api/branches/consistency.py
   - code: ml/consistency/via_english.py
   - code: docs/results/clip_via_english.md
-verified_at: 475380c
+verified_at: 1dfaeb8
 ---
 
 # ADR-0015: Tamil and Bengali captions are compared with the image in English

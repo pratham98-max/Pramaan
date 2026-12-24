@@ -8,7 +8,7 @@ sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/fusion/early.py
   - code: docs/results/stance_eval.json
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0001: Only a fact-checker's rating moves the verdict
