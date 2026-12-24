@@ -7,6 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import update
 
 from apps.api.core.config import get_settings, is_placeholder
 from apps.api.db.models import FeedbackRecord
@@ -95,17 +96,20 @@ async def review_feedback(
             detail="Database unavailable.",
         )
     with session_factory() as session:
+        # One conditional UPDATE, so two admins at once cannot both pass a "still pending" check.
+        changed = session.execute(
+            update(FeedbackRecord)
+            .where(FeedbackRecord.id == feedback_id, FeedbackRecord.status == "pending")
+            .values(status=body.status, reviewer=body.reviewer)
+        )
+        session.commit()
         row = session.get(FeedbackRecord, feedback_id)
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Feedback not found.")
-        if row.status != "pending":
+        if getattr(changed, "rowcount", 0) == 0:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT, detail="Feedback was already reviewed."
             )
-        row.status = body.status
-        row.reviewer = body.reviewer
-        session.commit()
-        session.refresh(row)
         return AdminFeedbackItem(
             id=row.id,
             verification_id=row.verification_id,

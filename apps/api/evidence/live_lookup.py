@@ -129,8 +129,8 @@ async def lookup_google_factcheck(
     Up to six searches run one after another; no new one starts after `budget` seconds.
 
     Raises:
-        FactCheckUnavailableError: there is no API key, or nothing was found and at least one
-            search failed.
+        FactCheckUnavailableError: there is no API key, or no matching rating was found and at
+            least one search failed.
     """
     key = api_key if api_key is not None else os.getenv("GOOGLE_FACTCHECK_API_KEY", "").strip()
     if not query.strip():
@@ -144,6 +144,7 @@ async def lookup_google_factcheck(
     deadline = time.monotonic() + budget
     domains = allowlist if allowlist is not None else get_allowlisted_domains()
     failed = False
+    other_claims: list[EvidenceCandidate] = []  # shown as related if nothing matches the post
     try:
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
             for term in terms:
@@ -168,14 +169,15 @@ async def lookup_google_factcheck(
                     if payload is None:
                         failed = True
                         continue  # one failed search should not end the others
-                    found = _factcheck_candidates(payload, domains)
-                    if found:  # stop at the first search with an allowlisted fact-check
-                        return _drop_loose_ratings(query, found)
+                    found = _drop_loose_ratings(query, _factcheck_candidates(payload, domains))
+                    if any(c.verdict_hint for c in found):  # a rating that matches the post
+                        return found
+                    other_claims = other_claims or found  # a shorter search may still match
     except (httpx.HTTPError, ValueError):
         failed = True
-    if failed:
+    if failed:  # the failed search may have held the matching rating
         raise FactCheckUnavailableError("a search failed")
-    return []
+    return other_claims
 
 
 # Google returns claims that share words with the search, not necessarily the post's claim:

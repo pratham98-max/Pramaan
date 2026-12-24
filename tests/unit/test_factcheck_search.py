@@ -6,7 +6,11 @@ import httpx
 import pytest
 
 from apps.api.evidence.link_check import validate_evidence_url
-from apps.api.evidence.live_lookup import build_search_keywords, lookup_google_factcheck
+from apps.api.evidence.live_lookup import (
+    FactCheckUnavailableError,
+    build_search_keywords,
+    lookup_google_factcheck,
+)
 
 POST = "5G टावर से कोरोना वायरस फैलता है"
 
@@ -63,6 +67,36 @@ async def test_a_keyword_hit_about_another_claim_loses_its_rating() -> None:
         post, lang="en", api_key="k", transport=httpx.MockTransport(google)
     )
     assert [(c.publisher, c.verdict_hint) for c in found] == [("Alt News", None)]
+
+
+FARMERS = "Government announces free electricity for all farmers in Punjab from January"
+
+
+def _farmers(other_claim_fails: bool = False):
+    def google(request: httpx.Request) -> httpx.Response:
+        if request.url.params["query"] == FARMERS:  # the whole post finds another claim
+            return _rated("Viral video of Punjab farmers protest is old")
+        if other_claim_fails:
+            raise httpx.ConnectTimeout("slow")
+        return _rated("Punjab government free electricity for all farmers from January")
+
+    return httpx.MockTransport(google)
+
+
+@pytest.mark.asyncio
+async def test_a_hit_about_another_claim_does_not_end_the_search() -> None:  # D19
+    found = await lookup_google_factcheck(FARMERS, lang="en", api_key="k", transport=_farmers())
+    assert [c.verdict_hint for c in found] == ["False"]
+    assert "electricity" in found[0].snippet
+
+
+@pytest.mark.asyncio
+async def test_a_failed_search_after_only_other_claims_is_a_failure() -> None:
+    # The failed search may have held the matching rating: never cache "nothing matched".
+    with pytest.raises(FactCheckUnavailableError):
+        await lookup_google_factcheck(
+            FARMERS, lang="en", api_key="k", transport=_farmers(other_claim_fails=True)
+        )
 
 
 @pytest.mark.asyncio

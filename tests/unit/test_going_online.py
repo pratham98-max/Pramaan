@@ -10,6 +10,8 @@ import httpx
 import pytest
 import pytest_asyncio
 from PIL import Image
+from sqlalchemy import event
+from sqlalchemy.orm import ORMExecuteState, Session
 
 from apps.api.core import security
 from apps.api.core.config import Settings, get_settings
@@ -79,6 +81,52 @@ async def test_feedback_needs_a_real_result_and_is_reviewed_once(api: Any) -> No
     assert (first.status_code, again.status_code) == (200, 409)
     with app.state.db_session_factory() as s:
         assert s.get(FeedbackRecord, fb).status == "approved"
+
+
+@pytest.mark.asyncio
+async def test_feedback_works_on_a_result_that_was_shown_but_not_saved(api: Any) -> None:  # D20
+    app, client = api
+    app.state.explain_cache.set("unsaved", object())  # every result shown is in this cache
+    resp = await client.post("/v1/feedback", json={**FEEDBACK, "verification_id": "unsaved"})
+    assert resp.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_two_admins_cannot_both_review_one_item(api: Any) -> None:  # D21
+    app, client = api
+    fb = (await client.post("/v1/feedback", json=FEEDBACK)).json()["feedback_id"]
+    factory = app.state.db_session_factory
+    other_admin_done: list[bool] = []
+    ours_wrote: list[bool] = []
+
+    def reviewer_session() -> Session:
+        session = factory()
+
+        @event.listens_for(session, "do_orm_execute")
+        def other_admin_in_between(state: ORMExecuteState) -> Any:
+            if not state.is_select:
+                ours_wrote.append(True)
+            if ours_wrote or other_admin_done:
+                return None  # run the statement as usual
+            result = state.invoke_statement().freeze()  # read to the end, so SQLite lets go
+            with factory() as other:  # ours has read the row and not written: the other admin
+                other.get(FeedbackRecord, fb).status = "rejected"
+                other.commit()
+            other_admin_done.append(True)
+            return result()
+
+        return session
+
+    app.state.db_session_factory = reviewer_session
+    resp = await client.post(
+        f"/v1/admin/feedback/{fb}/review", headers=ADMIN, json={"status": "approved"}
+    )
+    with factory() as s:
+        stored = s.get(FeedbackRecord, fb).status
+    if other_admin_done:  # the other admin got there first, so ours must not count
+        assert (resp.status_code, stored) == (409, "rejected")
+    else:  # ours changed the row in one step, before anyone could read it
+        assert (resp.status_code, stored) == (200, "approved")
 
 
 @pytest.mark.asyncio

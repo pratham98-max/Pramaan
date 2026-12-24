@@ -27,7 +27,11 @@ async def submit_feedback(request: Request, payload: FeedbackRequest) -> Feedbac
 
     fb_id = f"fb-{uuid.uuid4().hex[:12]}"
     with session_factory() as session:
-        if session.get(VerificationRecord, payload.verification_id) is None:
+        # A result shown but not saved (database error) is still in the explain cache.
+        shown = getattr(request.app.state, "explain_cache", None)
+        if session.get(VerificationRecord, payload.verification_id) is None and (
+            shown is None or shown.get(payload.verification_id) is None
+        ):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Verification not found."
             )
