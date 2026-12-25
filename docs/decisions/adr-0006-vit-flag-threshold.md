@@ -2,17 +2,16 @@
 title: "ADR-0006: The image model flags an edit at 0.60, not 0.50"
 type: decision
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-20
 sources:
-  - code: apps/api/branches/image.py
   - code: ml/image/train_casia.py
   - code: docs/results/image_casia.md
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0006: The image model flags an edit at 0.60, not 0.50
 
-**Status:** accepted.
+**Status:** replaced on 2026-12-20 by [[adr-0016-trufor-finds-edits]]: the app no longer uses this model.
 
 ## Context
 
@@ -23,7 +22,7 @@ social-media photos are untested, and a false "edited" is worse for a user than 
 
 ## Decision
 
-`VIT_FLAG_THRESHOLD = 0.60` (`apps/api/branches/image.py:19`). At that threshold tampered recall
+`VIT_FLAG_THRESHOLD = 0.60` (now in `ml/image/train_casia.py`). At that threshold tampered recall
 is 0.499 and real images flagged 0.110; `ml/image/train_casia.py` reports this as its own row so
 the published number is what the app does. See [[image-branch]].
 

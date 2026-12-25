@@ -6,7 +6,11 @@ import httpx
 import pytest
 
 from apps.api.evidence.link_check import validate_evidence_url
-from apps.api.evidence.live_lookup import build_search_keywords, lookup_google_factcheck
+from apps.api.evidence.live_lookup import (
+    FactCheckUnavailableError,
+    build_search_keywords,
+    lookup_google_factcheck,
+)
 
 POST = "5G टावर से कोरोना वायरस फैलता है"
 
@@ -65,6 +69,36 @@ async def test_a_keyword_hit_about_another_claim_loses_its_rating() -> None:
     assert [(c.publisher, c.verdict_hint) for c in found] == [("Alt News", None)]
 
 
+FARMERS = "Government announces free electricity for all farmers in Punjab from January"
+
+
+def _farmers(other_claim_fails: bool = False):
+    def google(request: httpx.Request) -> httpx.Response:
+        if request.url.params["query"] == FARMERS:  # the whole post finds another claim
+            return _rated("Viral video of Punjab farmers protest is old")
+        if other_claim_fails:
+            raise httpx.ConnectTimeout("slow")
+        return _rated("Punjab government free electricity for all farmers from January")
+
+    return httpx.MockTransport(google)
+
+
+@pytest.mark.asyncio
+async def test_a_hit_about_another_claim_does_not_end_the_search() -> None:  # D19
+    found = await lookup_google_factcheck(FARMERS, lang="en", api_key="k", transport=_farmers())
+    assert [c.verdict_hint for c in found] == ["False"]
+    assert "electricity" in found[0].snippet
+
+
+@pytest.mark.asyncio
+async def test_a_failed_search_after_only_other_claims_is_a_failure() -> None:
+    # The failed search may have held the matching rating: never cache "nothing matched".
+    with pytest.raises(FactCheckUnavailableError):
+        await lookup_google_factcheck(
+            FARMERS, lang="en", api_key="k", transport=_farmers(other_claim_fails=True)
+        )
+
+
 @pytest.mark.asyncio
 async def test_a_one_word_match_loses_its_rating_even_for_the_whole_post() -> None:
     def google(request: httpx.Request) -> httpx.Response:
@@ -110,9 +144,10 @@ async def test_no_search_starts_after_the_budget() -> None:
         calls.append(request.url.params["query"])
         return httpx.Response(200, json={})
 
-    await lookup_google_factcheck(
-        POST, lang="hi", api_key="k", budget=-1, transport=httpx.MockTransport(google)
-    )
+    with pytest.raises(FactCheckUnavailableError):  # not run is not the same as nothing found
+        await lookup_google_factcheck(
+            POST, lang="hi", api_key="k", budget=-1, transport=httpx.MockTransport(google)
+        )
     assert calls == []
 
 

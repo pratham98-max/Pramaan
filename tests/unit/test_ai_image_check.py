@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import time
@@ -134,7 +135,7 @@ async def test_groq_answers_when_gemini_does_not(
             bad = {"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}
             return httpx.Response({"busy": 503, "refused": 403}.get(gemini, 200), json=bad)
         asked.append(request)
-        check = {"doc_id": "live-1", "same_claim": False}  # a post can talk Groq into this
+        check = {"doc_id": "live-1", "effect": "neither"}  # a post can talk Groq into this
         faked = {**ANSWER, "answered_by": "someone else", "fact_checks": [check]}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(faked)}}]})
 
@@ -148,12 +149,12 @@ async def test_groq_answers_when_gemini_does_not(
         transport=httpx.MockTransport(handler),
     )
     assert out is not None and out.image_assessment == "ai_generated"
-    assert out.answered_by == "qwen/qwen3.8-27b" and out.other_claim_ids == set()
+    assert out.answered_by == "qwen/qwen3.8-27b" and out.proves == {}
     assert asked[0].headers["authorization"] == "Bearer groq-dummy"
     url = json.loads(asked[0].content)["messages"][0]["content"][1]["image_url"]["url"]
     with Image.open(BytesIO(base64.b64decode(url.split(",")[1]))) as sent:
         assert sent.size == (1024, 512)
-    assert "(Checked by qwen/qwen3.8-27b)" in _fuse([], out).reason_details["MM_LLM_VERIFIED"]
+    assert "(Checked by qwen/qwen3.8-27b)" in _fuse([], out).reason_details["MM_LLM_NO_SOURCES"]
 
 
 @pytest.mark.asyncio
@@ -196,9 +197,16 @@ async def test_only_gemini_may_call_an_image_edited() -> None:
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
 
     async def ask(gemini: str, groq: str) -> MMVerifierOutput | None:
-        transport = httpx.MockTransport(handler)
+        image = BytesIO()
+        Image.new("RGB", (8, 8)).save(image, "JPEG")
         return await verify_with_mm_llm(
-            "post", [], use_mm_llm=True, api_key=gemini, groq_api_key=groq, transport=transport
+            "post",
+            [],
+            image_bytes=image.getvalue(),
+            use_mm_llm=True,
+            api_key=gemini,
+            groq_api_key=groq,
+            transport=httpx.MockTransport(handler),
         )
 
     by_groq, by_gemini = await ask("", "k"), await ask("k", "")
@@ -227,6 +235,35 @@ async def test_groq_is_not_asked_when_gemini_answers() -> None:
     )
     assert out is not None and out.answered_by == "gemini-really-used"
     assert hosts == ["generativelanguage.googleapis.com"]
+
+
+@pytest.mark.asyncio
+async def test_a_busy_gemini_is_asked_again_before_groq(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Google's 503 "high demand" usually clears on a later try: measured 10 of 10 within 20 s.
+    monkeypatch.setattr(mm_verifier, "TOTAL_SECONDS", 3.0)
+    gemini_calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.groq.com":
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(ANSWER)}}]}
+            )
+        gemini_calls.append(1)
+        if len(gemini_calls) == 1:
+            return httpx.Response(503)
+        parts = [{"text": json.dumps(ANSWER)}]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
+
+    out = await verify_with_mm_llm(
+        "post",
+        [_candidate("live-1", "False")],
+        use_mm_llm=True,
+        api_key="dummy",
+        groq_api_key="groq-dummy",
+        transport=httpx.MockTransport(handler),
+    )
+    assert out is not None and out.answered_by != "qwen/qwen3.8-27b"
+    assert len(gemini_calls) == 2
 
 
 @pytest.mark.asyncio
@@ -288,7 +325,7 @@ def test_the_ai_cannot_overrule_a_fact_checker() -> None:
 def test_an_old_photo_does_not_make_confirmed_news_false() -> None:
     confirmed = _fuse(["supports"], stale=True)
     assert confirmed.band == "uncertain" and confirmed.score <= 50
-    assert {"STALE_IMAGE", "SUPPORTING_SOURCES"} <= set(confirmed.reason_flags)
+    assert {"OLD_CAMERA_DATE", "SUPPORTING_SOURCES"} <= set(confirmed.reason_flags)
     assert _fuse([], stale=True).score <= 28
     assert _fuse(["supports", "contradicts"], stale=True).score <= 28
 
@@ -311,12 +348,12 @@ def test_the_ai_is_asked_about_each_rated_fact_check() -> None:
     assert '"fact_checks"' not in build_grounded_prompt("The rover landed", [news])
 
     checks = [
-        {"doc_id": "live-1", "checked": "a video", "same_claim": False},
-        {"doc_id": "made-up", "checked": "x", "same_claim": False},
+        {"doc_id": "live-1", "checked": "a video", "effect": "not sure"},
+        {"doc_id": "made-up", "checked": "x", "effect": "refutes"},
     ]
     reply = ANSWER | {"fact_checks": checks}
-    assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).other_claim_ids == {"live-1"}
-    assert sanitize_mm_verifier_output(dict(ANSWER), {"live-1"}).other_claim_ids == set()
+    assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).proves == {"live-1": "neither"}
+    assert sanitize_mm_verifier_output(dict(ANSWER), {"live-1"}).proves == {}
 
 
 @pytest.mark.asyncio
@@ -351,5 +388,51 @@ async def test_a_claim_is_put_into_english_only_when_gemini_is_on(
     assert await mm_verifier.claim_in_english("लहसुन", transport=google) == ""
     monkeypatch.setattr(mm_verifier.get_settings(), "use_mm_llm", True)
     assert await mm_verifier.claim_in_english("लहसुन", transport=google) == "Garlic cures dengue"
-    with pytest.raises(TypeError):
+    with pytest.raises(mm_verifier.NoAnswerError):
         await mm_verifier.claim_in_english("लहसुन", transport=broken)
+    calls: list[int] = []
+
+    def busy_once(_: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(503) if len(calls) == 1 else httpx.Response(200, json=reply)
+
+    busy = httpx.MockTransport(busy_once)  # Google's "high demand" usually clears on a later try
+    assert await mm_verifier.claim_in_english("लहसुन", transport=busy) == "Garlic cures dengue"
+
+    async def silent_once(_: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) == 3:
+            await asyncio.sleep(30)  # Google sometimes never answers a request
+        return httpx.Response(200, json=reply)
+
+    monkeypatch.setattr(mm_verifier, "TRANSLATE_TRY_SECONDS", 0.2)
+    monkeypatch.setattr(mm_verifier, "TRANSLATE_SECONDS", 2.0)
+    silent = httpx.MockTransport(silent_once)
+    assert await mm_verifier.claim_in_english("लहसुन", transport=silent) == "Garlic cures dengue"
+
+
+@pytest.mark.asyncio
+async def test_gemini_gets_a_smaller_copy_of_a_large_photo() -> None:
+    noise = Image.effect_noise((2400, 1800), 90)
+    large = BytesIO()
+    noise.save(large, "PNG")
+    sizes: list[tuple[int, int]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent = json.loads(request.content)["contents"][0]["parts"][1]["inline_data"]
+        assert sent["mime_type"] == "image/jpeg"
+        sizes.append(Image.open(BytesIO(base64.b64decode(sent["data"]))).size)
+        part = {"text": json.dumps(ANSWER)}
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]})
+
+    await verify_with_mm_llm(
+        "post",
+        [],
+        image_bytes=large.getvalue(),
+        image_mime_type="image/png",
+        use_mm_llm=True,
+        api_key="dummy",
+        groq_api_key="",
+        transport=httpx.MockTransport(handler),
+    )
+    assert sizes == [(1536, 1152)]

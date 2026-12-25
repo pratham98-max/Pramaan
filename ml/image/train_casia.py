@@ -19,7 +19,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from apps.api.branches.image import VIT_FLAG_THRESHOLD
 from ml.common.metrics import compute_binary_metrics
 from ml.image.prepare_casia import PARQUET
 from ml.image.vit_train import (
@@ -32,6 +31,7 @@ from ml.image.vit_train import (
 
 DATA = Path("data/interim/casia")
 BASE_MODEL = "models/pretrained/vit-base-patch16-224"
+VIT_FLAG_THRESHOLD = 0.60  # what the app used until TruFor replaced this model
 
 
 def predict_tampered_prob(
@@ -117,7 +117,10 @@ def render(results: dict[str, Any]) -> str:
             "| Real images flagged |",
             "|---|---|---|---|---|---|---|",
             row("ViT (fine-tuned)", results["vit"]),
-            row(f"ViT at {results['app_threshold']:.2f} (what the app flags)", results["vit_app"]),
+            row(
+                f"ViT at {results['app_threshold']:.2f} (used by the app until TruFor)",
+                results["vit_app"],
+            ),
             row("ViT, test re-saved at JPEG 75", results["vit_jpeg75"]),
             row("ELA + EXIF baseline", results["ela_baseline"]),
             "",

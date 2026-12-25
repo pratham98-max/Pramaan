@@ -91,7 +91,7 @@ class TextBranch:
         """Evaluate post text and return BranchResult with credibility confidence."""
         text = str(inputs.get("text", "")).strip()
         if not text:
-            return BranchResult(score=0.5, status="unavailable", summary="Empty text input")
+            return BranchResult(score=0.5, status="skipped", summary="No text to check")
 
         p_credible = self.predict_credible_prob(text)
         resembles = (

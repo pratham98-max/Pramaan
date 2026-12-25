@@ -7,7 +7,7 @@ sources:
   - code: apps/api/fusion/early.py
   - code: apps/api/branches/text.py
   - code: docs/results/text_style_comparison.md
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0005: The writing-style model is shown but has no weight

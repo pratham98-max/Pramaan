@@ -2,9 +2,10 @@
 title: Evidence index (FactDrill corpus and fact-checked images)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-25
 sources:
   - code: retrieval/factdrill.py
+  - code: retrieval/factcheck_feed.py
   - code: retrieval/build_index.py
   - code: retrieval/embed.py
   - code: retrieval/build_corpus.py
@@ -14,7 +15,7 @@ sources:
   - code: apps/api/evidence/retrieve.py
   - code: apps/api/evidence/reverse_image.py
   - code: ml/text/eval_evidence.py
-verified_at: a5f3a3d
+verified_at: 19df0f6
 ---
 
 # Evidence index (FactDrill corpus and fact-checked images)
@@ -35,7 +36,7 @@ is not installed (`retrieval/build_index.py`).
 
 > ⚠️ The API loads the index with the embedder named in
 > `retrieval/index/index_meta.json`, from a local folder or
-> the Hugging Face cache only, never by downloading (`apps/api/main.py:33`). If that model is
+> the Hugging Face cache only, never by downloading (`apps/api/main.py:39`). If that model is
 > missing it logs a warning and starts with an **empty** index, because the vectors cannot be
 > searched with another embedder. No corpus evidence then appears, and nothing else says why.
 
@@ -48,6 +49,17 @@ fallback keeps 0.50. Recall is measured by `python -m ml.text.eval_evidence --re
 `retrieval/build_index.py` (`make index`) and `retrieval/eval_retrieval.py` are the generic pipeline from the original
 design, used by the smoke tests.
 
+## Text: Google's fact-check file (optional)
+
+`python -m retrieval.factcheck_feed` downloads Google's file (about 210 MB) and writes 28,369 rated claims from
+our allowlisted publishers to `retrieval/index/feed/`; embedding takes about 45 s on a GPU. Restart the API after it. Its
+matches count only with Gemini's answer ([[adr-0014-what-a-fact-check-proves]]). `--no-download` reuses the file.
+
+> ⚠️ A search by meaning always finds a nearest item, however unrelated. Matches under `FEED_MIN_SIMILARITY` (0.85,
+> `apps/api/evidence/retrieve.py`) are dropped. Measured on 37 posts in five languages on 2026-12-25 (scratch run): the
+> best match of a real rumour scored 0.870 or more, unrelated ones 0.80 to 0.87, so a few unrelated ones still pass.
+> The number belongs to multilingual-e5-base; measure again after changing the embedder.
+
 ## Images: fact-checked photos
 
 `python -m retrieval.image_index` hashes the FactDrill images downloaded by
@@ -55,7 +67,9 @@ design, used by the smoke tests.
 fact-check link, publisher and date (158 entries). Four viral AI images are added from
 `retrieval/ai_images.jsonl` ([[adr-0011-ai-image-check]]). Without the FactDrill images the build stops and keeps the old file.
 `LocalPHashBackend` matches within 8 bits
-(`apps/api/evidence/reverse_image.py`); a match older than the claimed date flags a stale image.
+(`apps/api/evidence/reverse_image.py`); a match older than the claimed date flags a stale image, and without a claimed
+date the first date is only told ([[verdict-and-evidence]]). Measured on 2026-12-25: 1 of 2,999 unrelated CASIA photos
+matched an indexed one, at distance 8.
 
 > ⚠️ Only links on the evidence allowlist are indexed, for FactDrill and AI images
 > (`retrieval/image_index.py`). FactDrill's

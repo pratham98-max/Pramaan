@@ -24,6 +24,11 @@ def _load_yaml(filename: str) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def is_placeholder(secret: str) -> bool:
+    """Whether a secret is empty, or one of the examples that are public in this repository."""
+    return not secret.strip() or secret == "pramaan-dev-salt" or secret.startswith("change_me")
+
+
 class Settings(BaseSettings):
     """Runtime settings for the Pramaan FastAPI application."""
 
@@ -53,6 +58,19 @@ class Settings(BaseSettings):
     thresholds_config: dict[str, Any] = Field(default_factory=lambda: _load_yaml("thresholds.yaml"))
     sources_config: dict[str, Any] = Field(default_factory=lambda: _load_yaml("sources.yaml"))
     languages_config: dict[str, Any] = Field(default_factory=lambda: _load_yaml("languages.yaml"))
+
+    def check_production(self) -> None:
+        """Refuse to start a public server with secrets anyone can read in this repository."""
+        if self.app_env.strip().lower() in ("", "development"):  # any other name is public
+            return
+        bad = [k for k in ("admin_bearer_token", "hash_salt") if is_placeholder(getattr(self, k))]
+        if len(self.admin_bearer_token) < 24 and "admin_bearer_token" not in bad:
+            raise RuntimeError(
+                f"APP_ENV={self.app_env}: ADMIN_BEARER_TOKEN needs at least 24 characters"
+            )
+        if bad:
+            names = " and ".join(b.upper() for b in bad)
+            raise RuntimeError(f"APP_ENV={self.app_env}: set {names} before going online")
 
     @property
     def cors_origin_list(self) -> list[str]:

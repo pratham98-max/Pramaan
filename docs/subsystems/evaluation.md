@@ -16,7 +16,7 @@ sources:
   - code: ml/fusion/models.py
   - code: ml/fusion/ablations.py
   - code: ml/text/eval_true_claims.py
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # Evaluation scripts and published results
@@ -35,6 +35,8 @@ Each results file names its rebuild command in its first lines.
 | `clip_factdrill.md` | `python -m ml.consistency.factdrill_pairs` | [[consistency-branch]] |
 | `docs/results/retrieval_factdrill.json`, `docs/results/stance_eval.json` | `python -m ml.text.eval_evidence` | [[evidence-index]] |
 | `true_claims_live.md` | `python -m ml.text.eval_true_claims` | [[verdict-and-evidence]] |
+| `clip_via_english.md` | `python -m ml.consistency.via_english` | [[adr-0015-captions-in-english]] |
+| `held_out_posts.md` | `python -m ml.text.eval_held_out` | [[adr-0014-what-a-fact-check-proves]] |
 | `regional_search.md` | `python -m ml.text.eval_regional_search` | [[adr-0013-search-in-english-too]] |
 
 `eval_true_claims` sends 50 Tamil X-Fact claims rated true through the real API in-process

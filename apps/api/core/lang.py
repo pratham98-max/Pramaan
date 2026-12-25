@@ -12,32 +12,60 @@ SupportedLang = Literal["en", "mr", "hi", "ta", "bn"]
 # (all of Devanagari except the danda punctuation U+0964/U+0965).
 WORD_RE = re.compile(r"[\w\u0900-\u0963\u0966-\u097F\u0980-\u09FF\u0B80-\u0BFF\u200c\u200d]+")
 
-# ponytail: script heuristic; use a real language-ID model (fastText) if it misfires.
-_MARATHI_MARKERS = (
-    "ळ",
-    "च्या",
-    "आहे",
-    "नाही",
-    "आणि",
-    "झाले",
-    "होणार",
-    "मध्ये",
-    "येथे",
-    "सांगितले",
-    "पुणे",
-    "मुंबई",
-    "मराठी",
+# Grammar words, not place names: Hindi posts mention Mumbai too. Not here: का and की
+# (Marathi uses both), ही and होता (both languages). Measured on Fact Crescendo Marathi
+# and Hindi fact-check headlines: Marathi 98.7%, Hindi 100% (was 80.9% and 98.8%).
+# ponytail: word lists; use a language-ID model (fastText) if they misfire.
+_HINDI_WORDS = frozenset(
+    "है हैं था थी थे में के को से ने नहीं और यह ये वह वो इस उस लिए भी किया गया गई गए "
+    "हुआ हुई हुए रहा रही रहे क्या कि साथ बाद अपने हम आप जो जब अब सकता दिया लिया पानी "
+    "बताकर".split()
+)
+_MARATHI_WORDS = frozenset(
+    "आहे आहेत नाही नाहीत आणि व तर पण होते झाला झाली झाले केले केला केली म्हणून असे असा "
+    "अशी आता येथे तेथे मध्ये साठी नये नका आला आली आले गेला गेली गेले दिला दिली दिले "
+    "सांगितले म्हटले खोटा खोटी खोटे खरा खरी खरे पाणी हा हे होतो नव्हे नव्हते नेमके किती "
+    "काय कोण वाचा पाहा खरंच".split()
+)
+_MARATHI_ENDINGS = (
+    "ल्याने", "च्या", "ण्यात", "ण्यास", "ण्याचा", "ण्याची", "ण्याचे", "ांनी", "ांचा", "ांची",
+    "ांचे", "तात", "णार", "मध्ये", "ाचा", "ाची", "ाचे", "ल्यास", "तील",
+)  # fmt: skip
+
+
+# Everyday Hindi and Marathi words in English letters. Not here: words that are also English
+# ("the", "to", "me", "hum", "are").
+_ROMANISED_WORDS = frozenset(
+    "hai hain nahi nahin nhi kya kyu kyun aur ka ki ke ko se mein raha rahi rahe gaya gayi hua hui "
+    "hota hoti karo karne karna kiya diya liye wala wale jata jati jaata jaati sakta sakti yeh woh "
+    "aaj sabhi logon ahe aahe ahet aahet nahit ani aani madhe zala zali zale kela keli hota "
+    "karnyat mhanun sathi hoto hote paani pani".split()
 )
 
 
+def is_romanised_indic(text: str) -> bool:
+    """Whether a post in English letters is really Hindi or Marathi ("garam paani peene se")."""
+    words = re.findall(r"[a-z]+", text.lower())
+    common = {w for w in words if w in _ROMANISED_WORDS}
+    return len(common) >= 2 and sum(w in common for w in words) >= 0.15 * len(words)
+
+
 def is_marathi(text: str) -> bool:
-    """Return True when Devanagari text carries Marathi-specific letters or words."""
-    return any(marker in text for marker in _MARATHI_MARKERS)
+    """Return True when Devanagari text has more Marathi than Hindi grammar words."""
+    words = WORD_RE.findall(text)
+    marathi: int = sum(
+        w in _MARATHI_WORDS or w.endswith(_MARATHI_ENDINGS) or "ळ" in w for w in words
+    )
+    hindi: int = sum(w in _HINDI_WORDS for w in words)
+    return marathi > hindi
 
 
 def normalize_text(text: str) -> str:
-    """Normalize input text to Unicode NFC and trim outer whitespace."""
-    return unicodedata.normalize("NFC", text).strip()
+    """Normalize input text to Unicode NFC and trim outer whitespace.
+
+    A browser sends every line break as two characters, which the popup counts as one.
+    """
+    return unicodedata.normalize("NFC", text.replace("\r\n", "\n")).strip()
 
 
 def detect_language(text: str) -> SupportedLang:

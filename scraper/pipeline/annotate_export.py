@@ -26,6 +26,16 @@ VALID_LABELS: frozenset[str] = frozenset({"credible", "misleading", "unverifiabl
 VALID_LANGS: frozenset[str] = frozenset({"mr", "hi", "ta", "bn", "en"})
 
 
+def _as_text(cell: str) -> str:
+    """The cell with a quote in front if a spreadsheet would run it, or if it has one already."""
+    return f"'{cell}" if cell.startswith(("=", "+", "-", "@", "\t", "\r", "'")) else cell
+
+
+def _from_text(cell: str) -> str:
+    """Undo `_as_text`."""
+    return cell.removeprefix("'")
+
+
 def make_item_id(url: str, text: str) -> str:
     """Generate a deterministic short ID from URL and text."""
     digest = hashlib.sha256(f"{url}|{text}".encode()).hexdigest()
@@ -52,11 +62,11 @@ def export_annotation_csv(posts: list[RawPost], csv_path: Path) -> int:
                     "id": make_item_id(post.url, post.text),
                     "lang": post.lang,
                     "platform": post.platform,
-                    "text": post.text,
-                    "claimed_date": post.timestamp or "",
-                    "url": post.url,
-                    "verdict_hint": post.verdict_hint or "",
-                    "image_url": post.image_urls[0] if post.image_urls else "",
+                    "text": _as_text(post.text),
+                    "claimed_date": _as_text(post.timestamp or ""),
+                    "url": _as_text(post.url),
+                    "verdict_hint": _as_text(post.verdict_hint or ""),
+                    "image_url": _as_text(post.image_urls[0]) if post.image_urls else "",
                     "label": "",
                     "image_reused": "",
                     "notes": "",
@@ -114,12 +124,12 @@ def import_annotations_to_gold(csv_path: Path, gold_jsonl_path: Path) -> int:
             items.append(
                 GoldItem(
                     id=row["id"].strip(),
-                    text=row["text"].strip(),
+                    text=_from_text(row["text"].strip()),
                     lang=lang,
                     label=label,
                     source=row.get("platform", "factcheck").strip() or "factcheck",
                     image_reused=reused,
-                    url=row.get("url", "").strip() or None,
+                    url=_from_text(row.get("url", "").strip()) or None,
                 )
             )
     return write_jsonl(gold_jsonl_path, items)

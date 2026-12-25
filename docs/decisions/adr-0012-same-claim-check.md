@@ -7,12 +7,12 @@ sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/routers/verify.py
   - code: tests/unit/test_ai_image_check.py
-verified_at: a56b806
+verified_at: 1dfaeb8
 ---
 
 # ADR-0012: Gemini says which fact-checks are about the post's claim
 
-**Status:** accepted (user approval).
+**Status:** accepted; the question was replaced by [[adr-0014-what-a-fact-check-proves]] (user approval).
 
 ## Context
 

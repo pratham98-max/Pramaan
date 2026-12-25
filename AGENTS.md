@@ -99,7 +99,7 @@ make setup                 # venv + pip install -r requirements-dev.txt + npm ci
 cp .env.example .env
 
 # Backend
-make api                   # uvicorn apps.api.main:app --reload --port 8000
+make api                   # uvicorn apps.api.main:app --reload --port 8000 --no-proxy-headers
 make test                  # pytest -q
 make lint                  # ruff check . && black --check . && mypy apps/api
 make format

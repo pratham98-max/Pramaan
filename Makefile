@@ -9,7 +9,7 @@ setup:
 	cd apps/extension && npm ci
 
 api:
-	uvicorn apps.api.main:app --reload --port 8000
+	uvicorn apps.api.main:app --reload --port 8000 --no-proxy-headers
 
 test:
 	pytest -q -m "not slow"

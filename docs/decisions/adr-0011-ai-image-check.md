@@ -2,13 +2,13 @@
 title: "ADR-0011: Judge the image and the news separately, with Gemini for AI images"
 type: decision
 created: 2026-12-18
-updated: 2026-12-19
+updated: 2026-12-22
 sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/fusion/early.py
   - code: retrieval/image_index.py
   - code: tests/unit/test_ai_image_check.py
-verified_at: d7cfc21
+verified_at: 10e719b
 ---
 
 # ADR-0011: Judge the image and the news separately, with Gemini for AI images
@@ -26,16 +26,19 @@ caption" hid "AI-generated". (These counts are unverified: no saved record.)
 
 ## Decision
 
-- Gemini is asked again for up to 30 seconds (`apps/api/llm/mm_verifier.py:210`). If neither it nor Groq gives a usable answer, the
+- Gemini is asked again for up to 30 seconds (`apps/api/llm/mm_verifier.py:233`). If neither it nor Groq gives a usable answer, the
   user is told (`AI_CHECK_UNAVAILABLE`) and the result is not cached. An answer without the caption check
-  is not usable (`apps/api/llm/mm_verifier.py:347`).
+  is not usable (`apps/api/llm/mm_verifier.py:389`).
 - When Gemini says its limit is reached (15 requests a minute on the free plan), we wait as long as it
   asks, or stop at once if that is longer than the time left.
 - An image with no AI signs gets the reason `NO_AI_SIGNS`: this does not prove the photo is real.
   When the AI is unsure, or Groq says "edited", the reason is `AI_CHECK_UNCLEAR` instead
   (`apps/api/fusion/early.py:152-160`). Neither is shown for a stale image, or when our own image model
   flags editing: that has its own reason.
-- With a `GROQ_API_KEY`, Gemini gets 10 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
+- With a `GROQ_API_KEY`, Gemini gets 20 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
+  It was 10 until 2026-12-22. Gemini's failures were Google's 503 "high demand", not our limit, and
+  usually clear on a later try: in 59 timed trials Gemini missed 10 at 10 s and none at 20 s. Asking
+  `gemini-3.1-flash-lite` after 10 s instead rescued 9 of 10, about 2 s faster (scratch run, not saved).
   The "AI verifier" reason names the model that answered.
 - "Is it AI or edited?" and "does it match the caption?" are separate answers, shown separately.
 - News that fact-checkers support, with an AI, edited or unrelated image, is "uncertain" (at most
@@ -45,6 +48,27 @@ caption" hid "AI-generated". (These counts are unverified: no saved record.)
   clock alone made it "likely false" (28) before 2026-12-19.
 - The AI's opinion of the news never overrules a fact-checker's rating ([[adr-0001-rating-only-verdict]]). It
   is still shown as a reason.
+
+## A sharper question, tested on 2026-12-20 and rejected
+
+`gemini-3.1-flash-lite` was asked about the image alone, told to check hands, text, shadows and edges, and
+compared with the question the app uses (scratch run; unverified: no saved record).
+
+| Images | App's question | Sharper question |
+|---|---|---|
+| 20 AI images from generators, called AI or edited | 10 | 17 |
+| 20 real photos, called AI or edited | 0 | 7 |
+| 29 AI pictures from fact-check sites, called AI | 24 | 28 |
+| 30 pictures from 2013-2021 fact-checks (too old to be AI), called AI | 0 | 0 |
+| CASIA: 20 edited and 20 real photos, called edited | not run | 4 and 2 |
+
+It invents faults in real photos, and it does not find edits. Calling a real photo fake is the worse mistake, so
+the app's question stays. What was added is the file's own "made with AI" label ([[image-branch]]).
+
+> ⚠️ Do not use fact-check pictures as "unedited" photos: most carry a "FACT CHECKED" stamp, added text or a
+> collage. How often they were called edited is therefore left out.
+
+> ⚠️ The pictures from fact-check sites are famous, and some carry a stamp, so 24 of 29 is optimistic.
 
 ## Consequences
 

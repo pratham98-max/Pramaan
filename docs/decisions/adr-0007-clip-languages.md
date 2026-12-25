@@ -8,12 +8,12 @@ sources:
   - code: apps/api/branches/consistency.py
   - code: ml/consistency/factdrill_pairs.py
   - code: docs/results/clip_factdrill.md
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0007: The image-caption check runs only for English, Hindi and Marathi
 
-**Status:** accepted.
+**Status:** accepted. Since [[adr-0015-captions-in-english]] a Tamil or Bengali caption is compared in English.
 
 ## Context
 

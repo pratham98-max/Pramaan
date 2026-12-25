@@ -6,11 +6,13 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from io import BytesIO
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeVar
 from urllib.parse import urljoin
 
 import httpx
@@ -18,15 +20,22 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from PIL import Image
 
 from apps.api.branches.base import BranchResult
+from apps.api.branches.image import strip_exif_bytes
 from apps.api.core.config import Settings, get_settings
-from apps.api.core.lang import SupportedLang, detect_language, normalize_text
+from apps.api.core.lang import (
+    SupportedLang,
+    detect_language,
+    is_romanised_indic,
+    normalize_text,
+)
 from apps.api.core.logging import log_verification_event
 from apps.api.core.rate_limit import enforce_rate_limit
-from apps.api.core.security import hash_text, is_safe_public_url
+from apps.api.core.security import hash_text, public_address
 from apps.api.db.models import VerificationRecord
 from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.link_check import validate_evidence_url
 from apps.api.evidence.live_lookup import (
+    SearchIncompleteError,
     dedupe_candidates,
     is_rated_factcheck,
     lookup_allowlisted_news,
@@ -42,7 +51,12 @@ from apps.api.evidence.stance import post_negates
 from apps.api.explain.reasons import build_reasons
 from apps.api.explain.text_shap import explain_text_shap
 from apps.api.fusion.early import combine_branch_results
-from apps.api.llm.mm_verifier import claim_in_english, mm_llm_enabled, verify_with_mm_llm
+from apps.api.llm.mm_verifier import (
+    claim_in_english,
+    mm_llm_enabled,
+    read_image_text,
+    verify_with_mm_llm,
+)
 from apps.api.schemas.verify import (
     BranchesOutput,
     BranchScore,
@@ -79,26 +93,102 @@ def _safe_branch_result(raw: Any, label: str) -> BranchResult:
     return BranchResult(score=0.5, status="unavailable", summary=f"{label} check unavailable")
 
 
+Translation = Callable[[], Awaitable[str]]
+T = TypeVar("T")
+
+
+def _translate_once(request: Request, query: str) -> Translation:
+    """The claim in English, asked for at most once per post however many checks need it."""
+    task: asyncio.Task[str] | None = None
+
+    async def english() -> str:
+        nonlocal task
+        if task is None:
+            transport = getattr(request.app.state, "gemini_transport", None)
+            task = asyncio.create_task(claim_in_english(query, transport=transport))
+        return await task
+
+    return english
+
+
+async def _words_in_picture(request: Request, image_bytes: bytes) -> str | None:
+    """The message written in the picture, "" when it has none, None when it could not be read."""
+    try:
+        clean = await _on_image(request, strip_exif_bytes, image_bytes)  # no camera data leaves
+        transport = getattr(request.app.state, "gemini_transport", None)
+        words = await read_image_text(clean, transport=transport)
+    except Exception as exc:
+        logger.warning("picture not read: %s", type(exc).__name__)
+        return None
+    return normalize_text(normalize_text(words)[: get_settings().max_text_chars])
+
+
+async def _check_caption(
+    request: Request,
+    branch: Any,
+    text: str,
+    lang: SupportedLang,
+    image_bytes: bytes | None,
+    translation: Translation,
+) -> BranchResult:
+    """Compare image and caption; in English for a language the model cannot read (ADR-0015)."""
+    measured = getattr(branch, "languages", None)  # None: every language
+    if image_bytes and measured is not None and lang not in measured:
+        try:
+            if english := await translation():
+                text, lang = english, "en"
+        except Exception as exc:
+            logger.warning("caption not translated: %s", type(exc).__name__)
+    inputs = {"text": text, "image_bytes": image_bytes, "lang": lang}
+    result: BranchResult = (
+        await _on_image(request, branch.predict, inputs)
+        if image_bytes
+        else await asyncio.to_thread(branch.predict, inputs)
+    )
+    return result
+
+
 async def _search_fact_checks(
-    request: Request, query: str, lang: SupportedLang
+    request: Request, query: str, lang: SupportedLang, translation: Translation
 ) -> tuple[list[EvidenceCandidate], bool]:
     """Google's fact-checks for the claim, and whether every search completed.
 
-    Most fact-checks are in English, so a post in another language with no rating is also searched
-    in English (ADR-0013).
+    Most fact-checks are in English, so a post in another language is also searched in English
+    (ADR-0013), even when its own language found a rating: that one may be about another claim.
+    So is Hindi or Marathi typed in English letters, which matches no fact-check as it is.
     """
     transport = getattr(request.app.state, "factcheck_transport", None)
-    found = await lookup_google_factcheck(query, lang=lang, transport=transport)
-    if lang == "en" or any(is_rated_factcheck(c) for c in found):
-        return found, True
+
+    async def search(claim: str, language: str) -> tuple[list[EvidenceCandidate], bool]:
+        try:
+            return await lookup_google_factcheck(claim, lang=language, transport=transport), True
+        except SearchIncompleteError as exc:  # keep what was found, but never store the result
+            return exc.found, False
+
+    if lang == "en" and not is_romanised_indic(query):
+        return await search(query, lang)
+    # Both at once: one after the other they took up to 28 s.
+    own, translated = await asyncio.gather(
+        search(query, lang), translation(), return_exceptions=True
+    )
+    if isinstance(own, BaseException):
+        raise own
+    found, complete = own
     try:
-        gemini = getattr(request.app.state, "gemini_transport", None)
-        english = await claim_in_english(query, transport=gemini)
-        more = await lookup_google_factcheck(english, lang="en", transport=transport)
+        if isinstance(translated, BaseException):
+            raise translated
+        english = translated
+        more, english_complete = await search(english, "en")
     except Exception as exc:
         logger.warning("English fact-check search failed: %s", type(exc).__name__)
-        return found, False
-    return found + [replace(c, english_claim=english) for c in more], True
+        english, more, english_complete = "", [], False
+    if not english_complete:  # a rating in the post's own language is enough (before ADR-0013)
+        complete = any(is_rated_factcheck(c) for c in found)
+    return found + [replace(c, english_claim=english) for c in more], complete
+
+
+def _main_claim(claims: list[str], text: str) -> str:
+    return claims[0] if claims else text[:200]
 
 
 async def _gather_evidence(
@@ -107,10 +197,12 @@ async def _gather_evidence(
     claims: list[str],
     lang: SupportedLang,
     text: str,
+    translation: Translation | None = None,
 ) -> tuple[list[EvidenceItem], list[EvidenceCandidate], bool]:
     """Return the shown evidence, its candidates, and whether every search for ratings completed."""
-    query = claims[0] if claims else text[:200]
+    query = _main_claim(claims, text)
     retriever = getattr(request.app.state, "retriever", None)
+    feed = getattr(request.app.state, "feed_retriever", None)
     stance_clf = getattr(request.app.state, "stance_classifier", None)
     news_transport = getattr(request.app.state, "news_transport", None)
     rss_transport = getattr(request.app.state, "rss_transport", None)
@@ -123,7 +215,20 @@ async def _gather_evidence(
         if retriever is not None
         else asyncio.sleep(0, result=[])
     )
-    fc_task = _search_fact_checks(request, query, lang)
+    translate = translation or _translate_once(request, query)
+    fc_task = _search_fact_checks(request, query, lang, translate)
+
+    async def search_feed() -> list[EvidenceCandidate]:
+        if not feed:
+            return []
+        if lang != "en" or not is_romanised_indic(query):
+            return list(await asyncio.to_thread(feed.retrieve, query, 4))
+        # The file is searched by meaning, which does not work for Hindi typed in English letters.
+        english = await translate()
+        found = await asyncio.to_thread(feed.retrieve, english, 4)
+        return [replace(c, english_claim=english) for c in found]
+
+    feed_task = search_feed()
     news_task = lookup_allowlisted_news(query, lang=lang, transport=news_transport)
     rss_task = (
         lookup_allowlisted_rss(query, transport=rss_transport)
@@ -132,15 +237,18 @@ async def _gather_evidence(
     )
 
     ev_batches: list[Any] = list(
-        await asyncio.gather(local_task, fc_task, news_task, rss_task, return_exceptions=True)
+        await asyncio.gather(
+            local_task, fc_task, feed_task, news_task, rss_task, return_exceptions=True
+        )
     )
     fc_complete = True
     if isinstance(ev_batches[1], tuple):
         ev_batches[1], fc_complete = ev_batches[1]
     # Only a fact-checker's rating moves the verdict, so only a lost rating makes it incomplete.
-    # Ratings come from our index and from Google.
-    complete = fc_complete and not any(isinstance(b, BaseException) for b in ev_batches[:2])
-    for name, batch in zip(("index", "fact-check", "news", "RSS"), ev_batches, strict=True):
+    # Ratings come from our index, from Google's search and from Google's file.
+    complete = fc_complete and not any(isinstance(b, BaseException) for b in ev_batches[:3])
+    names = ("index", "fact-check", "fact-check file", "news", "RSS")
+    for name, batch in zip(names, ev_batches, strict=True):
         if isinstance(batch, BaseException):
             logger.warning("%s search failed: %s", name, type(batch).__name__)
     min_similarity = getattr(retriever, "min_similarity", 0.50)
@@ -157,7 +265,8 @@ async def _gather_evidence(
     # counted after link checks so a dead link is replaced by the next match.
     ranked = dedupe_candidates(candidates)
     live = [c for c in ranked if c.source_type != "corpus"]
-    live.sort(key=lambda c: not is_rated_factcheck(c))  # stable: the 5-item cut keeps ratings
+    # Stable: the 5-item cut keeps ratings, those whose words match the post first.
+    live.sort(key=lambda c: (not is_rated_factcheck(c), c.by_meaning))
     deduped = live + [c for c in ranked if c.source_type == "corpus"]
     if not deduped:
         return [], [], complete
@@ -221,7 +330,8 @@ async def _gather_evidence(
             "related"
             if unrated or stance_clf is None
             else stance_clf.classify(
-                cand.english_claim or query,
+                # Found by meaning, often in another language, so shared words are not required.
+                ev_text if cand.by_meaning else cand.english_claim or query,
                 ev_text,
                 verdict_hint=cand.verdict_hint,
                 source_type=cand.source_type,
@@ -248,6 +358,27 @@ async def _gather_evidence(
             )
         )
     return items, retained, complete
+
+
+def _rating_counts(
+    item: EvidenceItem, cand: EvidenceCandidate, proves: dict[str, str], unsure: bool = False
+) -> bool:
+    """Whether a rating says something about the post itself, not only about its topic.
+
+    The AI can only set a rating aside, never add one (ADR-0012). Without its answer a rating
+    counts only if it was found by the post's own words: a translation may say something else, and
+    a match by meaning may only share the topic. When the AI found too little evidence (`unsure`),
+    no rating confirms the post, even one its answer leaves out.
+    """
+    needed = {"contradicts": "refutes", "supports": "confirms"}.get(item.stance)
+    if needed is None:
+        return True
+    if unsure and item.stance == "supports":
+        return False
+    answer = proves.get(cand.doc_id)
+    if answer is None:
+        return not (cand.english_claim or cand.by_meaning)
+    return answer == needed
 
 
 async def _gather_reverse_matches(
@@ -299,15 +430,68 @@ def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str
     return True
 
 
+IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
+MAX_PIXELS = 20_000_000  # a 0.13 MB file with 36 million pixels used 2.1 GB of memory
+MAX_ASPECT = 50  # CLIP scales the short side to 224: 20000 x 10 pixels would become 448000 x 224
+# Every scan of a JPEG goes over the whole picture again; a normal photo has about 10. 200 scans
+# of 20 megapixels, only 45 KB, took ten times longer than a photo.
+MAX_JPEG_SCANS = 200
+MAX_SCANNED_PIXELS = 20 * MAX_PIXELS
+JPEG_MARKER = re.compile(rb"\xff+([\x01-\xcf\xd8-\xfe])")  # not 00 and D0-D7: part of the picture
+IMAGE_FETCH_SECONDS = 15.0  # for the whole download: 5 MB on a slow line, redirects included
+UNPACKED_BY_HTTPX = re.compile("gzip|deflate|br|zstd", re.IGNORECASE)
+
+
+def _jpeg_scans(raw: bytes) -> int:
+    """Scans up to the end of the picture: the video in a motion photo has such bytes by chance."""
+    scans, pos = 0, 2
+    while (marker := JPEG_MARKER.search(raw, pos)) and marker[1] != b"\xd9":
+        scans += marker[1] == b"\xda"
+        pos = marker.end() + int.from_bytes(raw[marker.end() : marker.end() + 2], "big")
+    return scans
+
+
 def _image_dhash(raw: bytes) -> str | None:
-    """dHash of an uploaded image, or None when the file cannot be decoded or is too large."""
+    """dHash of an image, or None when it is damaged, too large or narrow, or another format."""
     try:
-        with Image.open(BytesIO(raw)) as img:
-            if img.width * img.height > (Image.MAX_IMAGE_PIXELS or 0):
+        with Image.open(BytesIO(raw), formats=IMAGE_FORMATS) as img:
+            if img.width * img.height > MAX_PIXELS or max(img.size) > MAX_ASPECT * min(img.size):
+                return None
+            scans = _jpeg_scans(raw) if raw.startswith(b"\xff\xd8") else 0
+            if scans > MAX_JPEG_SCANS or scans * img.width * img.height > MAX_SCANNED_PIXELS:
                 return None
         return compute_dhash(raw)
     except Exception:  # Pillow raises many types on a damaged file, some not OSError
         return None
+
+
+async def _on_image(request: Request, work: Callable[..., T], *args: Any) -> T:
+    """Run image work in a thread, for two images at a time: each can need 0.7 GB."""
+    async with request.app.state.image_slots:
+        return await asyncio.to_thread(work, *args)
+
+
+async def _get_limited(
+    client: httpx.AsyncClient,
+    url: httpx.URL,
+    headers: dict[str, str],
+    extensions: dict[str, Any],
+    limit: int,
+) -> tuple[httpx.Response, bytes]:
+    """The response and its body; the body is empty when it is compressed or over `limit` bytes.
+
+    1 KB of nested gzip unpacks to gigabytes, and images are compressed already.
+    """
+    body = bytearray()
+    headers = headers | {"Accept-Encoding": "identity"}
+    async with client.stream("GET", url, headers=headers, extensions=extensions) as resp:
+        if UNPACKED_BY_HTTPX.search(resp.headers.get("content-encoding", "")):
+            return resp, b""
+        async for chunk in resp.aiter_bytes():
+            body += chunk
+            if len(body) > limit:
+                return resp, b""
+    return resp, bytes(body)
 
 
 async def _fetch_image_from_url(
@@ -317,42 +501,42 @@ async def _fetch_image_from_url(
     transport: httpx.AsyncBaseTransport | None = None,
     require_public_dns: bool = True,
 ) -> bytes | None:
-    """Safely download a remote image (SSRF-checked, <= 5s, <= 5 MB, allowed MIME)."""
+    """Safely download a remote image (SSRF-checked, <= 15 s, <= 5 MB, allowed MIME)."""
     current_url = url.strip()
     if not current_url:
         return None
-    if require_public_dns and not await asyncio.to_thread(is_safe_public_url, current_url):
-        return None
-
     try:
-        async with httpx.AsyncClient(
-            timeout=5.0, follow_redirects=False, transport=transport
-        ) as client:
+        async with (
+            asyncio.timeout(IMAGE_FETCH_SECONDS),
+            httpx.AsyncClient(timeout=5.0, follow_redirects=False, transport=transport) as client,
+        ):
             for _ in range(3):
-                resp = await client.get(current_url)
+                target, headers, extensions = httpx.URL(current_url), {}, {}
+                if require_public_dns:
+                    address = await asyncio.to_thread(public_address, current_url)
+                    if address is None:
+                        return None
+                    headers = {"Host": target.netloc.decode("ascii")}
+                    extensions = {"sni_hostname": target.host}
+                    target = target.copy_with(host=address)
+                resp, raw = await _get_limited(
+                    client, target, headers, extensions, settings.max_image_bytes
+                )
                 if resp.status_code in {301, 302, 303, 307, 308}:
                     location = resp.headers.get("location", "").strip()
                     if not location:
                         return None
                     current_url = urljoin(current_url, location)
-                    if require_public_dns and not await asyncio.to_thread(
-                        is_safe_public_url, current_url
-                    ):
-                        return None
                     continue
                 if resp.status_code != 200:
                     return None
-                raw = resp.content
-                if not raw or len(raw) > settings.max_image_bytes:
+                if not raw:  # empty, or over the size limit
                     return None
                 ctype = resp.headers.get("content-type", "").split(";")[0].strip().lower()
                 if ctype and ctype not in settings.allowed_image_mime_types:
                     return None
-                with Image.open(BytesIO(raw)) as im:
-                    if im.format not in {"JPEG", "PNG", "WEBP"}:
-                        return None
                 return raw
-    except (httpx.HTTPError, OSError, ValueError, Image.DecompressionBombError):
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, ValueError):
         return None
     return None
 
@@ -360,21 +544,20 @@ async def _fetch_image_from_url(
 @router.post("/verify", response_model=VerifyResponse, dependencies=[Depends(enforce_rate_limit)])
 async def verify_post(
     request: Request,
-    text: Annotated[str, Form()],
+    text: Annotated[str, Form()] = "",
     image: Annotated[UploadFile | None, File()] = None,
     image_url: Annotated[str | None, Form()] = None,
     meta: Annotated[str | None, Form()] = None,
 ) -> VerifyResponse:
-    """Verify a social-media post across parallel text, image, metadata, and evidence branches."""
+    """Verify a social-media post across parallel text, image, metadata, and evidence branches.
+
+    Without text, the words written in the picture are checked instead.
+    """
     start_ns = time.perf_counter_ns()
     settings = get_settings()
 
     normalized_text = normalize_text(text)
-    if not normalized_text:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Post text must not be empty.",
-        )
+    typed = bool(normalized_text)
     if len(normalized_text) > settings.max_text_chars:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -407,7 +590,7 @@ async def verify_post(
                 detail="Image exceeds maximum allowed size of 5 MB.",
             )
         if len(raw_bytes) > 0:
-            dhash = await asyncio.to_thread(_image_dhash, raw_bytes)
+            dhash = await _on_image(request, _image_dhash, raw_bytes)
             if dhash is None:
                 raise HTTPException(
                     status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
@@ -422,17 +605,27 @@ async def verify_post(
             require_public_dns=getattr(request.app.state, "require_public_dns", True),
         )
         if fetched:
-            dhash = await asyncio.to_thread(_image_dhash, fetched)
+            dhash = await _on_image(request, _image_dhash, fetched)
             image_bytes = fetched if dhash else None
 
+    if not typed and image_bytes is None:
+        if image_url:  # the popup then asks the user to attach the picture
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="The picture could not be loaded from its link.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A post needs text or a picture.",
+        )
     detected_lang = detect_language(normalized_text)
     reason_lang: SupportedLang = parsed_meta.ui_lang or detected_lang
-    post_hash = hash_text(normalized_text, settings.hash_salt)
     # The exact bytes, not the dHash: an edited copy or other EXIF has the same dHash.
     image_key = hashlib.sha256(image_bytes).hexdigest() if image_bytes else "none"
-    cache_key = (
-        f"{post_hash}:{image_key}:{reason_lang}:{parsed_meta.claimed_date or ''}"
-        f":{parsed_meta.source_url or ''}"
+    post_hash = hash_text(normalized_text or image_key, settings.hash_salt)
+    # As JSON: joined with ":", another date and link could give the same key.
+    cache_key = json.dumps(
+        [post_hash, image_key, reason_lang, parsed_meta.claimed_date, parsed_meta.source_url]
     )
 
     verify_cache = getattr(request.app.state, "verify_cache", None)
@@ -450,6 +643,16 @@ async def verify_post(
             )
             return cached
 
+    image_text: str | None = None
+    missing_text: str | None = None
+    if not typed and image_bytes is not None:
+        image_text = await _words_in_picture(request, image_bytes)
+        normalized_text = image_text or ""
+        detected_lang = detect_language(normalized_text)
+        reason_lang = parsed_meta.ui_lang or detected_lang
+        if not normalized_text:
+            missing_text = "IMAGE_TEXT_NOT_READ" if image_text is None else "NO_TEXT_IN_IMAGE"
+
     text_branch = request.app.state.text_branch
     image_branch = request.app.state.image_branch
     consistency_branch = request.app.state.consistency_branch
@@ -461,14 +664,32 @@ async def verify_post(
     text_task = asyncio.to_thread(
         text_branch.predict, {"text": normalized_text, "lang": detected_lang}
     )
-    image_task = asyncio.to_thread(image_branch.predict, {"image_bytes": image_bytes})
-    cons_task = asyncio.to_thread(
-        consistency_branch.predict,
-        {"text": normalized_text, "image_bytes": image_bytes, "lang": detected_lang},
+    image_inputs = {"image_bytes": image_bytes}
+    image_task = (
+        _on_image(request, image_branch.predict, image_inputs)
+        if image_bytes  # a post without an image does not wait for other people's images
+        else asyncio.to_thread(image_branch.predict, image_inputs)
+    )
+    translation = _translate_once(request, _main_claim(claims, normalized_text))
+    no_caption = BranchResult(score=0.0, status="skipped", summary="The picture has no caption")
+    cons_task = (
+        _check_caption(
+            request, consistency_branch, normalized_text, detected_lang, image_bytes, translation
+        )
+        if typed
+        else asyncio.sleep(0, result=no_caption)
     )
     meta_task = asyncio.to_thread(metadata_branch.predict, {"meta": meta_dict})
-    ev_task = _gather_evidence(
-        request=request, claims=claims, lang=detected_lang, text=normalized_text
+    ev_task = (
+        _gather_evidence(
+            request=request,
+            claims=claims,
+            lang=detected_lang,
+            text=normalized_text,
+            translation=translation,
+        )
+        if normalized_text
+        else asyncio.sleep(0, result=([], [], True))
     )
     rev_task = _gather_reverse_matches(request, image_bytes, dhash)
 
@@ -502,7 +723,16 @@ async def verify_post(
         image_bytes=image_res.features.get("clean_bytes") if image_bytes else None,
         image_mime_type="image/png",
         transport=getattr(request.app.state, "gemini_transport", None),
+        lang=reason_lang,
+        has_caption=typed,
     )
+
+    if mm_output is not None and not typed:
+        # The words are the picture's own, so it cannot contradict them as it can a caption.
+        own_words: dict[str, Any] = {"image_matches_caption": None, "caption_finding": None}
+        if missing_text:  # nothing was claimed, so there is nothing to give reasons for
+            own_words["rationale"] = ""
+        mm_output = mm_output.model_copy(update=own_words)
 
     mm_failed = mm_output is None and mm_llm_enabled()
     mm_complete = not mm_failed
@@ -513,16 +743,16 @@ async def verify_post(
             for item, cand in zip(evidence_items, mm_candidates, strict=True)
         ):
             mm_complete = False  # a rating counts, but Gemini did not say it is about this claim
-    # A translation may say something else than the post, so its ratings need Gemini's yes.
-    checks = mm_output.fact_checks if mm_output is not None else []
-    same = {check.doc_id for check in checks if check.same_claim}
-    other = {cand.doc_id for cand in mm_candidates if cand.english_claim} - same
-    if mm_output is not None:
-        other |= mm_output.other_claim_ids
+    proves = mm_output.proves if mm_output is not None else {}
+    unsure = mm_output is not None and mm_output.supported == "insufficient"
     evidence_items = [
-        item.model_copy(update={"stance": "related"}) if cand.doc_id in other else item
+        (
+            item
+            if _rating_counts(item, cand, proves, unsure)
+            else item.model_copy(update={"stance": "related"})
+        )
         for item, cand in zip(evidence_items, mm_candidates, strict=True)
-        if not (cand.doc_id in other and cand.link_blocked)
+        if _rating_counts(item, cand, proves, unsure) or not cand.link_blocked
     ]
 
     combined = combine_branch_results(
@@ -534,11 +764,14 @@ async def verify_post(
         stale_result=stale_res,
         mm_output=mm_output,
         mm_failed=mm_failed,
+        evidence_complete=evidence_complete,
+        missing_text=missing_text,
+        lang=reason_lang,
     )
 
     judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
 
-    # Generate explanations (SHAP + Grad-CAM + localized plain-language reasons)
+    # Generate explanations (SHAP + edit map + localized plain-language reasons)
     predict_fn = text_res.features.get("predict_credible_fn")
     token_highlights: list[TokenHighlight] = []
     if callable(predict_fn):
@@ -548,7 +781,7 @@ async def verify_post(
     gradcam_alt: str | None = None
     if image_bytes is not None:
         try:
-            gcam = await asyncio.to_thread(image_branch.explain, image_bytes)
+            gcam = await _on_image(request, image_branch.explain, image_bytes, image_res.features)
             gradcam_png = gcam.png_base64
             gradcam_alt = gcam.alt_text
         except Exception as exc:  # the heatmap is optional; keep the result without it
@@ -560,7 +793,8 @@ async def verify_post(
             source=stale_res.earliest_match.source,
             first_seen_date=stale_res.earliest_match.first_seen_date[:10],
         )
-        if stale_res.stale_image_flag and stale_res.earliest_match is not None
+        if stale_res.earliest_match is not None
+        and (stale_res.stale_image_flag or stale_res.days_older is None)
         else None
     )
 
@@ -568,6 +802,7 @@ async def verify_post(
         combined.reason_flags,
         lang=reason_lang,
         details=combined.reason_details,
+        photo_date=image_compare.first_seen_date if image_compare else "",
     )
 
     explanation = ExplanationData(
@@ -588,6 +823,10 @@ async def verify_post(
             else "Fact-check search unavailable; try again"
         ),
     )
+    if missing_text:
+        retrieval_branch_score = BranchScore(
+            score=combined.retrieval_score, status="skipped", summary="No text to search for"
+        )
     elapsed_ms = max(1, int((time.perf_counter_ns() - start_ns) / 1_000_000))
     ver_id = f"pramaan-{uuid.uuid4().hex[:12]}"
 
@@ -607,6 +846,7 @@ async def verify_post(
         reasons=reasons,
         evidence=evidence_items,
         explanations=explanation,
+        image_text=image_text or None,
         model_versions={
             "pipeline": str(settings.models_config.get("version", "0.1.0")),
             "text": text_branch.model_name,
@@ -621,7 +861,8 @@ async def verify_post(
     saved = _persist_verification(request, response, post_hash)
     # Never cache a result made without a check that was down: the outage would last 24 hours.
     # Nor one that was not saved: a repeat would get an id that has no record.
-    if verify_cache is not None and evidence_complete and mm_complete and not crashed and saved:
+    complete = evidence_complete and mm_complete and missing_text != "IMAGE_TEXT_NOT_READ"
+    if verify_cache is not None and complete and not crashed and saved:
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
     if explain_cache is not None:

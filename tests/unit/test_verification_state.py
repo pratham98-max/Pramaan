@@ -81,7 +81,9 @@ async def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[
 
 
 def _says_same_claim(evidence: list[EvidenceCandidate], same: bool | None) -> MMVerifierOutput:
-    checks = [{"doc_id": ev.doc_id, "same_claim": same} for ev in evidence if same is not None]
+    """`same`: the fact-check proves the post false, says nothing about it, or was not judged."""
+    effect = "refutes" if same else "neither"
+    checks = [{"doc_id": ev.doc_id, "effect": effect} for ev in evidence if same is not None]
     answer = {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}
     return MMVerifierOutput.model_validate(answer | {"fact_checks": checks})
 
@@ -166,6 +168,9 @@ def test_claims_split_on_lines_but_not_inside_numbers() -> None:
     assert claim in extract_claims(f"Breaking news for my friends\n{claim}\nPlease share this post")
     price = "Petrol will cost Rs. 12.50 more from 1.4.2026 says Dr. Rao"
     assert extract_claims(price + ". Share it") == [price]
+    # Claims are typed in capitals too: a line in capitals is no heading (ADR-0019).
+    capitals = "HOT LEMON WATER CURES CANCER IN 7 DAYS"
+    assert extract_claims(f"Good morning to all of you\n{capitals}")[0] == capitals
 
 
 @pytest.mark.asyncio
@@ -318,6 +323,52 @@ async def test_an_english_fact_check_counts_for_a_hindi_post_once_gemini_matched
     body = await _verify_hindi(api, monkeypatch, same)
     assert body["band"] == band
     assert [e["stance"] for e in body["evidence"]] == [stance]
+
+
+@pytest.mark.asyncio
+async def test_english_is_searched_even_when_the_post_language_found_a_rating(
+    api: _Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The Hindi search finds a rating Gemini rejects; only the English search finds the right one.
+    other = {
+        "url": "https://www.boomlive.in/hindi-other",
+        "title": "मच्छर",
+        "textualRating": "False",
+    }
+    claim = "गर्म नींबू पानी पीने से डेंगू बुखार पूरी तरह ठीक हो जाता है, वीडियो पुराना है"
+    hindi = {"claims": [{"text": claim, "claimReview": [other]}]}
+
+    async def translated(*_: object, **__: object) -> str:
+        return POST
+
+    async def judged(_: str, evidence: list[EvidenceCandidate], **__: object) -> MMVerifierOutput:
+        checks = [
+            {"doc_id": ev.doc_id, "effect": "refutes" if ev.url.endswith("/x") else "neither"}
+            for ev in evidence
+        ]
+        answer = {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}
+        return MMVerifierOutput.model_validate(answer | {"fact_checks": checks})
+
+    api.state.factcheck_transport = httpx.MockTransport(
+        lambda req: FOUND if "lemon" in str(req.url) else httpx.Response(200, json=hindi)
+    )
+    monkeypatch.setattr(verify, "claim_in_english", translated)
+    monkeypatch.setattr(verify, "verify_with_mm_llm", judged)
+    post = {"text": "गर्म नींबू पानी पीने से डेंगू बुखार पूरी तरह ठीक हो जाता है"}
+    body = (await api.client.post("/v1/verify", data=post)).json()
+    assert body["band"] == "likely_false"
+    assert "https://www.boomlive.in/x" in [e["url"] for e in body["evidence"]]
+
+    async def down(*_: object, **__: object) -> str:
+        raise TimeoutError
+
+    # A failed translation costs nothing the post's own search found: still complete, still cached.
+    monkeypatch.setattr(verify, "claim_in_english", down)
+    post["text"] += "!"
+    first = (await api.client.post("/v1/verify", data=post)).json()
+    again = (await api.client.post("/v1/verify", data=post)).json()
+    assert first["branches"]["retrieval"]["status"] == "ok"
+    assert again["verification_id"] == first["verification_id"]
 
 
 @pytest.mark.asyncio

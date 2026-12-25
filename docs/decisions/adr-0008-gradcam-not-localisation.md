@@ -2,17 +2,17 @@
 title: "ADR-0008: The heatmap is shown, but labelled as not locating the edit"
 type: decision
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-20
 sources:
   - code: apps/api/explain/gradcam.py
   - code: ml/image/gradcam_pointing.py
   - code: docs/results/gradcam_casia.md
-verified_at: a5f3a3d
+verified_at: 1dfaeb8
 ---
 
 # ADR-0008: The heatmap is shown, but labelled as not locating the edit
 
-**Status:** accepted.
+**Status:** replaced on 2026-12-20 by [[adr-0016-trufor-finds-edits]]: the app no longer shows this map.
 
 ## Context
 
@@ -24,10 +24,8 @@ relies on image-wide compression cues, not the edited region.
 ## Decision
 
 Keep the heatmap (it shows what the model weighted), and say so in its alt text: "The model
-weighted the … region of the image most. This does not show where an edit is."
-(`apps/api/explain/gradcam.py:30`). Without a ViT the map is an ELA map and says "Compression
-differences peak in …" instead. ViT predict and explain share a lock
-(`apps/api/branches/image.py`). See [[image-branch]].
+weighted the … region of the image most. This does not show where an edit is." Without a ViT the map is an ELA map and says "Compression
+differences peak in …" instead. ViT predict and explain share a lock. See [[image-branch]].
 
 ## Alternatives rejected
 

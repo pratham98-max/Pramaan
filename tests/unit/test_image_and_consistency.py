@@ -221,10 +221,10 @@ def test_branch_missing_checkpoint_fallback(tmp_path: Path) -> None:
     from apps.api.branches.image import ImageBranch
     from apps.api.branches.text import TextBranch
 
-    img_branch = ImageBranch(model_dir=tmp_path / "missing_vit")
+    img_branch = ImageBranch(model_dir=tmp_path / "missing_trufor")
     img_res = img_branch.predict({"image_bytes": _make_jpeg_bytes(tampered=False)})
     assert img_res.status == "ok"
-    assert img_res.features["vit_tampered_prob"] is None
+    assert img_res.features["edited_prob"] is None
 
     txt_branch = TextBranch(model_dir=tmp_path / "missing_xlmr")
     txt_res = txt_branch.predict({"text": "Official metro press release"})

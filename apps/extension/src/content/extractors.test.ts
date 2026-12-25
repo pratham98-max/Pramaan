@@ -61,6 +61,71 @@ describe("content script DOM extractors", () => {
     expect(extracted.imageUrls).toEqual(["https://scontent.fbcdn.net/photo.jpg"]);
   });
 
+  it("reads a quoting tweet, not the tweet it quotes", () => {
+    const doc = new DOMParser().parseFromString(
+      `<article>
+        <div role="link"><time datetime="2019-01-01"></time>
+          <div data-testid="tweetText">Old quoted tweet</div>
+          <div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/old.jpg" /></div></div>
+        <div data-testid="tweetText">My own words</div>
+        <a href="/me/status/5"><time datetime="2026-12-20"></time></a>
+      </article>`,
+      "text/html"
+    );
+    const post = extractFromDocument(doc, "https://x.com/me/status/5");
+    expect(post.text).toBe("My own words");
+    expect(post.imageUrls).toEqual([]);
+    expect(post.meta.claimed_date).toBe("2026-12-20");
+  });
+
+  it("reads a Facebook post without its message box: not the author, not a comment", () => {
+    const doc = new DOMParser().parseFromString(
+      `<div role="article"><span dir="auto">Asha</span><div dir="auto">Flood in Pune today</div>
+        <div role="article"><div dir="auto">A long comment by somebody else entirely</div></div>
+      </div>`,
+      "text/html"
+    );
+    expect(extractFromDocument(doc, "https://www.facebook.com/post/1").text).toBe("Flood in Pune today");
+  });
+
+  it.each([
+    ["https://x.com/user/status/1", `<div data-testid="tweetPhoto"><img src="https://cdn.example/a.jpg" /></div>`],
+    [
+      "https://www.facebook.com/user/posts/1",
+      `<h3><span dir="auto">Asha Kulkarni</span></h3><span dir="auto"><h4>Pune News Group</h4></span>
+       <a href="/t"><span dir="auto">24 December at 10:42</span></a>
+       <img src="https://cdn.example/a.jpg" /><div role="button"><span dir="auto">Like</span></div>`,
+    ],
+  ])("gives no text for a post that is only a picture: %s", (url, picture) => {
+    const read = (inside: string) =>
+      extractFromDocument(
+        new DOMParser().parseFromString(
+          `<html><head><title>Asha on X</title></head><body><article role="article">${inside}</article></body></html>`,
+          "text/html"
+        ),
+        url
+      );
+    expect(read(picture)).toMatchObject({ text: "", imageUrls: ["https://cdn.example/a.jpg"] });
+    expect(read("").text).toBe("Asha on X");
+  });
+
+  it.each([
+    "https://l.facebook.com/l.php?u=x",
+    "https://lm.facebook.com/l.php?u=x",
+    "https://ndtv.com/a?fbclid=x",
+  ])("reads the headline of a news link shared on Facebook without own words: %s", (href) => {
+    const doc = new DOMParser().parseFromString(
+      `<div role="article"><h3><span dir="auto">Asha Kulkarni</span></h3>
+        <a href="${href}"><img src="https://cdn.example/a.jpg" />
+          <span dir="auto">ndtv.com</span><span dir="auto">RBI bans old 500 rupee notes</span></a>
+      </div>`,
+      "text/html"
+    );
+    expect(extractFromDocument(doc, "https://www.facebook.com/a/posts/1").text).toBe(
+      "RBI bans old 500 rupee notes"
+    );
+  });
+
   it("extracts generic OpenGraph article metadata", () => {
     const doc = new DOMParser().parseFromString(
       `<html><head>

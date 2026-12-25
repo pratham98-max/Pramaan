@@ -13,15 +13,13 @@ export interface TabsProps<T extends string> {
 
 export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>) {
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      const next = tabs[(index + 1) % tabs.length];
-      onChange(next.id);
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      const prev = tabs[(index - 1 + tabs.length) % tabs.length];
-      onChange(prev.id);
-    }
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + tabs.length) % tabs.length;
+    onChange(tabs[next].id);
+    // The focus must move too: the next key press goes to the focused tab.
+    (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
   };
 
   return (

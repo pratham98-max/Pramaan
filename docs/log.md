@@ -136,3 +136,108 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 ## [2026-12-20] update | two improvements tested, not added
 
 - The final report (section 9) has the results for Google's fact-check collection and an open AI-image detector.
+
+## [2026-12-20] update | ratings must prove something, Google's file, captions in English, security
+
+- [[adr-0014-what-a-fact-check-proves]] and [[adr-0015-captions-in-english]] added, with
+  `docs/results/clip_via_english.md` and `docs/results/held_out_posts.md`.
+- [[known-defects]]: D9, D10, D13, D14, D15, D17 and most of D11 fixed; D18 split off. [[storage-and-security]],
+  [[configuration]], [[request-flow]], [[state-machines]] and the final report updated.
+- [[adr-0011-ai-image-check]] records a sharper question that was rejected; [[image-branch]] the AI label.
+
+## [2026-12-20] update | TruFor finds edited photos, in place of our ViT
+
+- [[adr-0016-trufor-finds-edits]] added; it replaces [[adr-0006-vit-flag-threshold]] and
+  [[adr-0008-gradcam-not-localisation]]. [[image-branch]], [[verdict-and-evidence]], [[configuration]], [[demo]],
+  [[known-defects]], the README and the final report updated.
+- [[adr-0011-ai-image-check]]: a count on stamped fact-check pictures was removed.
+
+## [2026-12-22] update | Marathi told from Hindi by grammar words
+
+- [[verdict-and-evidence]]: `is_marathi` now weighs Marathi grammar words and endings against Hindi
+  ones instead of looking for 13 fixed words. "गरम पाणी प्यायल्याने कोरोना विषाणू मरतो" was read as Hindi.
+
+## [2026-12-22] update | Gemini gets 20 s before Groq
+
+- [[adr-0011-ai-image-check]]: with a Groq key Gemini now gets 20 of the 30 seconds, because its failures were
+  Google's 503 "high demand", which clears on a later try. Two other fixes were measured and not added:
+  letting Groq's "false" keep a rating (9 of 27 true posts called misleading on the held-out posts, against
+  0 with Gemini), and having Groq translate (no fewer Gemini failures).
+
+## [2026-12-22] decision | Every regional post searched in English
+
+- [[adr-0017-english-search-for-every-regional-post]]: the English search no longer waits for the post's own
+  language to find no rating. On 35 regional posts: 17 of 21 false caught (was 16), 0 of 14 true flagged (was 1).
+
+## [2026-12-22] update | Translations survive a busy or silent Gemini
+
+- [[adr-0017-english-search-for-every-regional-post]]: translations failed because Gemini was busy or never
+  answered one request, not because of badly formatted replies (corrects the entry above). A translation now gets
+  15 s with 5 s per request: 34 of 35 regional posts translated, against 29 of 35 before.
+
+## [2026-12-24] audit | Implicit state machines, second pass
+
+- [[state-machines]]: 27 machines (was 20). New: the once-per-post English translation, whether a rating counts,
+  the caption check's language, the image link fetch, the request size gate, where TruFor runs, and the image
+  file's own AI label. Request, fact-check search, AI check, rate limit and startup updated.
+- [[known-defects]]: D19 (the Google search stops at a fact-check of another claim; reproduced with a made-up
+  reply), D20 (feedback on a result that was not saved always gets 404) and D21 (two admins reviewing one item at
+  once). `APP_ENV` is no longer listed as unused.
+- Docs synced to `1dfaeb8`: [[request-flow]], [[verdict-and-evidence]], [[api]], [[extension]] corrected; shifted
+  line numbers fixed in the ADRs and other pages.
+
+## [2026-12-25] fix | D19, D20 and D21
+
+- [[known-defects]]: the Google search no longer stops at a fact-check of another claim; feedback works on a result
+  that was shown but not saved; two admins cannot both review one item. [[state-machines]],
+  [[verdict-and-evidence]] and [[api]] updated.
+
+## [2026-12-25] audit | Whole system
+
+- [[system-audit-2026-12-25]]: every module reviewed, each finding checked by a second reviewer: 110 problems, 22
+  fixed (every medium or high security problem in the server itself), 88 open. The fixes were reviewed again,
+  twice, which found faults in them (two images could block every other check, a web page could lock the admin
+  out); fixed.
+- [[storage-and-security]], [[configuration]], [[state-machines]], [[request-flow]], [[verdict-and-evidence]], [[api]]
+  and [[known-defects]] updated. The old and new AI prompts gave the same answers on 13 of 13 posts.
+- Found in the live check: one Hindi post, same server and same sources, got "likely false" three times and
+  "uncertain" once, because Gemini did not always judge the fact-checks. Listed in [[known-defects]].
+
+## [2026-12-25] fix | Three causes of wrong verdicts
+
+- Grammar words in Hindi, Marathi, Tamil and Bengali no longer make two claims match; denials in these languages are
+  recognised; the AI's image answer is ignored when no image was sent. 85 problems of [[system-audit-2026-12-25]] stay open.
+- Measured on Google's fact-check file, posts that match a fact-check of a different claim: Tamil 38 to 3 of 300,
+  Marathi 10 to 1 of 184, Hindi 27 to 23 of 300, English unchanged. On 41 posts with live Google replies and the AI off:
+  the same 5 of 21 false claims found, and one true denial no longer called false.
+- A second review of the fix found that a "not" in another sentence could cancel a correct rating; fixed.
+- [[verdict-and-evidence]] and [[known-defects]] updated. D1 stays open: word overlap still matches some different claims.
+
+## [2026-12-25] fix | Ready for a demonstration
+
+- [[adr-0018-nothing-sent-until-verify]]: opening the popup only shows the post. A finished check and the language
+  survive closing the popup, and a check stops after 60 s. Quote tweets and Facebook lines are read correctly.
+- 25 more problems of [[system-audit-2026-12-25]] fixed (50 of 110), all of which a user could see: sideways phone photos,
+  posters called edited, "share this" lines searched as the claim, unrelated fact-checks shown, wrong reasons, English
+  details in other languages, Hindi in English letters.
+- New `scripts/start_demo.py`: names the Docker container that blocks port 8000, starts the server and checks every demo post
+  for real. [[demo]] rewritten around it.
+- Verdicts that changed between runs: the question to Gemini reworded, a rating no longer confirms a post the AI has too
+  little evidence for, Google's file searched in English for Hindi in English letters ([[adr-0014-what-a-fact-check-proves]]).
+  Google itself answers unevenly, so one demo post was replaced ([[known-defects]], [[demo]]).
+- The whole demonstration was played in real Chrome: 9 of 9 steps passed.
+- [[verdict-and-evidence]], [[image-branch]], [[evidence-index]], [[extension]], [[state-machines]] and [[known-defects]]
+  updated.
+
+## [2026-12-25] feature | Words in a picture, PIB button, first seen date
+
+- [[adr-0019-words-in-a-picture]]: a post that is only a picture is checked by the words in it. The API changed: `text` is
+  optional with a picture, the answer has `image_text`, and a picture link that cannot be loaded gives 415 without text.
+- A photo from our index says since when it was online, also without a post date; that alone does not change the score
+  ([[verdict-and-evidence]]). An uncertain result has a button that opens WhatsApp to PIB Fact Check ([[extension]]).
+- Reviewed three times by two reviewers: 18 problems, then 6 and 4 small ones in the code, all fixed. The worst: a rule for
+  posters broke claims typed in capitals, and a user's own photo could be sent with the open article's date.
+- Live: posters in Hindi, Marathi, Tamil, Bengali, English and Hindi in English letters read correctly; "likely false" for
+  the lemon claim in all six. `scripts/start_demo.py` now has 12 posts; the rehearsal in real Chrome passed.
+- [[request-flow]], [[state-machines]], [[api]], [[demo]], [[storage-and-security]], [[evidence-index]] and [[known-defects]]
+  updated.

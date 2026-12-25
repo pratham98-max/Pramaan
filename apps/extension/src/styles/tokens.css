@@ -14,14 +14,14 @@
   --color-accent: #c8791a;
   --color-focus: #1f4e8c;
 
-  --verdict-credible: #1e7b4f;
-  --verdict-credible-bg: rgba(30, 123, 79, 0.12);
-  --verdict-likely-credible: #5a8f2e;
-  --verdict-likely-credible-bg: rgba(90, 143, 46, 0.12);
-  --verdict-uncertain: #8a6d00;
-  --verdict-uncertain-bg: rgba(138, 109, 0, 0.12);
-  --verdict-likely-false: #c2570c;
-  --verdict-likely-false-bg: rgba(194, 87, 12, 0.12);
+  --verdict-credible: #196842;
+  --verdict-credible-bg: rgba(25, 104, 66, 0.12);
+  --verdict-likely-credible: #41691d;
+  --verdict-likely-credible-bg: rgba(65, 105, 29, 0.12);
+  --verdict-uncertain: #6e5700;
+  --verdict-uncertain-bg: rgba(110, 87, 0, 0.12);
+  --verdict-likely-false: #9a4107;
+  --verdict-likely-false-bg: rgba(154, 65, 7, 0.12);
   --verdict-false: #b3261e;
   --verdict-false-bg: rgba(179, 38, 30, 0.12);
 

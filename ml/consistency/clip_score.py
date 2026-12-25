@@ -9,6 +9,8 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
 
+from ml.image.ela import upright_rgb
+
 
 class ClipEmbedderBackend(Protocol):
     """Protocol for text and image embedding backends."""
@@ -65,7 +67,7 @@ class MClipScorer:
     def score_pair(self, text: str, image_bytes: bytes) -> dict[str, float]:
         """Return raw cosine similarity and [0, 1] consistency score."""
         with Image.open(BytesIO(image_bytes)) as img:
-            rgb = img.convert("RGB")
+            rgb = upright_rgb(img)
             txt_emb = self._backend.encode_texts([text])[0]
             img_emb = self._backend.encode_images([rgb])[0]
         sim = cosine_similarity(txt_emb, img_emb)

@@ -1,5 +1,6 @@
 import { ChevronDown, Clock, FileSearch, Image as ImageIcon, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { ReasonIcon, ReasonItem } from "../types/api";
 
@@ -24,8 +25,9 @@ function getReasonIcon(icon: ReasonIcon) {
 }
 
 export function ReasonList({ reasons }: ReasonListProps) {
+  const { t } = useTranslation();
   const [openId, setOpenId] = useState<string | null>(
-    () => reasons.find((r) => r.id === "mm_llm_verified" && Boolean(r.detail))?.id ?? null
+    () => reasons.find((r) => r.id.startsWith("mm_llm_") && Boolean(r.detail))?.id ?? null
   );
   const items = reasons.slice(0, 5);
 
@@ -51,7 +53,7 @@ export function ReasonList({ reasons }: ReasonListProps) {
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  aria-label="Toggle reason details"
+                  aria-label={t("reason.toggle")}
                   onClick={() => setOpenId(isOpen ? null : reason.id)}
                   style={{ color: "var(--color-text-muted)" }}
                   className="shrink-0 rounded p-1 hover:opacity-80"

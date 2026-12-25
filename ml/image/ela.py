@@ -8,7 +8,7 @@ from io import BytesIO
 
 import numpy as np
 from numpy.typing import NDArray
-from PIL import ExifTags, Image, ImageChops
+from PIL import ExifTags, Image, ImageChops, ImageOps
 
 _TAG_NAMES: dict[int, str] = {tag_id: name for tag_id, name in ExifTags.TAGS.items()}
 
@@ -40,26 +40,21 @@ def extract_exif_metadata(image_bytes: bytes) -> ExifMetadata:
 
     Must be called before stripping EXIF metadata from user uploads.
     """
-    with Image.open(BytesIO(image_bytes)) as img:
-        exif = img.getexif()
-        if not exif:
-            return ExifMetadata()
-
-        parsed: dict[str, str] = {}
-        has_gps = False
-        for tag_id, value in exif.items():
-            name = _TAG_NAMES.get(int(tag_id), str(tag_id))
-            if name == "GPSInfo":
-                has_gps = True
-                continue
-            parsed[name] = str(value).strip()
-
-        # Check ExifIFD sub-directory (0x8769) where DateTimeOriginal often lives
-        if hasattr(exif, "get_ifd"):
-            exif_ifd = exif.get_ifd(0x8769)
-            for tag_id, value in exif_ifd.items():
+    parsed: dict[str, str] = {}
+    has_gps = False
+    try:
+        with Image.open(BytesIO(image_bytes)) as img:
+            exif = img.getexif()
+            # DateTimeOriginal often lives in the ExifIFD sub-directory (0x8769)
+            tags = [*exif.items(), *exif.get_ifd(0x8769).items()]
+            for tag_id, value in tags:
                 name = _TAG_NAMES.get(int(tag_id), str(tag_id))
+                if name == "GPSInfo":
+                    has_gps = True
+                    continue
                 parsed[name] = str(value).strip()
+    except Exception:  # Pillow raises many types here, SyntaxError too
+        pass  # a broken block is like none: it must not switch off the other image checks
 
     raw_date = (
         parsed.get("DateTimeOriginal") or parsed.get("DateTimeDigitized") or parsed.get("DateTime")
@@ -69,10 +64,44 @@ def extract_exif_metadata(image_bytes: bytes) -> ExifMetadata:
     return ExifMetadata(date_taken=iso_date, software=software, has_gps=has_gps, raw_tags=parsed)
 
 
+def upright_rgb(img: Image.Image) -> Image.Image:
+    """The picture as people see it: phones store a rotation tag, and logos have see-through parts.
+
+    Without this a portrait photo is checked lying on its side, and black text on a transparent
+    background becomes a black picture.
+    """
+    try:
+        ImageOps.exif_transpose(img, in_place=True)
+    except Exception:  # a broken EXIF block is like none, as in extract_exif_metadata
+        pass
+    if img.has_transparency_data:
+        rgba = img.convert("RGBA")
+        img = Image.alpha_composite(Image.new("RGBA", rgba.size, "white"), rgba)
+    return img.convert("RGB")
+
+
+def ai_label(image_bytes: bytes) -> str | None:
+    """What the file itself says: "ai_generated", "manipulated" (edited with AI), or None.
+
+    AI tools write a standard label (IPTC digital source type, in XMP or Content Credentials), and
+    Stable Diffusion programs save their settings in the PNG. Most social networks remove both, so
+    None proves nothing. The label is not checked for forgery.
+    """
+    if b"compositeWithTrainedAlgorithmicMedia" in image_bytes:
+        return "manipulated"
+    if b"digitalsourcetype/trainedAlgorithmicMedia" in image_bytes:
+        return "ai_generated"
+    with Image.open(BytesIO(image_bytes)) as img:
+        text = {k: str(v) for k, v in img.info.items() if k in ("parameters", "prompt")}
+    if "Steps: " in text.get("parameters", "") or '"class_type"' in text.get("prompt", ""):
+        return "ai_generated"
+    return None
+
+
 def compute_ela_map(image_bytes: bytes, quality: int = 90) -> NDArray[np.float32]:
     """Compute Error Level Analysis absolute pixel residual map scaled to [0, 255]."""
     with Image.open(BytesIO(image_bytes)) as img:
-        rgb = img.convert("RGB")
+        rgb = upright_rgb(img)
         buf = BytesIO()
         rgb.save(buf, format="JPEG", quality=quality)
         buf.seek(0)
@@ -97,7 +126,11 @@ def compute_ela_features(image_bytes: bytes, quality: int = 90) -> dict[str, flo
 def compute_dhash(image_bytes: bytes, hash_size: int = 8) -> str:
     """Compute a 64-bit difference hash (dHash) hex string from image bytes."""
     with Image.open(BytesIO(image_bytes)) as img:
-        gray = img.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
+        gray = (
+            upright_rgb(img)
+            .convert("L")
+            .resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
+        )
         pixels = list(gray.getdata())
     bits = 0
     for row in range(hash_size):

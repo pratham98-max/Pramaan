@@ -5,7 +5,7 @@ Train 9761, val 1075, test 1108 images; split by source photo, every image re-sa
 | Model | Accuracy | Macro-F1 | Tampered recall | from TIFF | from JPEG | Real images flagged |
 |---|---|---|---|---|---|---|
 | ViT (fine-tuned) | 0.781 | 0.753 | 0.677 | 0.696 | 0.6348 | 0.168 |
-| ViT at 0.60 (what the app flags) | 0.761 | 0.706 | 0.499 | 0.484 | 0.5304 | 0.110 |
+| ViT at 0.60 (used by the app until TruFor) | 0.761 | 0.706 | 0.499 | 0.484 | 0.5304 | 0.110 |
 | ViT, test re-saved at JPEG 75 | 0.782 | 0.754 | 0.671 | 0.7 | 0.6087 | 0.163 |
 | ELA + EXIF baseline | 0.781 | 0.753 | 0.679 | 0.684 | 0.6696 | 0.170 |
 

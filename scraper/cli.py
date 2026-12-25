@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from apps.api.core.config import get_settings, is_placeholder
 from scraper.pipeline.annotate_export import export_annotation_csv
 from scraper.pipeline.dedupe import dedupe_posts
 from scraper.pipeline.lang_filter import filter_by_language
@@ -52,6 +53,8 @@ def main() -> None:
     if args.from_raw is not None:
         raw_posts = read_raw_jsonl(args.from_raw)
     else:
+        if is_placeholder(get_settings().hash_salt):  # also loads .env, which hash_author_id needs
+            parser.error("set your own HASH_SALT in .env: author names are hashed with it")
         raw_posts = []
         for site_key in args.sites:
             raw_posts.extend(crawl_site(DEFAULT_SITES[site_key], max_items=args.max_items))

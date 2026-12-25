@@ -31,6 +31,53 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "সংযুক্ত ছবিটি দাবি করা তারিখের আগেই অনলাইনে প্রকাশিত হয়েছিল।",
         },
     ),
+    "OLD_CAMERA_DATE": ReasonTemplate(
+        code="OLD_CAMERA_DATE",
+        icon="clock",
+        messages={
+            "en": "The photo's own file data says it was taken before the claimed date.",
+            "mr": "फोटोच्या फाइलमधील माहितीनुसार तो दावा केलेल्या तारखेपूर्वी काढलेला आहे.",
+            "hi": "फ़ोटो की फ़ाइल में दर्ज जानकारी के अनुसार यह दावा की गई तारीख से पहले ली गई थी।",
+            "ta": "படக் கோப்பின் தகவலின்படி, இது கூறப்பட்ட தேதிக்கு முன்பே எடுக்கப்பட்டது.",
+            "bn": "ছবির ফাইলের তথ্য অনুযায়ী এটি দাবি করা তারিখের আগেই তোলা হয়েছে।",
+        },
+    ),
+    "PHOTO_SEEN_BEFORE": ReasonTemplate(
+        code="PHOTO_SEEN_BEFORE",
+        icon="clock",
+        messages={
+            "en": "This photo, or one that looks the same, was already online on {date}.",
+            "mr": "हा किंवा अगदी असाच दिसणारा फोटो {date} रोजी आधीच ऑनलाइन होता.",
+            "hi": "यह या बिल्कुल ऐसी ही दिखने वाली तस्वीर {date} को पहले से ऑनलाइन थी।",
+            "ta": "இதே படம் அல்லது இதைப் போலவே தோன்றும் படம் {date} அன்றே இணையத்தில் இருந்தது.",
+            "bn": "এই ছবিটি বা হুবহু এমন দেখতে একটি ছবি {date} তারিখেই অনলাইনে ছিল।",
+        },
+    ),
+    "NO_TEXT_IN_IMAGE": ReasonTemplate(
+        code="NO_TEXT_IN_IMAGE",
+        icon="image",
+        messages={
+            "en": "The picture has no message to check. Only the picture itself was checked.",
+            "mr": "फोटोत तपासण्यासारखा मजकूर नाही. फक्त फोटो तपासला आहे.",
+            "hi": "तस्वीर में जांचने लायक कोई संदेश नहीं है। केवल तस्वीर की जांच हुई है।",
+            "ta": "படத்தில் சரிபார்க்கச் செய்தி எதுவும் இல்லை. படம் மட்டுமே சரிபார்க்கப்பட்டது.",
+            "bn": "ছবিতে যাচাই করার মতো কোনো বার্তা নেই। শুধু ছবিটিই যাচাই করা হয়েছে।",
+        },
+    ),
+    "IMAGE_TEXT_NOT_READ": ReasonTemplate(
+        code="IMAGE_TEXT_NOT_READ",
+        icon="image",
+        messages={
+            "en": "Any words in the picture could not be read. Type them above or try again later.",
+            "mr": "फोटोत मजकूर असल्यास तो वाचता आला नाही. तो वर लिहा किंवा नंतर पुन्हा प्रयत्न करा.",
+            "hi": "तस्वीर में कुछ लिखा हो, तो वह पढ़ा नहीं जा सका। उसे ऊपर लिखें या बाद में फिर कोशिश करें।",
+            "ta": (
+                "படத்தில் எழுத்துகள் இருந்தால், அவற்றைப் படிக்க முடியவில்லை. அவற்றை மேலே எழுதவும் "
+                "அல்லது பிறகு மீண்டும் முயலவும்."
+            ),
+            "bn": "ছবিতে লেখা থাকলে তা পড়া যায়নি। লেখাটি উপরে লিখুন বা পরে আবার চেষ্টা করুন।",
+        },
+    ),
     "LOW_CLIP_SIM": ReasonTemplate(
         code="LOW_CLIP_SIM",
         icon="mismatch",
@@ -124,6 +171,17 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "এই দাবিটি প্রাপ্ত ফ্যাক্ট-চেক উৎসের সাথে সাংঘর্ষিক।",
         },
     ),
+    "SOURCES_DISAGREE": ReasonTemplate(
+        code="SOURCES_DISAGREE",
+        icon="source",
+        messages={
+            "en": "Fact-checkers disagree about this claim. Read their reports.",
+            "mr": "या दाव्याबाबत तथ्य-तपासणी करणाऱ्यांमध्ये मतभेद आहेत. त्यांचे अहवाल वाचा.",
+            "hi": "इस दावे पर तथ्य-जांच करने वालों की राय अलग-अलग है। उनकी रिपोर्ट पढ़ें।",
+            "ta": "இந்தக் கூற்று பற்றி உண்மைச் சரிபார்ப்பாளர்கள் மாறுபடுகின்றனர். அவர்களின் அறிக்கைகளைப் படியுங்கள்.",
+            "bn": "এই দাবি নিয়ে ফ্যাক্ট-চেকারদের মত আলাদা। তাঁদের প্রতিবেদন পড়ুন।",
+        },
+    ),
     "SUPPORTING_SOURCES": ReasonTemplate(
         code="SUPPORTING_SOURCES",
         icon="match",
@@ -144,6 +202,17 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "hi": "इस दावे पर अभी विश्वसनीय स्रोत उपलब्ध नहीं हो पाए हैं।",
             "ta": "இந்தக் கூற்றுக்கு நம்பகமான ஆதாரங்கள் இன்னும் கிடைக்கவில்லை.",
             "bn": "এই দাবিটি সম্পর্কে এখনো নির্ভরযোগ্য উৎস পাওয়া যায়নি।",
+        },
+    ),
+    "SEARCH_UNAVAILABLE": ReasonTemplate(
+        code="SEARCH_UNAVAILABLE",
+        icon="source",
+        messages={
+            "en": "The fact-check search did not finish, so one may be missing. Try again.",
+            "mr": "तथ्य-तपासणीचा शोध पूर्ण झाला नाही; एखादी तपासणी राहिली असू शकते. पुन्हा प्रयत्न करा.",
+            "hi": "तथ्य-जांच की खोज पूरी नहीं हुई, इसलिए कोई जांच छूट गई हो सकती है। फिर से कोशिश करें।",
+            "ta": "உண்மைச் சரிபார்ப்புத் தேடல் முடியவில்லை, எனவே சில தகவல்கள் விடுபட்டிருக்கலாம். மீண்டும் முயலவும்.",
+            "bn": "ফ্যাক্ট-চেক খোঁজা শেষ হয়নি, তাই কোনো যাচাই বাদ পড়তে পারে। আবার চেষ্টা করুন।",
         },
     ),
     "RELATED_FACTCHECKS": ReasonTemplate(
@@ -201,6 +270,17 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "AI যাচাইকারী প্রাপ্ত উৎসের সাথে দাবিটি মিলিয়ে দেখেছে।",
         },
     ),
+    "MM_LLM_NO_SOURCES": ReasonTemplate(
+        code="MM_LLM_NO_SOURCES",
+        icon="source",
+        messages={
+            "en": "The AI read the post, but had no sources to compare it with.",
+            "mr": "AI ने पोस्ट वाचली, पण तुलना करण्यासाठी कोणतेही स्रोत नव्हते.",
+            "hi": "AI ने पोस्ट पढ़ी, लेकिन तुलना के लिए कोई स्रोत नहीं था।",
+            "ta": "AI பதிவைப் படித்தது, ஆனால் ஒப்பிட ஆதாரங்கள் எதுவும் இல்லை.",
+            "bn": "AI পোস্টটি পড়েছে, কিন্তু মিলিয়ে দেখার মতো কোনো উৎস ছিল না।",
+        },
+    ),
     "ALLOWLISTED_PUBLISHER": ReasonTemplate(
         code="ALLOWLISTED_PUBLISHER",
         icon="match",
@@ -215,14 +295,92 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
 }
 
 
+# The longer text under a reason, for the parts we write ourselves; the rest is the AI's own words.
+_DETAILS: dict[str, dict[SupportedLang, str]] = {
+    "earliest": {
+        "en": "Earliest appearance dated {date} ({days} days before claimed date).",
+        "mr": "सर्वप्रथम {date} रोजी आढळला (दावा केलेल्या तारखेच्या {days} दिवस आधी).",
+        "hi": "सबसे पहले {date} को मिली (दावा की गई तारीख से {days} दिन पहले)।",
+        "ta": "முதலில் காணப்பட்ட தேதி {date} (கூறப்பட்ட தேதிக்கு {days} நாட்களுக்கு முன்).",
+        "bn": "প্রথম পাওয়া গেছে {date} তারিখে (দাবি করা তারিখের {days} দিন আগে)।",
+    },
+    "old_photo": {
+        "en": (
+            "An old photo is not wrong by itself. Enter the post's date above to check "
+            "whether the photo is older than the post."
+        ),
+        "mr": (
+            "फोटो जुना आहे म्हणून पोस्ट चुकीची ठरत नाही. फोटो पोस्टपेक्षा जुना आहे का, हे "
+            "तपासण्यासाठी वर पोस्टची तारीख भरा."
+        ),
+        "hi": (
+            "तस्वीर पुरानी होने से ही पोस्ट गलत नहीं हो जाती। तस्वीर पोस्ट से पुरानी है या "
+            "नहीं, यह जांचने के लिए ऊपर पोस्ट की तारीख भरें।"
+        ),
+        "ta": (
+            "படம் பழையது என்பதாலேயே பதிவு தவறாகாது. படம் பதிவை விடப் பழையதா என்று "
+            "சரிபார்க்க, மேலே பதிவின் தேதியை உள்ளிடவும்."
+        ),
+        "bn": (
+            "ছবি পুরোনো হলেই পোস্ট ভুল হয় না। ছবিটি পোস্টের চেয়ে পুরোনো কি না দেখতে উপরে "
+            "পোস্টের তারিখ দিন।"
+        ),
+    },
+    "type_the_text": {
+        "en": "To check what the post says about the picture, type or paste its text above.",
+        "mr": "पोस्ट फोटोबद्दल काय म्हणते ते तपासण्यासाठी तिचा मजकूर वर लिहा किंवा पेस्ट करा.",
+        "hi": ("पोस्ट तस्वीर के बारे में क्या कहती है, यह जांचने के लिए उसका टेक्स्ट ऊपर " "लिखें या पेस्ट करें।"),
+        "ta": (
+            "படத்தைப் பற்றிப் பதிவு என்ன சொல்கிறது என்று சரிபார்க்க, அதன் உரையை மேலே " "எழுதவும் அல்லது ஒட்டவும்."
+        ),
+        "bn": "ছবিটি নিয়ে পোস্টে কী বলা হয়েছে তা যাচাই করতে উপরে তার লেখাটি লিখুন বা পেস্ট করুন।",
+    },
+    "camera_date": {
+        "en": "Camera date {date}, {days} days before the claimed date. Its clock can be wrong.",
+        "mr": ("कॅमेऱ्यातील तारीख {date}, दावा केलेल्या तारखेच्या {days} दिवस आधी. घड्याळ " "चुकीचे असू शकते."),
+        "hi": (
+            "कैमरे की तारीख {date}, दावा की गई तारीख से {days} दिन पहले। कैमरे की घड़ी गलत " "हो सकती है।"
+        ),
+        "ta": (
+            "கேமரா தேதி {date}, கூறப்பட்ட தேதிக்கு {days} நாட்களுக்கு முன். கேமரா கடிகாரம் "
+            "தவறாக இருக்கலாம்."
+        ),
+        "bn": (
+            "ক্যামেরার তারিখ {date}, দাবি করা তারিখের {days} দিন আগে। ক্যামেরার ঘড়ি ভুল " "হতে পারে।"
+        ),
+    },
+    "image_not_checked": {
+        "en": "The image was not checked for AI generation.",
+        "mr": "हा फोटो AI ने बनवला आहे का, हे तपासले गेले नाही.",
+        "hi": "तस्वीर AI से बनी है या नहीं, इसकी जांच नहीं हुई।",
+        "ta": "படம் AI உருவாக்கியதா என்று சரிபார்க்கப்படவில்லை.",
+        "bn": "ছবিটি AI দিয়ে তৈরি কি না, তা যাচাই করা হয়নি।",
+    },
+    "ai_label": {
+        "en": "The image file carries a label saying it was made or edited with AI.",
+        "mr": "हा फोटो AI ने बनवला किंवा संपादित केला असल्याची खूण त्याच्या फाइलमध्ये आहे.",
+        "hi": "तस्वीर की फ़ाइल में लिखा है कि इसे AI से बनाया या बदला गया है।",
+        "ta": ("AI மூலம் உருவாக்கப்பட்டது அல்லது திருத்தப்பட்டது என்ற குறியீடு படக் கோப்பில் " "உள்ளது."),
+        "bn": "ছবির ফাইলেই লেখা আছে যে এটি AI দিয়ে তৈরি বা সম্পাদিত।",
+    },
+}
+
+
+def reason_detail(key: str, lang: SupportedLang, **values: object) -> str:
+    """One of our own detail texts in the reader's language."""
+    return _DETAILS[key].get(lang, _DETAILS[key]["en"]).format(**values)
+
+
 def build_reasons(
     flags: list[str],
     lang: SupportedLang = "en",
     details: dict[str, str] | None = None,
     max_items: int = 5,
+    photo_date: str = "",
 ) -> list[ReasonItem]:
     """Render up to 5 localized ReasonItem entries for the given signal flags.
 
+    `photo_date` is the day the photo was first online, for the reason that names it.
     Always returns at least one reason (`PRD UX1`).
     """
     selected_flags = flags if flags else ["NO_SUPPORTING_SOURCES"]
@@ -235,7 +393,7 @@ def build_reasons(
             continue
         seen.add(code)
         tmpl = REASON_TEMPLATES[code]
-        text = tmpl.messages.get(lang, tmpl.messages["en"])
+        text = tmpl.messages.get(lang, tmpl.messages["en"]).replace("{date}", photo_date)
         reasons.append(
             ReasonItem(
                 id=code.lower(),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -9,13 +10,16 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from apps.api.branches.consistency import load_consistency_branch
 from apps.api.branches.image import ImageBranch
 from apps.api.branches.metadata import MetadataBranch
 from apps.api.branches.text import TextBranch
+from apps.api.core.body_limit import LimitBodySize, RefuseOtherSites
 from apps.api.core.cache import TTLLRUCache
 from apps.api.core.config import get_settings
 from apps.api.core.rate_limit import SlidingWindowRateLimiter
@@ -28,6 +32,8 @@ from retrieval.build_index import VectorIndex
 from retrieval.embed import HashingDenseEmbedder, SentenceTransformerEmbedder
 
 logger = logging.getLogger(__name__)
+
+ORIGIN_REGEX = r"^(chrome-extension://.*|http://(localhost|127\.0\.0\.1)(:\d+)?)$"
 
 
 def load_retriever(index_dir: Path, min_similarity: float) -> LocalCorpusRetriever:
@@ -60,10 +66,26 @@ def load_retriever(index_dir: Path, min_similarity: float) -> LocalCorpusRetriev
     return LocalCorpusRetriever(VectorIndex(empty, []), embedder)
 
 
+def load_feed(index_dir: Path, retriever: LocalCorpusRetriever) -> LocalCorpusRetriever | None:
+    """Google's fact-check file (retrieval.factcheck_feed), or None when it was not built."""
+    meta_path = index_dir / "index_meta.json"
+    if not meta_path.exists():
+        return None
+    try:
+        built_with = json.loads(meta_path.read_text(encoding="utf-8"))["embedder"]
+        if Path(built_with).name != retriever.version:
+            raise ValueError(f"built with {built_with}, but {retriever.version} is loaded")
+        return retriever.same_model(VectorIndex.load(index_dir))
+    except Exception as exc:  # start without it rather than not at all
+        logger.warning("fact-check file not loaded: %s", exc)
+        return None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialize DB, branches, retrieval index, caches, and rate limiter once at startup."""
     settings = get_settings()
+    settings.check_production()
     app.state.settings = settings
 
     engine, session_factory = init_db(settings.database_url)
@@ -84,13 +106,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         Path("retrieval/index"), float(retrieval_cfg.get("min_similarity", 0.50))
     )
 
+    app.state.feed_retriever = load_feed(Path("retrieval/index/feed"), app.state.retriever)
+
     phash_index = Path("retrieval/index/image_hashes.jsonl")
     app.state.local_phash = LocalPHashBackend(phash_index if phash_index.exists() else None)
     app.state.external_reverse_image = ExternalReverseImageBackend()
 
     app.state.verify_cache = TTLLRUCache(maxsize=256, ttl_seconds=86400)
     app.state.explain_cache = TTLLRUCache(maxsize=256, ttl_seconds=86400)
-    app.state.rate_limiter = SlidingWindowRateLimiter(max_requests=60, window_seconds=60)
+    app.state.rate_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
+    # A 20-megapixel photo needs about 0.7 GB while it is checked.
+    app.state.image_slots = asyncio.Semaphore(2)
     app.state.require_public_dns = True
     app.state.models_loaded = True
 
@@ -98,6 +124,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     app.state.models_loaded = False
     engine.dispose()
+
+
+async def _invalid_request(_: Request, exc: Exception) -> JSONResponse:
+    """422 without the input: FastAPI repeats it, and some input cannot be written as JSON."""
+    errors = exc.errors() if isinstance(exc, RequestValidationError) else []
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]
+    return JSONResponse({"detail": detail}, 422)
 
 
 def create_app() -> FastAPI:
@@ -110,10 +143,17 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_exception_handler(RequestValidationError, _invalid_request)
+
+    # One image and its text fields; the fields have their own, smaller limits.
+    app.add_middleware(LimitBodySize, max_bytes=settings.max_image_bytes + 1024 * 1024)
+    app.add_middleware(
+        RefuseOtherSites, origins=settings.cors_origin_list, origin_regex=ORIGIN_REGEX
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_origin_regex=r"^(chrome-extension://.*|http://(localhost|127\.0\.0\.1)(:\d+)?)$",
+        allow_origin_regex=ORIGIN_REGEX,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],

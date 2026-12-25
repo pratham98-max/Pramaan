@@ -74,6 +74,7 @@ export interface VerifyResponse {
   reasons: ReasonItem[];
   evidence: EvidenceItemData[];
   explanations: ExplanationData;
+  image_text?: string | null; // read from the picture, for a post without text
   model_versions: Record<string, string>;
   latency_ms: number;
   is_stub: boolean;
