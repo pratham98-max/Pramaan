@@ -22,7 +22,7 @@ sources:
   - code: docker/docker-compose.yml
   - code: docker/api.Dockerfile
   - code: .github/workflows/ci.yml
-verified_at: 96525ec
+verified_at: 19df0f6
 ---
 
 # Known defects (audit of 2026-12-19)
@@ -43,8 +43,9 @@ found in the code only. Remove an entry in the commit that fixes it.
 >   seconds ("Drinking hot water kills the coronavirus": one fact-check 5 times, five others once), so that post moves
 >   between 20 and 40. Asking for 10 results instead of 5 did not find a rating for any more of 20 rumours. The first
 >   complete result is cached for 24 hours.
-> - An old photo is only reported when the post has a date. Without one the app says nothing, although it knows when the
->   photo first appeared.
+> - "Already online on" a date is known only for the 162 photos in our own index ([[evidence-index]]); any other old photo gets no
+>   such message.
+> - Words in a picture are read only when no text was typed ([[adr-0019-words-in-a-picture]]).
 > - On a timeline, or before the opened tweet has loaded, the popup reads the first tweet without saying so.
 > - The short branch summaries under **Why** are always in English.
 
@@ -89,8 +90,7 @@ and the popup mixing two posts. D2 to D8 were these.
   server's memory, other websites starting checks on a local API, and orders to the AI hidden in a post.
 - The D19 fix had a fault of its own: one failed search cancelled the English search and dropped what was found.
 
-> ⚠️ **Open.** Opening the popup sends the page's text, private pages included, before the user can read the notice.
-> The Docker database port and password, CI audits, and the torch and transformers upgrades need the team's approval.
+> ⚠️ **Open.** The Docker database port and password, CI audits, and the torch and transformers upgrades need the team's approval.
 
 ## Operation and speed
 
@@ -112,7 +112,7 @@ and the popup mixing two posts. D2 to D8 were these.
 - `test_a_rate_limit_is_waited_out_or_given_up` allows only 10 ms of timer error and failed once on
   Windows (0.188 s against 0.19 s). *Reproduced.*
 - Unused: the `EvidenceCacheRecord` table, `LOG_LEVEL`, `languages_config`, the
-  `evidence_gate.min_evidence_count` and `limits` keys, the `storage` permission, and in the extension
+  `evidence_gate.min_evidence_count` and `limits` keys, and in the extension
   `checkHealth` and `getBandFromScore`.
 
 Related: [[state-machines]], [[request-flow]], [[storage-and-security]].

@@ -12,7 +12,7 @@ sources:
   - code: apps/api/explain/reasons.py
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/core/body_limit.py
-verified_at: 96525ec
+verified_at: 19df0f6
 ---
 
 # Request flow (one verification)
@@ -35,20 +35,22 @@ to start with the example admin token or hash salt, or a token under 24 characte
 > silently (TF-IDF for text, ELA for images, "unavailable" for CLIP). Check the startup log and
 > the `model_versions` field of a response, not `/health`, to know what is loaded.
 
-## One request (`apps/api/routers/verify.py:527`)
+## One request (`apps/api/routers/verify.py:545`)
 
 1. **Validate.** Before the body is read, a POST from an unknown website gets 403, a POST without `Content-Length` gets 411 and one over the
    image limit plus 1 MB gets 413 (`apps/api/core/body_limit.py:21`); then the rate limit (429).
-   Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An image must be
+   Text normalised to NFC; over `max_text_chars` (5000), or neither text nor image, is rejected. An image must be
    JPEG, PNG or WebP, at most 5 MB and at most 20 megapixels (more limits: [[storage-and-security]]); an `image_url` is fetched from the
    public address that was checked, for each of up to three redirects
-   (`_fetch_image_from_url`, `apps/api/routers/verify.py:479`).
+   (`_fetch_image_from_url`, `apps/api/routers/verify.py:497`).
 2. **Language and cache.** `detect_language` picks the script with the most letters
    ([[verdict-and-evidence]]). The cache key is the salted post hash, SHA-256 of the image, reason language,
-   claimed date and `source_url`.
+   claimed date and `source_url`. A post without text has the hash of its picture as post hash. Only when the cache has no
+   answer does Gemini read the words in that picture, for at most 15 s; from there on they are the post's text
+   ([[adr-0019-words-in-a-picture]]).
 3. **Claims.** `extract_claims` ranks sentences without an LLM and keeps up to three
    (`apps/api/evidence/claim_extract.py:67`). `claims[0]` is the Google search query
-   (`apps/api/routers/verify.py:173`). A post not in English also gets this claim translated by
+   (`apps/api/routers/verify.py:191`). A post not in English also gets this claim translated by
    Gemini, at most once per post ([[adr-0017-english-search-for-every-regional-post]]).
 4. **In parallel** (`asyncio.gather`): text branch ([[text-branch]]), image branch
    ([[image-branch]]), caption check ([[consistency-branch]], in English for a language CLIP was not
@@ -68,14 +70,14 @@ to start with the example admin token or hash salt, or a token under 24 characte
    [[adr-0001-rating-only-verdict]].
 8. **Explain.** Word-removal attribution on the text model, the heatmap (TruFor's edit map, or ELA
    without it), and up to five reasons
-   rendered in the user's language from templates (`apps/api/explain/reasons.py:300`).
+   rendered in the user's language from templates (`apps/api/explain/reasons.py:374`).
 9. **Persist.** Only the salted hash and the verdict summary are stored ([[storage-and-security]]),
    then the response is cached.
 
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:803`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:866`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
 

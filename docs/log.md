@@ -220,11 +220,24 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - 25 more problems of [[system-audit-2026-12-25]] fixed (50 of 110), all of which a user could see: sideways phone photos,
   posters called edited, "share this" lines searched as the claim, unrelated fact-checks shown, wrong reasons, English
   details in other languages, Hindi in English letters.
-- New `scripts/start_demo.py`: names the program that blocks port 8000, starts the server and checks every demo post
+- New `scripts/start_demo.py`: names the Docker container that blocks port 8000, starts the server and checks every demo post
   for real. [[demo]] rewritten around it.
 - Verdicts that changed between runs: the question to Gemini reworded, a rating no longer confirms a post the AI has too
   little evidence for, Google's file searched in English for Hindi in English letters ([[adr-0014-what-a-fact-check-proves]]).
   Google itself answers unevenly, so one demo post was replaced ([[known-defects]], [[demo]]).
 - The whole demonstration was played in real Chrome: 9 of 9 steps passed.
 - [[verdict-and-evidence]], [[image-branch]], [[evidence-index]], [[extension]], [[state-machines]] and [[known-defects]]
+  updated.
+
+## [2026-12-25] feature | Words in a picture, PIB button, first seen date
+
+- [[adr-0019-words-in-a-picture]]: a post that is only a picture is checked by the words in it. The API changed: `text` is
+  optional with a picture, the answer has `image_text`, and a picture link that cannot be loaded gives 415 without text.
+- A photo from our index says since when it was online, also without a post date; that alone does not change the score
+  ([[verdict-and-evidence]]). An uncertain result has a button that opens WhatsApp to PIB Fact Check ([[extension]]).
+- Reviewed three times by two reviewers: 18 problems, then 6 and 4 small ones in the code, all fixed. The worst: a rule for
+  posters broke claims typed in capitals, and a user's own photo could be sent with the open article's date.
+- Live: posters in Hindi, Marathi, Tamil, Bengali, English and Hindi in English letters read correctly; "likely false" for
+  the lemon claim in all six. `scripts/start_demo.py` now has 12 posts; the rehearsal in real Chrome passed.
+- [[request-flow]], [[state-machines]], [[api]], [[demo]], [[storage-and-security]], [[evidence-index]] and [[known-defects]]
   updated.

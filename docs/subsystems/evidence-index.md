@@ -15,7 +15,7 @@ sources:
   - code: apps/api/evidence/retrieve.py
   - code: apps/api/evidence/reverse_image.py
   - code: ml/text/eval_evidence.py
-verified_at: 96525ec
+verified_at: 19df0f6
 ---
 
 # Evidence index (FactDrill corpus and fact-checked images)
@@ -67,7 +67,9 @@ matches count only with Gemini's answer ([[adr-0014-what-a-fact-check-proves]]).
 fact-check link, publisher and date (158 entries). Four viral AI images are added from
 `retrieval/ai_images.jsonl` ([[adr-0011-ai-image-check]]). Without the FactDrill images the build stops and keeps the old file.
 `LocalPHashBackend` matches within 8 bits
-(`apps/api/evidence/reverse_image.py`); a match older than the claimed date flags a stale image.
+(`apps/api/evidence/reverse_image.py`); a match older than the claimed date flags a stale image, and without a claimed
+date the first date is only told ([[verdict-and-evidence]]). Measured on 2026-12-25: 1 of 2,999 unrelated CASIA photos
+matched an indexed one, at distance 8.
 
 > ⚠️ Only links on the evidence allowlist are indexed, for FactDrill and AI images
 > (`retrieval/image_index.py`). FactDrill's

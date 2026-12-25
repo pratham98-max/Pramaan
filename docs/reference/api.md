@@ -9,7 +9,7 @@ sources:
   - code: apps/api/routers/health.py
   - code: apps/api/routers/admin.py
   - code: apps/api/schemas/verify.py
-verified_at: 10e719b
+verified_at: 19df0f6
 ---
 
 # HTTP API
@@ -19,7 +19,7 @@ types are a hand-written copy ([[extension]]). Interactive docs: `http://localho
 
 | Method and path | Body | Returns |
 |---|---|---|
-| `POST /v1/verify` | form: `text` (required), `image` (file), `image_url`, `meta` (JSON string) | `VerifyResponse` |
+| `POST /v1/verify` | form: `text`, `image` (file) or `image_url`, `meta` (JSON string). Text or a picture is required | `VerifyResponse` |
 | `GET /v1/verify/{verification_id}/explain` | - | `ExplanationData` from the cache |
 | `POST /v1/feedback` | `FeedbackRequest` JSON | `FeedbackResponse` |
 | `GET /health` | - | `HealthResponse` (status, version, `models_loaded`, `use_mm_llm`) |
@@ -37,6 +37,7 @@ reasons; defaults to the detected language).
 |---|---|
 | `verification_id` | id for the explain and feedback calls |
 | `detected_lang` | en, hi, mr, ta or bn |
+| `image_text` | the words read from the picture when the post had no text, else null ([[adr-0019-words-in-a-picture]]) |
 | `score`, `band` | 0-100 and one of false, likely_false, uncertain, likely_credible, credible |
 | `insufficient_evidence` | true when no rating decided it ([[adr-0002-unrated-score-clamp]]) |
 | `branches` | score, status and summary per branch |
@@ -46,9 +47,9 @@ reasons; defaults to the detected language).
 | `model_versions` | what was actually loaded; check this, not `/health` ([[request-flow]]) |
 | `latency_ms`, `is_stub` | timing; `is_stub` is false for every real response |
 
-Errors: 411 for a POST without `Content-Length`, 413 for a body, text or image over the limit, 422 for empty
-text or invalid `meta`, 415 for an image labelled as another type than JPEG, PNG or WebP, or one that is damaged,
-over 20 megapixels or not really one of those types, 429 from the rate limiter (20 a minute per client, shared by
+Errors: 411 for a POST without `Content-Length`, 413 for a body, text or image over the limit, 422 for a post
+with neither text nor picture or an invalid `meta`, 415 for an image labelled as another type than JPEG, PNG or WebP, or one that is damaged,
+over 20 megapixels or not really one of those types, or for a post without text whose `image_url` cannot be loaded, 429 from the rate limiter (20 a minute per client, shared by
 `/v1/verify` and `/v1/feedback`), 404 when an explanation is no longer cached.
 
 `/v1/feedback` answers 404 for a `verification_id` that was neither saved nor shown in the last 24 hours (the
@@ -57,8 +58,8 @@ bearer token, 403 for a wrong one (and for every token while `ADMIN_BEARER_TOKEN
 409 when the item was already reviewed. A POST that a browser sends from an unknown website gets 403, and 422 replies
 do not repeat the input.
 
-> ⚠️ An `image_url` that cannot be downloaded gives no error: the post is checked without it and the image
-> branch says "No image attached".
+> ⚠️ An `image_url` that cannot be downloaded gives no error when the post has text: it is checked without the picture
+> and the image branch says "No image attached".
 
 > ⚠️ Changing a field here changes the extension: ask before changing the API schema
 > (`AGENTS.md`), then run `make types` and update the

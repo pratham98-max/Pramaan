@@ -8,7 +8,7 @@ sources:
   - code: apps/extension/src/popup/Popup.tsx
   - code: retrieval/image_index.py
   - code: scripts/start_demo.py
-verified_at: 96525ec
+verified_at: 19df0f6
 ---
 
 # Live demo guide
@@ -42,14 +42,20 @@ internet, Google's fact-checks and Gemini. Scores can move by a few points when 
    ```
 
    It starts the server, sends every post of this page as the popup would, and says for each whether the answer is as
-   expected and what is wrong if not. Go on when it says "9 of 9". It takes about a minute. Leave the window open.
+   expected and what is wrong if not. Go on when it says "12 of 12". It takes about two minutes and 18 of the 500
+   Gemini requests you have for the day. A post that fails is tried once more, so a "PROBLEM" followed by "ok" for the same
+   post is fine. Leave the window open.
 3. Open the popup and check one post by hand.
 
 > ⚠️ The popup only talks to port 8000. If another program uses it, the popup reaches the wrong server. The start command
-> refuses and names the program; for a Docker container run `docker stop <name>` first.
+> refuses. It names a Docker container: run `docker stop <name>`. Otherwise close the window of an earlier server;
+> `Get-Process -Id (Get-NetTCPConnection -LocalPort 8000 -State Listen).OwningProcess` shows which program it is.
 
 > ⚠️ The answers of the start check stay in the server's memory for 24 hours, so those posts are instant in the popup.
 > If asked, say so: they were checked for real a few minutes before. A new post takes 4 to 10 seconds.
+
+> ⚠️ A kept answer belongs to one popup language. Use हिन्दी for the Hindi poster, मराठी for the flood photo and English for
+> the rest, and switch back after each: the popup remembers its language, and in another one the post is checked anew.
 
 > ⚠️ The three links "Demo: ..." and the button "Preview mock result" show made-up sample data. Do not
 > press them in front of examiners.
@@ -58,7 +64,7 @@ internet, Google's fact-checks and Gemini. Scores can move by a few points when 
 
 **If something fails.** No internet: the photo checks still work, and the popup says the fact-check search did not finish.
 Gemini does not answer (500 requests a day, 15 a minute): English posts still get their rating, others may read
-"Uncertain". The server stops: run the start command again. Keep a screen recording of a good run as a last resort.
+"Uncertain", and the words in a picture are not read; type them instead. The server stops: run the start command again. Keep a screen recording of a good run as a last resort.
 
 ## Posts that work (paste into the popup, press "Verify post")
 
@@ -76,11 +82,30 @@ Open the **Sources** tab to show the fact-check links, and **Why** for the branc
 highlighted words (the word model is marked experimental and does not change the score). Opening a source closes the
 popup; open it again on the same page and the result is still there.
 
+## A picture with the message in it (no typing)
+
+Most forwards look like this. The two pictures are our own samples; each says so at the bottom.
+
+1. Clear the text field if the popup filled it, and leave it empty.
+2. Switch the popup to हिन्दी and drop `data/samples/demo_poster_hi.png` (Hindi, "hot lemon water cures cancer"), or stay
+   in English and drop `data/samples/demo_poster_laptop.png` ("the Central Government is giving free laptops").
+3. Press Verify. Expected: about 30, Likely misleading. "Words read from the picture" shows what was read.
+
+> ⚠️ The words are read by Gemini, not by a model of ours. Say so if asked ([[adr-0019-words-in-a-picture]]).
+
+## Ask PIB Fact Check
+
+Check "PM Modi inaugurated the new Pune metro line today". It reads "Uncertain", and the button "Ask PIB Fact Check" opens
+the Government's WhatsApp hotline with the text filled in. It appears only on uncertain results.
+
+> ⚠️ Show the button, but do not press Send in WhatsApp: that is a real message to a Government office.
+
 ## The headline example: an old photo shared as today's news (Marathi)
 
 1. In the popup, switch the language to मराठी.
 2. Text: `पुणे येथे आज मोठा पूर आला आहे, हा फोटो आजचा आहे`
-3. Post date: today. Without a date the photo is not reported as old (the score is then 40).
+3. Post date: today. Without a date the popup only tells that the photo was already online on 2019-08-22 and counts
+   nothing (the score is then about 50). Showing both, one after the other, explains the difference well.
 4. Drop the image `data/raw/clip_eval/images/324f3df85aec.png` (a photo BOOM fact-checked in 2019).
 5. Expected: 28, Likely misleading, with the reason "the attached photo appeared online before
    the claimed date" and the 2019 BOOM link under **Why**.
