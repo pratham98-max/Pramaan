@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
@@ -45,9 +46,11 @@ async def test_caption_language(
     monkeypatch.setattr(verify, "claim_in_english", claim_in_english)
     scorer = _Scorer()
     branch = ConsistencyBranch(scorer, languages=("en", "hi"))
-    request: Any = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    request: Any = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(image_slots=asyncio.Semaphore(2)))
+    )
     translation = verify._translate_once(request, "post")
     for _ in range(2):  # asked once, even when the fact-check search needs it too
-        result = await verify._check_caption(branch, "post", lang, b"x", translation)
+        result = await verify._check_caption(request, branch, "post", lang, b"x", translation)
     assert (result.status, scorer.seen) == (status, seen * 2)
     assert asked == (lang == "ta")

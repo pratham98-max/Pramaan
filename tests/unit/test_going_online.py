@@ -147,9 +147,9 @@ async def test_the_example_admin_token_opens_nothing(
 def test_production_needs_its_own_secrets() -> None:
     with pytest.raises(RuntimeError, match="HASH_SALT"):
         Settings(
-            app_env="production", admin_bearer_token="own", hash_salt="change_me_x"
+            app_env="production", admin_bearer_token="own" * 9, hash_salt="change_me_x"
         ).check_production()
-    Settings(app_env="production", admin_bearer_token="own", hash_salt="own").check_production()
+    Settings(app_env="production", admin_bearer_token="own" * 9, hash_salt="s").check_production()
 
 
 @pytest.mark.asyncio

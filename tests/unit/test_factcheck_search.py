@@ -144,9 +144,10 @@ async def test_no_search_starts_after_the_budget() -> None:
         calls.append(request.url.params["query"])
         return httpx.Response(200, json={})
 
-    await lookup_google_factcheck(
-        POST, lang="hi", api_key="k", budget=-1, transport=httpx.MockTransport(google)
-    )
+    with pytest.raises(FactCheckUnavailableError):  # not run is not the same as nothing found
+        await lookup_google_factcheck(
+            POST, lang="hi", api_key="k", budget=-1, transport=httpx.MockTransport(google)
+        )
     assert calls == []
 
 

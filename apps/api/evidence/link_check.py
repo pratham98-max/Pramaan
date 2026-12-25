@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
@@ -58,9 +59,15 @@ def get_allowlisted_domains(
 
 def is_allowlisted_url(url: str, allowlist: set[str] | None = None) -> bool:
     """Return True if URL's hostname matches or is a subdomain of an allowlisted domain."""
-    parsed = urlparse(url)
-    host = (parsed.hostname or "").lower()
-    if not host:
+    # A browser reads "https://evil.example\\@boomlive.in" as evil.example; urlparse does not.
+    if re.search(r"[\\\s\x00-\x1f\x7f]", url):
+        return False
+    try:
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return False
+    if not host or parsed.scheme not in ("http", "https") or "@" in parsed.netloc:
         return False
     domains = allowlist if allowlist is not None else get_allowlisted_domains()
     return any(host == dom or host.endswith(f".{dom}") for dom in domains)
@@ -128,7 +135,8 @@ async def validate_evidence_url(
             for _ in range(4):
                 resp = await client.head(current_url)
                 if resp.status_code in {403, 405}:
-                    resp = await client.get(current_url)
+                    async with client.stream("GET", current_url) as resp:
+                        pass  # the status and headers are enough: do not read the page
                 if resp.status_code in {301, 302, 303, 307, 308}:
                     location = resp.headers.get("location", "")
                     if not location:

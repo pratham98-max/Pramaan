@@ -6,12 +6,13 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from io import BytesIO
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeVar
 from urllib.parse import urljoin
 
 import httpx
@@ -28,6 +29,7 @@ from apps.api.db.models import VerificationRecord
 from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.link_check import validate_evidence_url
 from apps.api.evidence.live_lookup import (
+    SearchIncompleteError,
     dedupe_candidates,
     is_rated_factcheck,
     lookup_allowlisted_news,
@@ -81,6 +83,7 @@ def _safe_branch_result(raw: Any, label: str) -> BranchResult:
 
 
 Translation = Callable[[], Awaitable[str]]
+T = TypeVar("T")
 
 
 def _translate_once(request: Request, query: str) -> Translation:
@@ -98,7 +101,12 @@ def _translate_once(request: Request, query: str) -> Translation:
 
 
 async def _check_caption(
-    branch: Any, text: str, lang: SupportedLang, image_bytes: bytes | None, translation: Translation
+    request: Request,
+    branch: Any,
+    text: str,
+    lang: SupportedLang,
+    image_bytes: bytes | None,
+    translation: Translation,
 ) -> BranchResult:
     """Compare image and caption; in English for a language the model cannot read (ADR-0015)."""
     measured = getattr(branch, "languages", None)  # None: every language
@@ -108,8 +116,11 @@ async def _check_caption(
                 text, lang = english, "en"
         except Exception as exc:
             logger.warning("caption not translated: %s", type(exc).__name__)
-    result: BranchResult = await asyncio.to_thread(
-        branch.predict, {"text": text, "image_bytes": image_bytes, "lang": lang}
+    inputs = {"text": text, "image_bytes": image_bytes, "lang": lang}
+    result: BranchResult = (
+        await _on_image(request, branch.predict, inputs)
+        if image_bytes
+        else await asyncio.to_thread(branch.predict, inputs)
     )
     return result
 
@@ -123,16 +134,25 @@ async def _search_fact_checks(
     (ADR-0013), even when its own language found a rating: that one may be about another claim.
     """
     transport = getattr(request.app.state, "factcheck_transport", None)
-    found = await lookup_google_factcheck(query, lang=lang, transport=transport)
+
+    async def search(claim: str, language: str) -> tuple[list[EvidenceCandidate], bool]:
+        try:
+            return await lookup_google_factcheck(claim, lang=language, transport=transport), True
+        except SearchIncompleteError as exc:  # keep what was found, but never store the result
+            return exc.found, False
+
+    found, complete = await search(query, lang)
     if lang == "en":
-        return found, True
+        return found, complete
     try:
         english = await translation()
-        more = await lookup_google_factcheck(english, lang="en", transport=transport)
+        more, english_complete = await search(english, "en")
     except Exception as exc:
         logger.warning("English fact-check search failed: %s", type(exc).__name__)
-        return found, any(is_rated_factcheck(c) for c in found)  # no worse than before ADR-0013
-    return found + [replace(c, english_claim=english) for c in more], True
+        english, more, english_complete = "", [], False
+    if not english_complete:  # a rating in the post's own language is enough (before ADR-0013)
+        complete = any(is_rated_factcheck(c) for c in found)
+    return found + [replace(c, english_claim=english) for c in more], complete
 
 
 def _main_claim(claims: list[str], text: str) -> str:
@@ -365,17 +385,43 @@ def _persist_verification(request: Request, resp: VerifyResponse, post_hash: str
 
 IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
 MAX_PIXELS = 20_000_000  # a 0.13 MB file with 36 million pixels used 2.1 GB of memory
+MAX_ASPECT = 50  # CLIP scales the short side to 224: 20000 x 10 pixels would become 448000 x 224
+# Every scan of a JPEG goes over the whole picture again; a normal photo has about 10. 200 scans
+# of 20 megapixels, only 45 KB, took ten times longer than a photo.
+MAX_JPEG_SCANS = 200
+MAX_SCANNED_PIXELS = 20 * MAX_PIXELS
+JPEG_MARKER = re.compile(rb"\xff+([\x01-\xcf\xd8-\xfe])")  # not 00 and D0-D7: part of the picture
+IMAGE_FETCH_SECONDS = 15.0  # for the whole download: 5 MB on a slow line, redirects included
+UNPACKED_BY_HTTPX = re.compile("gzip|deflate|br|zstd", re.IGNORECASE)
+
+
+def _jpeg_scans(raw: bytes) -> int:
+    """Scans up to the end of the picture: the video in a motion photo has such bytes by chance."""
+    scans, pos = 0, 2
+    while (marker := JPEG_MARKER.search(raw, pos)) and marker[1] != b"\xd9":
+        scans += marker[1] == b"\xda"
+        pos = marker.end() + int.from_bytes(raw[marker.end() : marker.end() + 2], "big")
+    return scans
 
 
 def _image_dhash(raw: bytes) -> str | None:
-    """dHash of an image, or None when it is damaged, too large or not JPEG, PNG or WebP."""
+    """dHash of an image, or None when it is damaged, too large or narrow, or another format."""
     try:
         with Image.open(BytesIO(raw), formats=IMAGE_FORMATS) as img:
-            if img.width * img.height > MAX_PIXELS:
+            if img.width * img.height > MAX_PIXELS or max(img.size) > MAX_ASPECT * min(img.size):
+                return None
+            scans = _jpeg_scans(raw) if raw.startswith(b"\xff\xd8") else 0
+            if scans > MAX_JPEG_SCANS or scans * img.width * img.height > MAX_SCANNED_PIXELS:
                 return None
         return compute_dhash(raw)
     except Exception:  # Pillow raises many types on a damaged file, some not OSError
         return None
+
+
+async def _on_image(request: Request, work: Callable[..., T], *args: Any) -> T:
+    """Run image work in a thread, for two images at a time: each can need 0.7 GB."""
+    async with request.app.state.image_slots:
+        return await asyncio.to_thread(work, *args)
 
 
 async def _get_limited(
@@ -385,9 +431,15 @@ async def _get_limited(
     extensions: dict[str, Any],
     limit: int,
 ) -> tuple[httpx.Response, bytes]:
-    """The response and its body; the body is empty as soon as it passes `limit` bytes."""
+    """The response and its body; the body is empty when it is compressed or over `limit` bytes.
+
+    1 KB of nested gzip unpacks to gigabytes, and images are compressed already.
+    """
     body = bytearray()
+    headers = headers | {"Accept-Encoding": "identity"}
     async with client.stream("GET", url, headers=headers, extensions=extensions) as resp:
+        if UNPACKED_BY_HTTPX.search(resp.headers.get("content-encoding", "")):
+            return resp, b""
         async for chunk in resp.aiter_bytes():
             body += chunk
             if len(body) > limit:
@@ -402,14 +454,15 @@ async def _fetch_image_from_url(
     transport: httpx.AsyncBaseTransport | None = None,
     require_public_dns: bool = True,
 ) -> bytes | None:
-    """Safely download a remote image (SSRF-checked, <= 5s, <= 5 MB, allowed MIME)."""
+    """Safely download a remote image (SSRF-checked, <= 15 s, <= 5 MB, allowed MIME)."""
     current_url = url.strip()
     if not current_url:
         return None
     try:
-        async with httpx.AsyncClient(
-            timeout=5.0, follow_redirects=False, transport=transport
-        ) as client:
+        async with (
+            asyncio.timeout(IMAGE_FETCH_SECONDS),
+            httpx.AsyncClient(timeout=5.0, follow_redirects=False, transport=transport) as client,
+        ):
             for _ in range(3):
                 target, headers, extensions = httpx.URL(current_url), {}, {}
                 if require_public_dns:
@@ -436,7 +489,7 @@ async def _fetch_image_from_url(
                 if ctype and ctype not in settings.allowed_image_mime_types:
                     return None
                 return raw
-    except (httpx.HTTPError, httpx.InvalidURL, ValueError):
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, ValueError):
         return None
     return None
 
@@ -491,7 +544,7 @@ async def verify_post(
                 detail="Image exceeds maximum allowed size of 5 MB.",
             )
         if len(raw_bytes) > 0:
-            dhash = await asyncio.to_thread(_image_dhash, raw_bytes)
+            dhash = await _on_image(request, _image_dhash, raw_bytes)
             if dhash is None:
                 raise HTTPException(
                     status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
@@ -506,7 +559,7 @@ async def verify_post(
             require_public_dns=getattr(request.app.state, "require_public_dns", True),
         )
         if fetched:
-            dhash = await asyncio.to_thread(_image_dhash, fetched)
+            dhash = await _on_image(request, _image_dhash, fetched)
             image_bytes = fetched if dhash else None
 
     detected_lang = detect_language(normalized_text)
@@ -514,9 +567,9 @@ async def verify_post(
     post_hash = hash_text(normalized_text, settings.hash_salt)
     # The exact bytes, not the dHash: an edited copy or other EXIF has the same dHash.
     image_key = hashlib.sha256(image_bytes).hexdigest() if image_bytes else "none"
-    cache_key = (
-        f"{post_hash}:{image_key}:{reason_lang}:{parsed_meta.claimed_date or ''}"
-        f":{parsed_meta.source_url or ''}"
+    # As JSON: joined with ":", another date and link could give the same key.
+    cache_key = json.dumps(
+        [post_hash, image_key, reason_lang, parsed_meta.claimed_date, parsed_meta.source_url]
     )
 
     verify_cache = getattr(request.app.state, "verify_cache", None)
@@ -545,10 +598,15 @@ async def verify_post(
     text_task = asyncio.to_thread(
         text_branch.predict, {"text": normalized_text, "lang": detected_lang}
     )
-    image_task = asyncio.to_thread(image_branch.predict, {"image_bytes": image_bytes})
+    image_inputs = {"image_bytes": image_bytes}
+    image_task = (
+        _on_image(request, image_branch.predict, image_inputs)
+        if image_bytes  # a post without an image does not wait for other people's images
+        else asyncio.to_thread(image_branch.predict, image_inputs)
+    )
     translation = _translate_once(request, _main_claim(claims, normalized_text))
     cons_task = _check_caption(
-        consistency_branch, normalized_text, detected_lang, image_bytes, translation
+        request, consistency_branch, normalized_text, detected_lang, image_bytes, translation
     )
     meta_task = asyncio.to_thread(metadata_branch.predict, {"meta": meta_dict})
     ev_task = _gather_evidence(
@@ -635,7 +693,7 @@ async def verify_post(
     gradcam_alt: str | None = None
     if image_bytes is not None:
         try:
-            gcam = await asyncio.to_thread(image_branch.explain, image_bytes, image_res.features)
+            gcam = await _on_image(request, image_branch.explain, image_bytes, image_res.features)
             gradcam_png = gcam.png_base64
             gradcam_alt = gcam.alt_text
         except Exception as exc:  # the heatmap is optional; keep the result without it

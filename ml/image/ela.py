@@ -40,26 +40,21 @@ def extract_exif_metadata(image_bytes: bytes) -> ExifMetadata:
 
     Must be called before stripping EXIF metadata from user uploads.
     """
-    with Image.open(BytesIO(image_bytes)) as img:
-        exif = img.getexif()
-        if not exif:
-            return ExifMetadata()
-
-        parsed: dict[str, str] = {}
-        has_gps = False
-        for tag_id, value in exif.items():
-            name = _TAG_NAMES.get(int(tag_id), str(tag_id))
-            if name == "GPSInfo":
-                has_gps = True
-                continue
-            parsed[name] = str(value).strip()
-
-        # Check ExifIFD sub-directory (0x8769) where DateTimeOriginal often lives
-        if hasattr(exif, "get_ifd"):
-            exif_ifd = exif.get_ifd(0x8769)
-            for tag_id, value in exif_ifd.items():
+    parsed: dict[str, str] = {}
+    has_gps = False
+    try:
+        with Image.open(BytesIO(image_bytes)) as img:
+            exif = img.getexif()
+            # DateTimeOriginal often lives in the ExifIFD sub-directory (0x8769)
+            tags = [*exif.items(), *exif.get_ifd(0x8769).items()]
+            for tag_id, value in tags:
                 name = _TAG_NAMES.get(int(tag_id), str(tag_id))
+                if name == "GPSInfo":
+                    has_gps = True
+                    continue
                 parsed[name] = str(value).strip()
+    except Exception:  # Pillow raises many types here, SyntaxError too
+        pass  # a broken block is like none: it must not switch off the other image checks
 
     raw_date = (
         parsed.get("DateTimeOriginal") or parsed.get("DateTimeDigitized") or parsed.get("DateTime")

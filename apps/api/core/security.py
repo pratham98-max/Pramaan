@@ -75,4 +75,7 @@ def _is_public_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool
         or ip_obj.is_multicast
         or ip_obj.is_reserved
         or ip_obj.is_unspecified
+        # 100.64.0.0/10 (Tailscale, mobile networks, one cloud's metadata) is not "private" either.
+        or not ip_obj.is_global
+        or getattr(ip_obj, "is_site_local", False)  # old IPv6 private range, counted as global
     )

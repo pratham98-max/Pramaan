@@ -113,6 +113,14 @@ class FactCheckUnavailableError(Exception):
     """A fact-check search failed, so finding nothing does not mean there is nothing."""
 
 
+class SearchIncompleteError(FactCheckUnavailableError):
+    """Some searches failed or did not run; `found` holds what the others returned."""
+
+    def __init__(self, found: list[EvidenceCandidate]) -> None:
+        super().__init__("a search failed")
+        self.found = found
+
+
 async def lookup_google_factcheck(
     query: str,
     *,
@@ -129,8 +137,8 @@ async def lookup_google_factcheck(
     Up to six searches run one after another; no new one starts after `budget` seconds.
 
     Raises:
-        FactCheckUnavailableError: there is no API key, or no matching rating was found and at
-            least one search failed.
+        FactCheckUnavailableError: there is no API key.
+        SearchIncompleteError: no matching rating was found, and a search failed or did not run.
     """
     key = api_key if api_key is not None else os.getenv("GOOGLE_FACTCHECK_API_KEY", "").strip()
     if not query.strip():
@@ -152,6 +160,7 @@ async def lookup_google_factcheck(
                     if (term, language) in tried or not term.strip():
                         continue
                     if time.monotonic() > deadline:
+                        failed = True  # the searches that did not run may hold the rating
                         break
                     tried.add((term, language))
                     params: dict[str, str | int] = {
@@ -176,7 +185,7 @@ async def lookup_google_factcheck(
     except (httpx.HTTPError, ValueError):
         failed = True
     if failed:  # the failed search may have held the matching rating
-        raise FactCheckUnavailableError("a search failed")
+        raise SearchIncompleteError(other_claims)
     return other_claims
 
 
@@ -203,35 +212,40 @@ def _drop_loose_ratings(post: str, found: list[EvidenceCandidate]) -> list[Evide
 def _factcheck_candidates(payload: Any, domains: set[str]) -> list[EvidenceCandidate]:
     """Allowlisted fact-check reviews in one Google Fact Check Tools response."""
     candidates: list[EvidenceCandidate] = []
-    for claim in payload.get("claims", []) if isinstance(payload, dict) else []:
-        claim_text = str(claim.get("text", "")).strip()
-        for review in claim.get("claimReview", []):
-            raw_url = str(review.get("url", "")).strip()
-            clean_url = strip_tracking_params(raw_url)
-            if not clean_url or not is_allowlisted_url(clean_url, domains):
-                continue
-            publisher = str(
-                review.get("publisher", {}).get("name")
-                or urlparse(clean_url).hostname
-                or "FactCheck"
-            )
-            title = str(review.get("title") or claim_text or publisher).strip()
-            date = str(review.get("reviewDate") or "unknown")[:10]
-            rating = str(review.get("textualRating", "")).strip() or None
-            candidates.append(
-                EvidenceCandidate(
-                    doc_id=_doc_id_from_url(clean_url),
-                    title=title[:300],
-                    url=clean_url,
-                    publisher=publisher[:120],
-                    date=date,
-                    snippet=(claim_text or title)[:400],
-                    similarity=0.80,
-                    source_type="factcheck_api",
-                    verdict_hint=rating,
-                )
-            )
+    for claim in (payload.get("claims") or []) if isinstance(payload, dict) else []:
+        reviews = claim.get("claimReview") if isinstance(claim, dict) else None
+        for review in reviews if isinstance(reviews, list) else []:
+            try:
+                candidate = _factcheck_candidate(claim, review, domains)
+            except (AttributeError, TypeError, ValueError):
+                continue  # one malformed review should not lose the others
+            if candidate is not None:
+                candidates.append(candidate)
     return candidates
+
+
+def _factcheck_candidate(
+    claim: dict[str, Any], review: dict[str, Any], domains: set[str]
+) -> EvidenceCandidate | None:
+    claim_text = str(claim.get("text") or "").strip()
+    clean_url = strip_tracking_params(str(review.get("url") or "").strip())
+    if not clean_url or not is_allowlisted_url(clean_url, domains):
+        return None
+    publisher = str(
+        (review.get("publisher") or {}).get("name") or urlparse(clean_url).hostname or "FactCheck"
+    )
+    title = str(review.get("title") or claim_text or publisher).strip()
+    return EvidenceCandidate(
+        doc_id=_doc_id_from_url(clean_url),
+        title=title[:300],
+        url=clean_url,
+        publisher=publisher[:120],
+        date=str(review.get("reviewDate") or "unknown")[:10],
+        snippet=(claim_text or title)[:400],
+        similarity=0.80,
+        source_type="factcheck_api",
+        verdict_hint=str(review.get("textualRating") or "").strip() or None,
+    )
 
 
 def build_boolean_news_query(text: str, max_terms: int = 5) -> str:
@@ -389,13 +403,16 @@ async def lookup_allowlisted_news(
 
     candidates: list[EvidenceCandidate] = []
     for art in payload.get("articles", []) if isinstance(payload, dict) else []:
-        clean_url = strip_tracking_params(str(art.get("url", "")).strip())
-        if not clean_url or not is_allowlisted_url(clean_url, domains):
+        raw_url = str(art.get("url") or "").strip() if isinstance(art, dict) else ""
+        if not is_allowlisted_url(raw_url, domains):
             continue
+        clean_url = strip_tracking_params(raw_url)
         title = str(art.get("title") or "").strip()
         if not title:
             continue
-        publisher = str(art.get("source", {}).get("name") or urlparse(clean_url).hostname or "News")
+        source = art.get("source")
+        name = source.get("name") if isinstance(source, dict) else None
+        publisher = str(name or urlparse(clean_url).hostname or "News")
         date = str(art.get("publishedAt") or "unknown")[:10]
         desc = str(art.get("description") or title).strip()
         candidates.append(

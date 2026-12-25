@@ -61,9 +61,16 @@ class Settings(BaseSettings):
 
     def check_production(self) -> None:
         """Refuse to start a public server with secrets anyone can read in this repository."""
+        if self.app_env.strip().lower() in ("", "development"):  # any other name is public
+            return
         bad = [k for k in ("admin_bearer_token", "hash_salt") if is_placeholder(getattr(self, k))]
-        if self.app_env == "production" and bad:
-            raise RuntimeError(f"Set {' and '.join(b.upper() for b in bad)} before going online")
+        if len(self.admin_bearer_token) < 24 and "admin_bearer_token" not in bad:
+            raise RuntimeError(
+                f"APP_ENV={self.app_env}: ADMIN_BEARER_TOKEN needs at least 24 characters"
+            )
+        if bad:
+            names = " and ".join(b.upper() for b in bad)
+            raise RuntimeError(f"APP_ENV={self.app_env}: set {names} before going online")
 
     @property
     def cors_origin_list(self) -> list[str]:

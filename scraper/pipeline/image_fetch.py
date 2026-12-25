@@ -2,48 +2,17 @@
 
 from __future__ import annotations
 
-import ipaddress
-import socket
+import re
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlparse
 
 import httpx
 from PIL import Image
 
+from apps.api.core.security import is_safe_public_url as is_public_http_url
+
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 ALLOWED_CONTENT_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
-
-
-def is_public_http_url(url: str) -> bool:
-    """Return True if URL uses HTTP(S) and resolves strictly to public IP addresses."""
-    parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        return False
-    host = parsed.hostname.lower()
-    if host in {"localhost", "127.0.0.1", "::1"}:
-        return False
-    try:
-        ip_obj = ipaddress.ip_address(host)
-        return _is_public_ip(ip_obj)
-    except ValueError:
-        pass
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
-        return False
-    return all(_is_public_ip(ipaddress.ip_address(info[4][0])) for info in infos)
-
-
-def _is_public_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    return not (
-        ip_obj.is_private
-        or ip_obj.is_loopback
-        or ip_obj.is_link_local
-        or ip_obj.is_multicast
-        or ip_obj.is_reserved
-        or ip_obj.is_unspecified
-    )
 
 
 def compute_dhash(image_bytes: bytes, hash_size: int = 8) -> str:
@@ -87,8 +56,10 @@ def download_and_hash_image(
     owns_client = client is None
     http = client or httpx.Client(timeout=5.0, follow_redirects=False)
     try:
-        with http.stream("GET", url) as resp:
-            if resp.status_code != 200:
+        with http.stream("GET", url, headers={"Accept-Encoding": "identity"}) as resp:
+            # 1 KB of nested gzip unpacks to gigabytes, and images are compressed already
+            encoding = resp.headers.get("content-encoding", "").lower()
+            if resp.status_code != 200 or re.search("gzip|deflate|br|zstd", encoding):
                 return None
             ctype = resp.headers.get("content-type", "").split(";")[0].strip().lower()
             if ctype not in ALLOWED_CONTENT_TYPES:

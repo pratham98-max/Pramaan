@@ -44,8 +44,9 @@ class SlidingWindowRateLimiter:
 def _client_key(host: str) -> str:
     """The client's address; for IPv6 its /64 network, because one user owns that many addresses.
 
-    `X-Forwarded-For` is not read here: anyone can send it. Behind a proxy, start uvicorn with
-    `--forwarded-allow-ips <proxy address>`, which then sets the real client address.
+    `X-Forwarded-For` is not read here: anyone can send it. uvicorn does read it for connections
+    from this computer, unless started with `--no-proxy-headers`. Behind a proxy, use
+    `--forwarded-allow-ips <proxy address>` instead, which sets the real client address.
     """
     try:
         if ipaddress.ip_address(host).version == 6:
