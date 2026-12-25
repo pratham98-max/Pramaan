@@ -388,10 +388,17 @@ async def verify_with_mm_llm(
             if image_bytes and answer.image_matches_caption is None:
                 raise ValueError("no answer about the caption")
             update: dict[str, Any] = {"answered_by": answered_by}
+            if not image_bytes:  # a post can talk about, or ask for, an AI-made image
+                update |= {
+                    "image_assessment": "none",
+                    "image_finding": None,
+                    "image_matches_caption": None,
+                    "caption_finding": None,
+                }
             if model != gemini:
                 # A post can talk Groq's model into dropping ratings, so they all stand (ADR-0011)
                 update["fact_checks"] = []
-                if answer.image_assessment == "manipulated":
+                if image_bytes and answer.image_assessment == "manipulated":
                     # It sees one picture as several and calls real photos collages (ADR-0011)
                     # and its explanation may repeat that.
                     update |= {

@@ -197,9 +197,16 @@ async def test_only_gemini_may_call_an_image_edited() -> None:
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
 
     async def ask(gemini: str, groq: str) -> MMVerifierOutput | None:
-        transport = httpx.MockTransport(handler)
+        image = BytesIO()
+        Image.new("RGB", (8, 8)).save(image, "JPEG")
         return await verify_with_mm_llm(
-            "post", [], use_mm_llm=True, api_key=gemini, groq_api_key=groq, transport=transport
+            "post",
+            [],
+            image_bytes=image.getvalue(),
+            use_mm_llm=True,
+            api_key=gemini,
+            groq_api_key=groq,
+            transport=httpx.MockTransport(handler),
         )
 
     by_groq, by_gemini = await ask("", "k"), await ask("k", "")

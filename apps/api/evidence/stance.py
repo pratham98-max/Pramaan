@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable
-from typing import Protocol
+from typing import Literal, Protocol
 
 from apps.api.core.lang import WORD_RE
 from apps.api.evidence.claim_extract import SENTENCE_SPLIT_RE
@@ -77,15 +77,36 @@ _DENIAL_CUES = frozenset(
         "rumors",
         "myth",
         "नहीं",
-        "नाही",
+        "नही",
+        "नका",
+        "नको",
         "अफवाह",
         "अफवा",
         "இல்லை",
         "வதந்தி",
+        "அல்ல",
         "না",
         "নয়",
+        "নন",
+        "নেই",
+        "নাই",
+        "নি",
         "গুজব",
     }
+)
+# Denials written as a word ending, or with many endings: Marathi नाहीत, नव्हते and नसल्याचे,
+# Tamil செய்யவில்லை, Bengali করেননি and হয়নি. Taken from the words in the FactDrill articles, where
+# a plain "নি" ending also fits nouns (কোম্পানি, ধোনি, ফেনি).
+# नाहीसा is "disappears", नाहीतर "otherwise".
+# ponytail: Marathi "नये" (must not) is left out, in Hindi it means "new"; so are Bengali
+# first-person verbs (করিনি) and Tamil's other negative verbs.
+_DENIAL_FORMS = re.compile(
+    unicodedata.normalize(
+        "NFD",
+        r"(?!(?:খামেনি|খোমেনি|ইয়েমেনি|தில்லை|வில்லை|பில்லை)$)"  # names, "tablet", "bill"
+        r"(?:नाही(?!तर|स|श).*|नव्ह.*|नस(?:ल्य|ून|ुन|ले|ते|तो|ता).*"
+        r"|.*[இி]ல்லை|.*(?:..েনি|ননি|য়নি))",
+    )
 )
 # Only the fact-check search and the labelled corpus carry ratings; a news feed's hint does not.
 _RATED_SOURCES = ("factcheck_api", "corpus")
@@ -185,20 +206,55 @@ _STANCE_STOPWORDS = frozenset(
         "father",
         "mother",
     }
+) | frozenset(
+    # Grammar words, and what the English list has too: "viral", "video", "shared on social media".
+    # The most common such words in Google's fact-check file and the FactDrill articles; words
+    # of up to two letters are dropped anyway. Not here: Marathi केला and केले ("did"), which are
+    # Hindi for banana, and जात ("goes"), which is also "caste".
+    unicodedata.normalize(
+        "NFC",
+        # Hindi
+        "में हैं नहीं नही और किया किये किए गया गयी गये लिए लिये लिया दिया दिये हुआ हुई हुए रहा रही "
+        "रहे साथ बाद अपने अपनी अपना सकता सकती सकते करने करते करता करती होने होता होती होते वाला "
+        "वाले वाली कोई कुछ किसी उन्हें उनका उनकी उनके उसका उसकी उसके उन्होंने इसका इसकी इसके इसमें "
+        "जिसमें द्वारा दौरान लेकर तरह जाने जाता जाती जाते पहले बीच क्या यहां वहां जहां सभी अगर लेकिन "
+        "कहा वीडियो विडियो फोटो तस्वीर तस्वीरें वायरल दावा शेयर सोशल मीडिया न्यूज खबर पोस्ट "
+        # Marathi
+        "आहे आहेत आणि नाही नाहीत होत होते होतो करण्यात करण्याचा येत आला आली आले केली "
+        "करून करत करताना असे असा अशी असून असलेल्या असल्याचे असल्याचा झाला झाली झाले झालेल्या "
+        "यांनी यांना यांच्या यांचा यांची यांचे त्यांनी त्यांना त्यांच्या त्यांचा त्यांची त्यांचे त्या एका काही "
+        "मध्ये मधील साठी म्हणून म्हटले येथे आता दिला दिली दिले देण्यात देत आपल्या किंवा परंतु "
+        "त्यानंतर मात्र तसेच गेला गेली गेले व्हायरल व्हिडिओ व्हिडियो मीडियावर "
+        # Tamil
+        "என்று என்ற என்றும் ஒரு இந்த இந்தக் அந்த இது அது மற்றும் அல்லது உள்ள உள்ளது இருந்து பற்றி "
+        "மீது மூலம் போது வேண்டும் இல்லை அல்ல அவர் தனது ஒருவர் ஒன்று மட்டுமே கூறி கூறியதாக வருகிறது "
+        "வருகின்றனர் பகிரப்பட்டு பகிரப்படும் பகிரப்படுகிறது பகிரப்பட்டது பரவும் பரவி சமூக ஊடகங்களில் "
+        "வலைதளங்களில் வீடியோ காணொளி காணொலி புகைப்படம் தகவல் செய்தி பதிவு வைரல் வைரலாக வைரலாகி "
+        # Bengali
+        "করে করা করার করেছে করেছেন করেছিল করেন করতে করলে একটি একটা একজন এবং হয় হয়ে হয়েছে হয়েছিল "
+        "হচ্ছে হওয়া থেকে সঙ্গে সাথে জন্য দিয়ে নিয়ে বলে বলা তার তাঁর তিনি তাদের তারা এটি এটা সেই এখানে "
+        "কিন্তু আছে রয়েছে ছিল ছিলেন যায় যাচ্ছে দেওয়া দেখা দেখে মধ্যে নেই নয় কোনও কোনো কিছু আরও পরে "
+        "আগে ভিডিও ভিডিওটি ছবি ছবিটি ভাইরাল দাবি শেয়ার খবর পোস্ট মিডিয়া মিডিয়ায়",
+    ).split()
 )
+
+
+def _plain(text: str, form: Literal["NFC", "NFD"]) -> str:
+    """One spelling per word: Unicode form `form`, without zero-width joiners."""
+    return re.sub("[\u200c\u200d]", "", unicodedata.normalize(form, text))
 
 
 def content_tokens(text: str) -> set[str]:
     return {
         t.lower()
-        for t in WORD_RE.findall(text)
+        for t in WORD_RE.findall(_plain(text, "NFC"))
         if len(t) > 2 and t.lower() not in _STANCE_STOPWORDS
     }
 
 
 def _fold(text: str) -> str:
     """Lower-case, without the Devanagari nukta ("ग़लत" is written "गलत" too)."""
-    return unicodedata.normalize("NFD", text.lower()).replace("\u093c", "")
+    return _plain(text.lower(), "NFD").replace("\u093c", "")
 
 
 def _markers_in(text: str, markers: tuple[str, ...]) -> set[str]:
@@ -222,6 +278,7 @@ def _markers_in(text: str, markers: tuple[str, ...]) -> set[str]:
 def _cues(text: str) -> set[str]:
     words = set(WORD_RE.findall(_fold(text)))
     cues = _markers_in(text, _REFUTE_MARKERS) | (words & {_fold(c) for c in _DENIAL_CUES})
+    cues |= {w for w in words if _DENIAL_FORMS.fullmatch(w)}
     if re.search(r"n['’]t\b", text.lower()):  # doesn't, isn't, won't
         cues.add("not")
     return cues
@@ -235,9 +292,9 @@ def post_negates(post: str, checked_claim: str) -> bool:
     nothing about it. With no such sentence (or no checked claim text) the whole post is used.
     """
     checked = content_tokens(checked_claim)
-    need = min(2, len(checked))
-    parts = [p for p in SENTENCE_SPLIT_RE.split(post) if p.strip()]
-    about = [p for p in parts if need and len(content_tokens(p) & checked) >= need]
+    shared = {p: len(content_tokens(p) & checked) for p in SENTENCE_SPLIT_RE.split(post)}
+    need = min(2, max(shared.values()))  # one shared word is enough when no sentence has two
+    about = [p for p, count in shared.items() if need and count >= need]
     # Polarity only: "not" and "never" agree. Either way round a lone denial flips the rating.
     return bool(_cues(" . ".join(about) if about else post)) != bool(_cues(checked_claim))
 
