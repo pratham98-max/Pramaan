@@ -24,7 +24,7 @@ python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 cp .env.example .env
-uvicorn apps.api.main:app --reload --port 8000
+uvicorn apps.api.main:app --reload --port 8000 --no-proxy-headers
 ```
 
 ### Extension (Chrome MV3)

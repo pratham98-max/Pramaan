@@ -7,7 +7,7 @@ sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/evidence/link_check.py
   - code: tests/integration/test_rating_only_verdict.py
-verified_at: 1dfaeb8
+verified_at: 10e719b
 ---
 
 # ADR-0004: Accept HTTP 403 only for Google ratings that decide the stance
@@ -23,9 +23,9 @@ automated request, so their reviews never appeared even when Google listed them 
 ## Decision
 
 `validate_evidence_url` may treat 403 as live (`accept_forbidden`,
-`apps/api/evidence/link_check.py:160`). The router asks for this only for a Google Fact Check hit
-that has a rating (`apps/api/routers/verify.py:225`), and after the stance is decided drops any such
-link whose final stance is not `supports` or `contradicts` (`apps/api/routers/verify.py:284`): a
+`apps/api/evidence/link_check.py:168`). The router asks for this only for a Google Fact Check hit
+that has a rating (`apps/api/routers/verify.py:245`), and after the stance is decided drops any such
+link whose final stance is not `supports` or `contradicts` (`apps/api/routers/verify.py:304`): a
 "Partly true" rating or one blocked by the denial check ends up `related`.
 
 ## Alternatives rejected

@@ -2,7 +2,7 @@
 title: Configuration (YAML files and environment variables)
 type: reference
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-25
 sources:
   - code: apps/api/core/config.py
   - code: config/thresholds.yaml
@@ -10,7 +10,7 @@ sources:
   - code: config/sources.yaml
   - code: config/languages.yaml
   - code: .env.example
-verified_at: 1dfaeb8
+verified_at: 10e719b
 ---
 
 # Configuration (YAML files and environment variables)
@@ -53,7 +53,7 @@ and `RATING_MIN_OVERLAP` 0.5 / `RATING_MIN_SHARED_WORDS` 2 in `apps/api/evidence
 | `GROQ_API_KEY` | optional backup, asked only when Gemini gives no usable answer; sends the post and image to Groq |
 | `REVERSE_IMAGE_API_KEY`, `REVERSE_IMAGE_ENDPOINT` | optional external reverse-image search |
 | `CORS_ORIGINS` | allowed web origins |
-| `APP_ENV` | `production` refuses to start with the example admin token or salt ([[storage-and-security]]) |
+| `APP_ENV` | any value but `development` or blank refuses to start with the example admin token or salt, or a token under 24 characters ([[storage-and-security]]) |
 | `LOG_LEVEL` | nothing yet: read into settings but never used |
 | `HF_TOKEN`, `WANDB_API_KEY`, `YOUTUBE_API_KEY` | offline training and scraping only |
 

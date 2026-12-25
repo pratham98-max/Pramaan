@@ -7,7 +7,7 @@ sources:
   - code: apps/api/routers/verify.py
   - code: tests/unit/test_verification_state.py
   - code: apps/api/llm/mm_verifier.py
-verified_at: 1dfaeb8
+verified_at: 10e719b
 ---
 
 # ADR-0017: Every regional-language post is also searched in English
@@ -25,7 +25,7 @@ cures the coronavirus" scored 28 in one run and 52 in two others, depending on w
 ## Decision
 
 - A post not in English is always searched in English as well, if Gemini is on
-  (`_search_fact_checks`, `apps/api/routers/verify.py:117`).
+  (`_search_fact_checks`, `apps/api/routers/verify.py:128`).
 - If only the translation or the English search fails, and the post's own search already found a rating, the
   result still counts as complete and is cached: it is no worse than before this change.
 
@@ -46,7 +46,7 @@ Live runs vary by a post or two, so this shows the fix does no harm, not how muc
 > 500 a day and 15 a minute.
 
 > ⚠️ A translation gets 15 seconds, and each request 5 (`TRANSLATE_SECONDS`, `TRANSLATE_TRY_SECONDS`,
-> `apps/api/llm/mm_verifier.py:29`). With 5 seconds in all, 6 of 35 translations failed: Google answered 503
+> `apps/api/llm/mm_verifier.py:33`). With 5 seconds in all, 6 of 35 translations failed: Google answered 503
 > "high demand", or never answered one request, which then used the whole time. A dropped request is sent again
 > and usually answers in a second. After the change, 34 of 35 translated (scratch run, `gemini-3.1-flash-lite`).
 > An earlier note here blamed badly formatted replies: that was wrong, the replies were fine.

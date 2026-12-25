@@ -23,7 +23,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 ## architecture
 
 - [[request-flow]] -- one verification from startup to response, and what `/health` does not tell you
-- [[state-machines]] -- the 27 implicit state machines in the API and popup, and their gaps
+- [[state-machines]] -- the 28 implicit state machines in the API and popup, and their gaps
 
 ## subsystems
 
@@ -56,7 +56,8 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[adr-0015-captions-in-english]] -- Tamil and Bengali captions are compared with the image in English
 - [[adr-0016-trufor-finds-edits]] -- TruFor flags edited photos and draws the heatmap, in place of our own model
 - [[adr-0017-english-search-for-every-regional-post]] -- every regional post is also searched in English
-- [[known-defects]] -- open bugs found in the audit of 2026-12-19; read before a demo or a release
+- [[known-defects]] -- open bugs; read before a demo or a release
+- [[system-audit-2026-12-25]] -- every problem found in the whole-system audit, open and fixed
 
 ## reference
 

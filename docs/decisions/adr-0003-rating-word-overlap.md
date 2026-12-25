@@ -7,7 +7,7 @@ sources:
   - code: apps/api/evidence/live_lookup.py
   - code: apps/api/routers/verify.py
   - code: apps/api/evidence/stance.py
-verified_at: a8f8374
+verified_at: 10e719b
 ---
 
 # ADR-0003: A Google rating counts only if it covers half the searched claim
@@ -17,7 +17,7 @@ verified_at: a8f8374
 ## Context
 
 Google Fact Check search is literal, so the lookup falls back to 6 and then 3 keywords
-(`apps/api/evidence/live_lookup.py:116`). Keyword searches return any checked claim sharing a word:
+(`apps/api/evidence/live_lookup.py:124`). Keyword searches return any checked claim sharing a word:
 fake landing videos for "Chandrayaan-3 landed", animal cells for "a photo of an animal". Their
 ratings then set the verdict for a post about something else.
 
@@ -25,8 +25,8 @@ ratings then set the verdict for a post about something else.
 
 Every Google hit keeps its rating only if the checked claim shares at least
 `max(2, 0.5 × content words)` of the **searched claim**, which is the post's first claim sentence
-(`claims[0]`, `apps/api/routers/verify.py:139`). Otherwise the hit is shown as `related`
-(`RATING_MIN_OVERLAP` and `RATING_MIN_SHARED_WORDS`, `apps/api/evidence/live_lookup.py:187`).
+(`claims[0]`, `apps/api/routers/verify.py:159`). Otherwise the hit is shown as `related`
+(`RATING_MIN_OVERLAP` and `RATING_MIN_SHARED_WORDS`, `apps/api/evidence/live_lookup.py:196`).
 Content words come from `content_tokens` in `apps/api/evidence/stance.py`.
 
 ## Alternatives rejected

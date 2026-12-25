@@ -2,12 +2,12 @@
 title: Live demo guide
 type: operation
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-25
 sources:
   - code: config/sources.yaml
   - code: apps/extension/src/popup/Popup.tsx
   - code: retrieval/image_index.py
-verified_at: 1dfaeb8
+verified_at: 10e719b
 ---
 
 # Live demo guide
@@ -23,7 +23,7 @@ Google Fact Check API key. Scores can change a little when Google's index or the
 
    ```powershell
    .venv\Scripts\Activate.ps1
-   uvicorn apps.api.main:app --port 8000
+   uvicorn apps.api.main:app --port 8000 --no-proxy-headers
    ```
 
    Open <http://localhost:8000/health>: `models_loaded` must be `true`. That does not cover the
@@ -44,7 +44,7 @@ Google Fact Check API key. Scores can change a little when Google's index or the
 4. Rehearse each post once: the first request after starting is the slowest.
 
 > ⚠️ Restart the API after rebuilding `retrieval/index/image_hashes.jsonl`: it reads the file only
-> at startup (`apps/api/main.py:106`), so a running API keeps matching against the old index.
+> at startup (`apps/api/main.py:111`), so a running API keeps matching against the old index.
 
 ## Posts that work (paste into the popup, press "Verify post")
 

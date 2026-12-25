@@ -191,3 +191,14 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
 - [[known-defects]]: the Google search no longer stops at a fact-check of another claim; feedback works on a result
   that was shown but not saved; two admins cannot both review one item. [[state-machines]],
   [[verdict-and-evidence]] and [[api]] updated.
+
+## [2026-12-25] audit | Whole system
+
+- [[system-audit-2026-12-25]]: every module reviewed, each finding checked by a second reviewer: 110 problems, 22
+  fixed (every medium or high security problem in the server itself), 88 open. The fixes were reviewed again,
+  twice, which found faults in them (two images could block every other check, a web page could lock the admin
+  out); fixed.
+- [[storage-and-security]], [[configuration]], [[state-machines]], [[request-flow]], [[verdict-and-evidence]], [[api]]
+  and [[known-defects]] updated. The old and new AI prompts gave the same answers on 13 of 13 posts.
+- Found in the live check: one Hindi post, same server and same sources, got "likely false" three times and
+  "uncertain" once, because Gemini did not always judge the fact-checks. Listed in [[known-defects]].

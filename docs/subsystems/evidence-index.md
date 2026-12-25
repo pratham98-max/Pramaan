@@ -15,7 +15,7 @@ sources:
   - code: apps/api/evidence/retrieve.py
   - code: apps/api/evidence/reverse_image.py
   - code: ml/text/eval_evidence.py
-verified_at: 1dfaeb8
+verified_at: 10e719b
 ---
 
 # Evidence index (FactDrill corpus and fact-checked images)
@@ -36,7 +36,7 @@ is not installed (`retrieval/build_index.py`).
 
 > ⚠️ The API loads the index with the embedder named in
 > `retrieval/index/index_meta.json`, from a local folder or
-> the Hugging Face cache only, never by downloading (`apps/api/main.py:34`). If that model is
+> the Hugging Face cache only, never by downloading (`apps/api/main.py:39`). If that model is
 > missing it logs a warning and starts with an **empty** index, because the vectors cannot be
 > searched with another embedder. No corpus evidence then appears, and nothing else says why.
 

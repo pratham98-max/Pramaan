@@ -9,7 +9,7 @@ sources:
   - code: apps/api/routers/health.py
   - code: apps/api/routers/admin.py
   - code: apps/api/schemas/verify.py
-verified_at: a8f8374
+verified_at: 10e719b
 ---
 
 # HTTP API
@@ -54,7 +54,8 @@ over 20 megapixels or not really one of those types, 429 from the rate limiter (
 `/v1/feedback` answers 404 for a `verification_id` that was neither saved nor shown in the last 24 hours (the
 explanation cache). The admin calls answer 401 without a
 bearer token, 403 for a wrong one (and for every token while `ADMIN_BEARER_TOKEN` is the example value), and
-409 when the item was already reviewed.
+409 when the item was already reviewed. A POST that a browser sends from an unknown website gets 403, and 422 replies
+do not repeat the input.
 
 > ⚠️ An `image_url` that cannot be downloaded gives no error: the post is checked without it and the image
 > branch says "No image attached".

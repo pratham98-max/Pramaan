@@ -2,7 +2,7 @@
 title: Request flow (one verification)
 type: architecture
 created: 2026-12-16
-updated: 2026-12-24
+updated: 2026-12-25
 sources:
   - code: apps/api/main.py
   - code: apps/api/routers/verify.py
@@ -12,7 +12,7 @@ sources:
   - code: apps/api/explain/reasons.py
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/core/body_limit.py
-verified_at: 1dfaeb8
+verified_at: 10e719b
 ---
 
 # Request flow (one verification)
@@ -23,32 +23,32 @@ differs. This page follows one `POST /v1/verify` through the code. Fields: [[api
 
 ## Startup
 
-`lifespan` (`apps/api/main.py:80`) loads everything once: the database, the text, image,
+`lifespan` (`apps/api/main.py:85`) loads everything once: the database, the text, image,
 consistency and metadata branches (TruFor in the image branch if it was downloaded), the lexical
 stance classifier, the FactDrill retriever, Google's fact-check file if it was built with the same
 embedder, the local image-hash index, two 24-hour LRU caches (256 entries each) and a per-client rate
-limiter (20 requests a minute, for checks and feedback). With `APP_ENV=production` it refuses to start
-while the admin token or the hash salt is still the example value.
+limiter (20 requests a minute, for checks and feedback). Unless `APP_ENV` is `development` or blank, it refuses
+to start with the example admin token or hash salt, or a token under 24 characters.
 
 > ⚠️ `/health` reports `models_loaded: true` as soon as startup finishes
-> (`apps/api/main.py:114`), whether or not a model folder was found: every branch falls back
+> (`apps/api/main.py:121`), whether or not a model folder was found: every branch falls back
 > silently (TF-IDF for text, ELA for images, "unavailable" for CLIP). Check the startup log and
 > the `model_versions` field of a response, not `/health`, to know what is loaded.
 
-## One request (`apps/api/routers/verify.py:445`)
+## One request (`apps/api/routers/verify.py:498`)
 
-1. **Validate.** Before the body is read, a POST without `Content-Length` gets 411 and one over the
-   image limit plus 1 MB gets 413 (`apps/api/core/body_limit.py:19`); then the rate limit (429).
+1. **Validate.** Before the body is read, a POST from an unknown website gets 403, a POST without `Content-Length` gets 411 and one over the
+   image limit plus 1 MB gets 413 (`apps/api/core/body_limit.py:21`); then the rate limit (429).
    Text normalised to NFC; empty or over `max_text_chars` (5000) is rejected. An image must be
-   JPEG, PNG or WebP, at most 5 MB and at most 20 megapixels; an `image_url` is fetched from the
+   JPEG, PNG or WebP, at most 5 MB and at most 20 megapixels (more limits: [[storage-and-security]]); an `image_url` is fetched from the
    public address that was checked, for each of up to three redirects
-   (`_fetch_image_from_url`, `apps/api/routers/verify.py:398`).
+   (`_fetch_image_from_url`, `apps/api/routers/verify.py:450`).
 2. **Language and cache.** `detect_language` picks the script with the most letters
    ([[verdict-and-evidence]]). The cache key is the salted post hash, SHA-256 of the image, reason language,
    claimed date and `source_url`.
 3. **Claims.** `extract_claims` ranks sentences without an LLM and keeps up to three
    (`apps/api/evidence/claim_extract.py:47`). `claims[0]` is the Google search query
-   (`apps/api/routers/verify.py:139`). A post not in English also gets this claim translated by
+   (`apps/api/routers/verify.py:159`). A post not in English also gets this claim translated by
    Gemini, at most once per post ([[adr-0017-english-search-for-every-regional-post]]).
 4. **In parallel** (`asyncio.gather`): text branch ([[text-branch]]), image branch
    ([[image-branch]]), caption check ([[consistency-branch]], in English for a language CLIP was not
@@ -75,7 +75,7 @@ while the admin token or the hash salt is still the example value.
 The **metadata branch** scores a given `source_url`: 0.85 on an allowlisted domain, 0.35 for a
 link shortener, 0.55 otherwise (`apps/api/branches/metadata.py:25`).
 
-> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:712`),
+> ⚠️ A repeated post returns the cached response for 24 hours (`apps/api/routers/verify.py:770`),
 > including its old Google results. To re-test a post after a code or index change, restart the
 > API or change the post.
 

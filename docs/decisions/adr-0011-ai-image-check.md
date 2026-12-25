@@ -8,7 +8,7 @@ sources:
   - code: apps/api/fusion/early.py
   - code: retrieval/image_index.py
   - code: tests/unit/test_ai_image_check.py
-verified_at: 1dfaeb8
+verified_at: 10e719b
 ---
 
 # ADR-0011: Judge the image and the news separately, with Gemini for AI images
@@ -26,9 +26,9 @@ caption" hid "AI-generated". (These counts are unverified: no saved record.)
 
 ## Decision
 
-- Gemini is asked again for up to 30 seconds (`apps/api/llm/mm_verifier.py:227`). If neither it nor Groq gives a usable answer, the
+- Gemini is asked again for up to 30 seconds (`apps/api/llm/mm_verifier.py:233`). If neither it nor Groq gives a usable answer, the
   user is told (`AI_CHECK_UNAVAILABLE`) and the result is not cached. An answer without the caption check
-  is not usable (`apps/api/llm/mm_verifier.py:380`).
+  is not usable (`apps/api/llm/mm_verifier.py:389`).
 - When Gemini says its limit is reached (15 requests a minute on the free plan), we wait as long as it
   asks, or stop at once if that is longer than the time left.
 - An image with no AI signs gets the reason `NO_AI_SIGNS`: this does not prove the photo is real.

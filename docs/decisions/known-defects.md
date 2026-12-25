@@ -36,6 +36,19 @@ found in the code only. Remove an entry in the commit that fixes it.
 > `USE_MM_LLM` is off or Gemini does not answer: "NASA Perseverance rover landed on Mars" then scores 24. With
 > Gemini it scores 52 ([[adr-0012-same-claim-check]], [[adr-0014-what-a-fact-check-proves]]).
 
+> ⚠️ **Audit of 2026-12-25.** These open problems change what a user sees (confirmed twice; the full list of 88 is
+> in [[system-audit-2026-12-25]]):
+> - A post **without** an image can be scored "likely AI-generated" if Gemini says so: nothing checks that an image was sent.
+> - Hindi grammar words count as matching words, so ratings of unrelated claims can match and end the search.
+> - Common denials in Bengali and Marathi are not recognised, so a true denial can be called false.
+> - Google's fact-check file always adds its 4 nearest items, even unrelated ones, and can replace a better live match.
+> - A drawn PNG poster with coloured letters is reported as "possibly edited"; phone photos are analysed sideways.
+> - The same post can get another verdict on another day: Gemini judged the same three fact-checks as "false" three times
+>   and gave no judgement once (Hindi 5G post, 20 against 40). Whichever comes first is cached for 24 hours.
+> - With no sources found, the result still says the AI compared the claim with sources.
+> - Popup: opening a source closes it and loses the result, the language starts as English each time, a quote tweet or
+>   a timeline can give the wrong post, and Facebook lines are glued together.
+
 ### Fixed on 2026-12-19
 
 The AI overruling a fact-checker, crashes cached for 24 hours, results lost to a database error, a missing
@@ -50,7 +63,7 @@ and the popup mixing two posts. D2 to D8 were these.
 
 ### Fixed on 2026-12-20
 
-- **D9**: the rate limit (20 checks a minute) uses the connection's address, not a header, and also covers
+- **D9**: the rate limit (20 checks a minute) uses the connection's address, not a header (start uvicorn with `--no-proxy-headers`), and also covers
   `/v1/feedback`, which now refuses an unknown verification id.
 - **D10**: the example admin token opens nothing, and any wrong token gives 403.
 - **D11**: Pillow, FastAPI, Starlette and python-multipart upgraded; `pip-audit` finds nothing. The file's real
@@ -73,6 +86,13 @@ and the popup mixing two posts. D2 to D8 were these.
 - **D21**: two admins reviewing one feedback item at once could both succeed. The review is now one conditional
   database update, so the second gets 409.
 
+- **Audit**: 22 more problems ([[system-audit-2026-12-25]]), among them a 1 KB image link that could use up the
+  server's memory, other websites starting checks on a local API, and orders to the AI hidden in a post.
+- The D19 fix had a fault of its own: one failed search cancelled the English search and dropped what was found.
+
+> ⚠️ **Open.** Opening the popup sends the page's text, private pages included, before the user can read the notice.
+> The Docker database port and password, CI audits, and the torch and transformers upgrades need the team's approval.
+
 ## Operation and speed
 
 > ⚠️ **D12 (read).** Docker cannot give a real verdict: the image has no torch or models, so
@@ -87,10 +107,8 @@ and the popup mixing two posts. D2 to D8 were these.
 
 ## Smaller points
 
-- NewsAPI gets at most 20 allowlisted domains (`apps/api/evidence/live_lookup.py:371`). There are 16 today,
+- NewsAPI gets at most 20 allowlisted domains (`apps/api/evidence/live_lookup.py:387`). There are 16 today,
   so nothing is lost yet; a 21st would be dropped without a warning.
-- A `null` publisher in a Google reply raises an error and loses every fact-check in that reply
-  (`apps/api/evidence/live_lookup.py:212`). *Reproduced* with a made-up reply.
 - News, RSS and Google failures are not logged, and log lines have no request id. *Read.*
 - `test_a_rate_limit_is_waited_out_or_given_up` allows only 10 ms of timer error and failed once on
   Windows (0.188 s against 0.19 s). *Reproduced.*
