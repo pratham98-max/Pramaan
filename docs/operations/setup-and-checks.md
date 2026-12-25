@@ -2,7 +2,7 @@
 title: Setup, checks and CI
 type: operation
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-25
 sources:
   - code: Makefile
   - code: .github/workflows/ci.yml
@@ -38,6 +38,10 @@ Python 3.11 and Node 20. `make setup` creates `.venv`, installs `requirements-de
 > ⚠️ CI installs only `requirements-dev.txt`: no pandas, pyarrow, torch weights or data. A test
 > that imports a script with one of those at module level fails collection there although it
 > passes locally; import such libraries inside the function that needs them.
+
+> ⚠️ `npm test` can pass here and fail in CI. Node 25 and later have their own empty `localStorage`, which hides the one of
+> the tests, so a language saved by one test does not reach the next; in CI (Node 20) it does. With a newer Node run
+> `NODE_OPTIONS=--no-experimental-webstorage npm test` too. On 2026-12-25 this failed 29 tests in CI only.
 
 > ⚠️ The full Python suite takes about 3 minutes locally; run it in the background or with a
 > longer timeout rather than assuming a hang.
