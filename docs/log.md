@@ -212,3 +212,19 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
   the same 5 of 21 false claims found, and one true denial no longer called false.
 - A second review of the fix found that a "not" in another sentence could cancel a correct rating; fixed.
 - [[verdict-and-evidence]] and [[known-defects]] updated. D1 stays open: word overlap still matches some different claims.
+
+## [2026-12-25] fix | Ready for a demonstration
+
+- [[adr-0018-nothing-sent-until-verify]]: opening the popup only shows the post. A finished check and the language
+  survive closing the popup, and a check stops after 60 s. Quote tweets and Facebook lines are read correctly.
+- 25 more problems of [[system-audit-2026-12-25]] fixed (50 of 110), all of which a user could see: sideways phone photos,
+  posters called edited, "share this" lines searched as the claim, unrelated fact-checks shown, wrong reasons, English
+  details in other languages, Hindi in English letters.
+- New `scripts/start_demo.py`: names the program that blocks port 8000, starts the server and checks every demo post
+  for real. [[demo]] rewritten around it.
+- Verdicts that changed between runs: the question to Gemini reworded, a rating no longer confirms a post the AI has too
+  little evidence for, Google's file searched in English for Hindi in English letters ([[adr-0014-what-a-fact-check-proves]]).
+  Google itself answers unevenly, so one demo post was replaced ([[known-defects]], [[demo]]).
+- The whole demonstration was played in real Chrome: 9 of 9 steps passed.
+- [[verdict-and-evidence]], [[image-branch]], [[evidence-index]], [[extension]], [[state-machines]] and [[known-defects]]
+  updated.

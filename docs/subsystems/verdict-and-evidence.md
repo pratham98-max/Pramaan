@@ -17,7 +17,7 @@ sources:
   - code: apps/api/branches/consistency.py
   - code: apps/api/explain/gradcam.py
   - code: retrieval/image_index.py
-verified_at: dcfe23d
+verified_at: 96525ec
 ---
 
 # Verdict and evidence
@@ -27,7 +27,7 @@ verified_at: dcfe23d
 Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:339`).
 News, unrated fact-check feeds and FactDrill matches are shown as "related". A reused (stale)
 image, an image file labelled as made with AI, and the optional multimodal LLM are the only other
-things that can give a confident verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:121`), and its score
+things that can give a confident verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:129`), and its score
 stays between 40 and 59 (`apps/api/fusion/calibrate.py:29`).
 
 With that optional model on, supported news with an AI, edited or unrelated image is "uncertain" (at
@@ -54,28 +54,35 @@ therefore reads "uncertain".
 > to be true or false, which turns it into "related" ([[adr-0014-what-a-fact-check-proves]]). Without its
 > answer (off, failed, or Groq answered), a rating found through the English translation or by meaning in
 > Google's file is "related" too; one found by the post's own words still counts
-> (`apps/api/routers/verify.py:321`, defect D1 in [[known-defects]]).
+> (`apps/api/routers/verify.py:345`, defect D1 in [[known-defects]]).
 
 ## How evidence is gathered
 
 A post that is not in English is also searched in English, if Gemini is on
-([[adr-0013-search-in-english-too]], [[adr-0017-english-search-for-every-regional-post]]).
+([[adr-0013-search-in-english-too]], [[adr-0017-english-search-for-every-regional-post]]). So is Hindi or Marathi typed in English letters
+(`is_romanised_indic`, `apps/api/core/lang.py`). The translation runs at the same time as the first search.
+
+> ⚠️ Google's file is searched by meaning, which works for the five languages in their own script but not for Hindi in
+> English letters. For such a post it gets the English translation too; without it no match reaches the 0.85 cut-off.
 
 Google's fact-check file, when built, adds up to 4 matches by meaning ([[evidence-index]]).
 
 The local index gets the **whole post**; the live lookups get one extracted sentence
-(`apps/api/routers/verify.py:181-192`).
+(`apps/api/routers/verify.py:195-216`).
+
+Lines that only ask to forward the message ("Share this with 25 friends", in five languages) are never the searched
+sentence (`apps/api/evidence/claim_extract.py`).
 
 > ⚠️ Do not send the local index the one-sentence claim. Recall@5 falls from 0.84 to 0.52
 > (`docs/results/retrieval_factdrill.json`).
 
 Live results are listed first, rated ones ahead, then at most three corpus matches, counted after
-link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:224-281`).
+link checks so a dead link is replaced by the next match (`apps/api/routers/verify.py:248-305`).
 
 > ⚠️ Do not rank all candidates by similarity. Corpus similarities run higher than live ones
 > and pushed a live "False" rating out of the results.
 
-FactDrill matches are never judged (`apps/api/routers/verify.py:286-295`). Its cut-off,
+FactDrill matches are never judged (`apps/api/routers/verify.py:310-319`). Its cut-off,
 `retrieval.min_similarity`, was measured for e5 and does not reject near misses: matches are
 often about another story.
 
@@ -105,31 +112,43 @@ found is kept and the English search still runs, but the result is not cached.
 > ⚠️ Google returns any checked claim that shares words with the search: fake landing videos for
 > "Chandrayaan-3 landed", "animal cells" for "a photo of an animal". Every Google hit keeps its
 > rating only if its checked claim covers half the content words of the post's first claim sentence
-> (the searched text, `apps/api/routers/verify.py:159`) and at least two of them
+> (the searched text, `apps/api/routers/verify.py:173`) and at least two of them
 > (`apps/api/evidence/live_lookup.py:196`); otherwise it is "related". Word overlap still passes
 > some different claims ("China landed first on the south pole"; EA-21).
 
 > ⚠️ Link checks send an identifying User-Agent (AP News answers 403 without one) and accept a 403
-> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:245`
+> only for Google Fact Check hits whose rating decides the stance (`apps/api/routers/verify.py:269`
 > and `:269`), because BOOM blocks every automated check. A rated hit that ends up "related"
 > ("Partly true", or blocked by the denial check) is dropped if its link answered 403. Accepting
 > 403 for those, news or stored documents would show links that never passed a check.
 
+## What the reasons say
+
+The AI's sentences and our own details are in the language of the popup (`_DETAILS`, `apps/api/explain/reasons.py`).
+
+> ⚠️ Each situation has its own reason, because the wrong one is a false statement: a search that failed is not
+> "nothing found" (`SEARCH_UNAVAILABLE`), the AI without sources compared nothing (`MM_LLM_NO_SOURCES`), fact-checkers
+> who disagree are not "contradicting" (`SOURCES_DISAGREE`), and a camera date is not "appeared online"
+> (`OLD_CAMERA_DATE`).
+
+> ⚠️ The popup shows five reasons. The AI's disagreement comes before its explanation in `apps/api/fusion/early.py`,
+> because it says why a result is uncertain; at the end of the list it was cut off.
+
 ## Other traps
 
-> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:74`). It scored macro-F1
+> ⚠️ The writing-style model has weight 0 (`apps/api/fusion/early.py:82`). It scored macro-F1
 > 0.58 on a balanced test (`docs/results/text_style_comparison.md`). Giving it weight needs a
 > better model and the user's approval.
 
 > ⚠️ Indian-language text must be split with `WORD_RE` (`apps/api/core/lang.py:13`). Python's
 > `\w` drops vowel signs and cuts words apart.
 
-> ⚠️ The language is the script with the most letters (`apps/api/core/lang.py:71`). Checking
+> ⚠️ The language is the script with the most letters (`apps/api/core/lang.py:88`). Checking
 > "any Tamil letter first" made an English post with one stray Tamil character Tamil, which turned
 > off the image-caption check for it.
 
 > ⚠️ Marathi and Hindi share a script, so `is_marathi` counts grammar words and endings of each
-> (`apps/api/core/lang.py:36`). Do not add place names: Hindi posts mention मुंबई and पुणे too, and
+> (`apps/api/core/lang.py:53`). Do not add place names: Hindi posts mention मुंबई and पुणे too, and
 > a short fixed list of Marathi words missed 1 Marathi headline in 5. Do not put का or की on the
 > Hindi list: Marathi uses both. On Fact Crescendo Marathi and Hindi fact-check headlines it
 > gets 98.7% of Marathi and 100% of Hindi right.
@@ -149,7 +168,7 @@ found is kept and the English search still runs, but the result is not cached.
 > ⚠️ CLIP compares an image with its caption only in the languages in `config/thresholds.yaml`
 > (`consistency.languages`: en, hi, mr). Tamil scored no better than chance and Bengali is untested, so
 > their captions are compared in English, translated by Gemini; without that translation the check is
-> "unavailable" (`apps/api/routers/verify.py:103`, [[adr-0015-captions-in-english]]). Do not add ta or bn to
+> "unavailable" (`apps/api/routers/verify.py:108`, [[adr-0015-captions-in-english]]). Do not add ta or bn to
 > the list: that would put wrong "caption does not match" warnings on posts.
 
 > ⚠️ The heatmap shows where TruFor sees an edit, only on a photo it flags ([[adr-0016-trufor-finds-edits]]). Without

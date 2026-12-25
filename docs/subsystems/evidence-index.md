@@ -2,7 +2,7 @@
 title: Evidence index (FactDrill corpus and fact-checked images)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-25
 sources:
   - code: retrieval/factdrill.py
   - code: retrieval/factcheck_feed.py
@@ -15,7 +15,7 @@ sources:
   - code: apps/api/evidence/retrieve.py
   - code: apps/api/evidence/reverse_image.py
   - code: ml/text/eval_evidence.py
-verified_at: 10e719b
+verified_at: 96525ec
 ---
 
 # Evidence index (FactDrill corpus and fact-checked images)
@@ -54,6 +54,11 @@ design, used by the smoke tests.
 `python -m retrieval.factcheck_feed` downloads Google's file (about 210 MB) and writes 28,369 rated claims from
 our allowlisted publishers to `retrieval/index/feed/`; embedding takes about 45 s on a GPU. Restart the API after it. Its
 matches count only with Gemini's answer ([[adr-0014-what-a-fact-check-proves]]). `--no-download` reuses the file.
+
+> ⚠️ A search by meaning always finds a nearest item, however unrelated. Matches under `FEED_MIN_SIMILARITY` (0.85,
+> `apps/api/evidence/retrieve.py`) are dropped. Measured on 37 posts in five languages on 2026-12-25 (scratch run): the
+> best match of a real rumour scored 0.870 or more, unrelated ones 0.80 to 0.87, so a few unrelated ones still pass.
+> The number belongs to multilingual-e5-base; measure again after changing the embedder.
 
 ## Images: fact-checked photos
 

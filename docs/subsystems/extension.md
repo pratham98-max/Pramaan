@@ -2,7 +2,7 @@
 title: Chrome extension (popup)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-24
+updated: 2026-12-25
 sources:
   - code: apps/extension/manifest.json
   - code: apps/extension/package.json
@@ -10,11 +10,12 @@ sources:
   - code: apps/extension/src/lib/api.ts
   - code: apps/extension/src/lib/mock.ts
   - code: apps/extension/src/lib/bands.ts
+  - code: apps/extension/src/lib/saved.ts
   - code: apps/extension/src/content/extractors.ts
   - code: apps/extension/src/background/index.ts
   - code: apps/extension/src/i18n/index.ts
   - code: apps/extension/src/types/api.ts
-verified_at: 1dfaeb8
+verified_at: 96525ec
 ---
 
 # Chrome extension (popup)
@@ -27,9 +28,10 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
   branch breakdown, highlighted words, the heatmap and the earlier-image comparison.
 - **Content script** (`apps/extension/src/content/extractors.ts`): reads the post text, first
   image, time and author from X and Facebook pages so the popup can pre-fill them.
-- **On open** the popup reads the page and, with 20 characters or more, sends it to the API without a
-  click (`apps/extension/src/popup/Popup.tsx:275`). With `USE_MM_LLM` on, that reaches Google or Groq;
-  a note under the Verify button says so (`input.privacyNotice`).
+- **On open** the popup reads the page and fills in the form. It sends nothing until the user presses Verify
+  ([[adr-0018-nothing-sent-until-verify]]); a note under the button names the services (`input.privacyNotice`).
+- **What is kept** (`apps/extension/src/lib/saved.ts`): the interface language, and the last finished check of each tab.
+- **Time limits**: 60 s for a check, 8 s for loading the page's photo.
 - **Background worker**: registers nothing yet; the popup is the only entry point.
 - **API client** (`apps/extension/src/lib/api.ts`): `VITE_API_BASE_URL`, default
   `http://localhost:8000`; errors are mapped to `server_down`, `image_too_large`,
@@ -52,7 +54,14 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
 > `[data-testid="tweetText"]`) are the first thing to check when pre-fill stops working.
 
 > ⚠️ An X reply page lists the parent tweets first. `findTweet` picks the one whose time links to the
-> opened status; read text, photo, date and author from that one only.
+> opened status; read text, photo, date and author from that one only. A quoted tweet is a `div[role="link"]` inside
+> the tweet, with a photo, text and date of its own: `isQuoted` skips it.
+
+> ⚠️ When the opened tweet is not in the page yet, or on a timeline, the first tweet is read without a warning. Look at
+> the text in the popup before pressing Verify.
+
+> ⚠️ Read Facebook text with `innerText`, not `textContent`: the latter joins the lines ("newsRBI bans"), so the wrong
+> words are searched.
 
 > ⚠️ The popup shows no match percentage: live results carry a fixed `similarity` (0.80 for Google)
 > or a word-overlap formula, not a measurement.

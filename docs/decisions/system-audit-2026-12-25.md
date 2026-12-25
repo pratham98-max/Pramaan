@@ -9,14 +9,14 @@ sources:
   - code: ml
   - code: retrieval
   - code: scraper
-verified_at: dcfe23d
+verified_at: 96525ec
 ---
 
 # Whole-system audit of 2026-12-25
 
 Seven reviewers read every module; a second reviewer tried to disprove each finding, mostly by running it. They
-confirmed all 127, which are 110 different problems, and lowered the severity of many. **25 are fixed**, and
-85 are open. Line numbers are those after the fixes.
+confirmed all 127, which are 110 different problems, and lowered the severity of many. **50 are fixed**, and
+60 are open. Line numbers are those after the fixes.
 
 The open ones that change what a user sees are explained in [[known-defects]].
 
@@ -24,38 +24,17 @@ The open ones that change what a user sees are explained in [[known-defects]].
 
 | Severity | Kind | Where | Problem |
 |---|---|---|---|
-| medium | bug | `apps/api/branches/image.py:25` | Phone photos are analysed sideways because the EXIF rotation is dropped |
-| medium | bug | `apps/api/branches/image.py:65` | A freshly made poster with coloured text is reported as possibly edited |
-| medium | bug | `apps/api/evidence/claim_extract.py:36` | 'Share this with 25 friends before it is deleted' is chosen as the claim instead of the claim itself |
-| medium | bug | `apps/api/evidence/live_lookup.py:442` | Google's fact-check file replaces the same fact-check found by the post's own words, so the rating stops counting when Gemini gives no answer |
-| medium | bug | `apps/api/evidence/retrieve.py:64` | Google's file always adds its 4 nearest fact-checks, however unrelated, and they fill 4 of the 5 evidence places |
-| medium | integration | `apps/api/fusion/early.py:142` | When the fact-check search is down, the Result tab says no sources were found on the claim |
-| medium | inconsistency | `apps/api/fusion/early.py:169` | With no sources found, the result still says the AI cross-checked the claim against retrieved sources |
-| medium | inconsistency | `apps/api/llm/mm_verifier.py:127` | AI explanations and reason details appear in English, whatever language the user chose |
-| medium | performance | `apps/api/routers/verify.py:144` | Waiting times add up to well over a minute, and the popup has no time limit |
-| medium | bug | `apps/extension/src/components/EvidenceItem.tsx:43` | Opening a source link closes the popup and loses the result, the pasted text and the image |
+| medium | performance | `apps/api/routers/verify.py:144` | When outside services hang, a check can take over a minute; the popup stops waiting after 60 s |
 | medium | bug | `apps/extension/src/content/extractors.ts:33` | On timelines, or when the opened tweet is not in the page yet, another post is checked without notice |
-| medium | bug | `apps/extension/src/content/extractors.ts:42` | On an X quote tweet, the date and photo are taken from the quoted post |
-| medium | bug | `apps/extension/src/content/extractors.ts:62` | Facebook posts lose their line breaks, so words are glued together and the claim is searched wrongly |
-| medium | bug | `apps/extension/src/popup/Popup.tsx:95` | The interface language always starts as English and does not apply to the automatic check, so reasons stay in English |
-| medium | security | `apps/extension/src/popup/Popup.tsx:275` | Opening the popup sends private page text to outside services before the user can read the warning |
-| medium | inconsistency | `apps/extension/src/popup/Popup.tsx:507` | "We couldn't find reliable sources" is shown when sources were found or fact-checkers disagree |
 | medium | bug | `ml/text/eval_held_out.py:94` | The held-out evaluation counts posts whose fact-check search failed as correct 'Uncertain' results, and the published result contains 5 of them |
 | medium | bug | `scraper/cli.py:61` | Re-running the scraper CLI overwrites the hand-labelled annotation sheet and the raw crawl, even when the crawl returned nothing |
 | low | integration | `Makefile:3` | Makefile targets run the wrong Python on Windows, and outside an activated venv everywhere |
 | low | bug | `Makefile:4` | `make train-text` without LANG picks a config file that does not exist on Linux and macOS |
-| low | bug | `apps/api/branches/image.py:25` | Black text or a logo on a transparent PNG is analysed as a solid black picture |
 | low | bug | `apps/api/core/config.py:98` | The .env reader keeps inline comments as part of the value |
-| low | integration | `apps/api/core/lang.py:64` | Hindi or Marathi written in English letters is treated as English, so it is never searched properly |
 | low | inconsistency | `apps/api/core/lang.py:72` | Posts in other scripts are reported as English and treated as English |
 | low | performance | `apps/api/evidence/reverse_image.py:162` | The external reverse-image search looks up its host name on the event loop |
 | low | bug | `apps/api/evidence/reverse_image.py:180` | A failed reverse-image search is treated as 'no earlier photo' and stored for 24 hours |
 | low | bug | `apps/api/evidence/stance.py:341` | Rating texts are misread: 'Fact Crescendo Rating: True' never supports, while 'Not false' and 'True, not fake' refute |
-| low | inconsistency | `apps/api/explain/reasons.py:27` | A camera date alone is reported as 'the image appeared online earlier' |
-| low | integration | `apps/api/explain/reasons.py:247` | The reason that explains an 'Uncertain' result can be the one that is cut off |
-| low | inconsistency | `apps/api/fusion/early.py:135` | When fact-checkers disagree, the only reason shown says the claim is not supported |
-| low | inconsistency | `apps/api/fusion/early.py:173` | An undated guess by the AI lifts a stale-image result from 'Likely misleading' to 'Uncertain' |
-| low | bug | `apps/api/llm/mm_verifier.py:99` | One odd optional field throws away Gemini's whole answer, including its rating judgements |
 | low | inconsistency | `apps/api/llm/mm_verifier.py:169` | News feed items are given to Gemini as if a fact-checker had rated them 'credible' |
 | low | bug | `apps/api/llm/mm_verifier.py:216` | An empty translation counts as a finished English search and is stored for 24 hours |
 | low | performance | `apps/api/llm/mm_verifier.py:268` | While Gemini is busy, one regional post sends about 45 requests in 45 seconds, over the 15-a-minute limit |
@@ -73,13 +52,9 @@ The open ones that change what a user sees are explained in [[known-defects]].
 | low | security | `apps/extension/manifest.json:15` | The manifest asks for permanent access to X, Facebook and every localhost page, which the popup does not need |
 | low | inconsistency | `apps/extension/openapi.json:1` | The committed openapi.json no longer matches the API, and CI does not check it |
 | low | bug | `apps/extension/src/components/FeedbackSheet.tsx:29` | The feedback dialog does not take or hold focus, and Esc closes the whole popup |
-| low | inconsistency | `apps/extension/src/components/ReasonList.tsx:54` | Some interface text is English in every language, and the heatmap is still called an attention map |
-| low | bug | `apps/extension/src/components/Tabs.tsx:19` | Arrow keys in the result tabs get stuck: the third tab is not reached |
 | low | integration | `apps/extension/src/lib/api.ts:61` | A page with a date text over 64 characters can never be checked |
-| low | bug | `apps/extension/src/popup/Popup.tsx:35` | There is no time limit anywhere: a slow image host silently blocks the automatic check, and a hung server spins for ever |
 | low | integration | `apps/extension/src/popup/Popup.tsx:265` | A page photo over 20 megapixels stops the whole check, with the wrong error message |
 | low | bug | `apps/extension/src/popup/Popup.tsx:332` | A late feedback reply closes the feedback dialog of the next result |
-| low | bug | `apps/extension/src/styles/tokens.css:19` | Verdict badge text is below the required contrast in the light theme |
 | low | inconsistency | `config/models.yaml:11` | config/models.yaml describes models and switches the app does not use |
 | low | bug | `config/thresholds.yaml:19` | The 'false' band in thresholds.yaml is read as the boolean False, so its limits are ignored |
 | low | integration | `docker/api.Dockerfile:11` | There is no .dockerignore, so the image contains the evidence index marked 'do not redistribute' and node_modules |
@@ -139,11 +114,35 @@ The open ones that change what a user sees are explained in [[known-defects]].
 | low | security | `apps/api/routers/verify.py` | One user can hide an 'old photo' warning from another by filling the cache with a colliding key |
 | low | security | `scraper/pipeline/annotate_export.py` | Scraped text goes into the annotation CSV unescaped, so a post can run a formula in the annotator's spreadsheet |
 | low | security | `scraper/pipeline/pii_hash.py` | Scraper never loads .env, so author IDs are hashed with a salt that is public in the repository |
+| medium | bug | `apps/api/branches/image.py` | Phone photos are analysed sideways because the EXIF rotation is dropped |
+| medium | bug | `apps/api/branches/image.py` | A freshly made poster with coloured text is reported as possibly edited |
+| medium | bug | `apps/api/evidence/claim_extract.py` | 'Share this with 25 friends before it is deleted' is chosen as the claim instead of the claim itself |
+| medium | bug | `apps/api/evidence/live_lookup.py` | Google's fact-check file replaces the same fact-check found by the post's own words, so the rating stops counting when Gemini gives no answer |
+| medium | bug | `apps/api/evidence/retrieve.py` | Google's file always adds its 4 nearest fact-checks, however unrelated, and they fill 4 of the 5 evidence places |
+| medium | integration | `apps/api/fusion/early.py` | When the fact-check search is down, the Result tab says no sources were found on the claim |
+| medium | inconsistency | `apps/api/fusion/early.py` | With no sources found, the result still says the AI cross-checked the claim against retrieved sources |
+| medium | inconsistency | `apps/api/llm/mm_verifier.py` | AI explanations and reason details appear in English, whatever language the user chose |
+| medium | bug | `apps/extension/src/components/EvidenceItem.tsx` | Opening a source link closes the popup and loses the result, the pasted text and the image |
+| medium | bug | `apps/extension/src/content/extractors.ts` | On an X quote tweet, the date and photo are taken from the quoted post |
+| medium | bug | `apps/extension/src/content/extractors.ts` | Facebook posts lose their line breaks, so words are glued together and the claim is searched wrongly |
+| medium | bug | `apps/extension/src/popup/Popup.tsx` | The interface language always starts as English and does not apply to the automatic check, so reasons stay in English |
+| medium | security | `apps/extension/src/popup/Popup.tsx` | Opening the popup sends private page text to outside services before the user can read the warning |
+| medium | inconsistency | `apps/extension/src/popup/Popup.tsx` | "We couldn't find reliable sources" is shown when sources were found or fact-checkers disagree |
+| low | bug | `apps/api/branches/image.py` | Black text or a logo on a transparent PNG is analysed as a solid black picture |
+| low | integration | `apps/api/core/lang.py` | Hindi or Marathi written in English letters is treated as English, so it is never searched properly |
+| low | inconsistency | `apps/api/explain/reasons.py` | A camera date alone is reported as 'the image appeared online earlier' |
+| low | integration | `apps/api/explain/reasons.py` | The reason that explains an 'Uncertain' result can be the one that is cut off |
+| low | inconsistency | `apps/api/fusion/early.py` | When fact-checkers disagree, the only reason shown says the claim is not supported |
+| low | inconsistency | `apps/api/fusion/early.py` | An undated guess by the AI lifts a stale-image result from 'Likely misleading' to 'Uncertain' |
+| low | bug | `apps/api/llm/mm_verifier.py` | One odd optional field throws away Gemini's whole answer, including its rating judgements |
+| low | inconsistency | `apps/extension/src/components/ReasonList.tsx` | Some interface text is English in every language, and the heatmap is still called an attention map |
+| low | bug | `apps/extension/src/components/Tabs.tsx` | Arrow keys in the result tabs get stuck: the third tab is not reached |
+| low | bug | `apps/extension/src/popup/Popup.tsx` | There is no time limit anywhere: a slow image host silently blocks the automatic check, and a hung server spins for ever |
+| low | bug | `apps/extension/src/styles/tokens.css` | Verdict badge text is below the required contrast in the light theme |
 
 ## Ideas for speed (measured on two live checks, 4.6 s and 6.4 s)
 
-- A post in a regional language makes up to 12 Google searches one after another (2.7 of 6.4 s), with the
-  translation in between. Starting the translation with the first search costs no extra request.
+- A post in a regional language makes up to 12 Google searches one after another (2.7 of 6.4 s). The translation now runs at the same time as the first search.
 - Every link found is checked (10 to 14 per post), though at most five are shown.
 - Every test that starts the app loads the real models. In a folder without models the audit tests take about 9 s.
 

@@ -22,7 +22,7 @@ sources:
   - code: docker/docker-compose.yml
   - code: docker/api.Dockerfile
   - code: .github/workflows/ci.yml
-verified_at: a8f8374
+verified_at: 96525ec
 ---
 
 # Known defects (audit of 2026-12-19)
@@ -36,15 +36,17 @@ found in the code only. Remove an entry in the commit that fixes it.
 > `USE_MM_LLM` is off or Gemini does not answer: "NASA Perseverance rover landed on Mars" then scores 24. With
 > Gemini it scores 52 ([[adr-0012-same-claim-check]], [[adr-0014-what-a-fact-check-proves]]).
 
-> ⚠️ **Audit of 2026-12-25.** These open problems change what a user sees (confirmed twice; the full list of 85 is
-> in [[system-audit-2026-12-25]]):
-> - Google's fact-check file always adds its 4 nearest items, even unrelated ones, and can replace a better live match.
-> - A drawn PNG poster with coloured letters is reported as "possibly edited"; phone photos are analysed sideways.
-> - The same post can get another verdict on another day: Gemini judged the same three fact-checks as "false" three times
->   and gave no judgement once (Hindi 5G post, 20 against 40). Whichever comes first is cached for 24 hours.
-> - With no sources found, the result still says the AI compared the claim with sources.
-> - Popup: opening a source closes it and loses the result, the language starts as English each time, a quote tweet or
->   a timeline can give the wrong post, and Facebook lines are glued together.
+> ⚠️ **Audit of 2026-12-25.** These open problems change what a user sees (the full list of 60 is in
+> [[system-audit-2026-12-25]]):
+> - The same post can get another verdict on another day. One cause is fixed: the wording that confused Gemini
+>   ([[adr-0014-what-a-fact-check-proves]]). The other is not ours: Google answers the same search differently within
+>   seconds ("Drinking hot water kills the coronavirus": one fact-check 5 times, five others once), so that post moves
+>   between 20 and 40. Asking for 10 results instead of 5 did not find a rating for any more of 20 rumours. The first
+>   complete result is cached for 24 hours.
+> - An old photo is only reported when the post has a date. Without one the app says nothing, although it knows when the
+>   photo first appeared.
+> - On a timeline, or before the opened tweet has loaded, the popup reads the first tweet without saying so.
+> - The short branch summaries under **Why** are always in English.
 
 ### Fixed on 2026-12-19
 

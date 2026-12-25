@@ -7,31 +7,21 @@ sources:
   - code: config/sources.yaml
   - code: apps/extension/src/popup/Popup.tsx
   - code: retrieval/image_index.py
-verified_at: 10e719b
+  - code: scripts/start_demo.py
+verified_at: 96525ec
 ---
 
 # Live demo guide
 
-How each step works is on [[verdict-and-evidence]]. Everything below was run end to end on 2026-12-15 with the real models, the FactDrill index and a
-Google Fact Check API key. Scores can change a little when Google's index or the news feeds change.
+How each step works is on [[verdict-and-evidence]]. The posts below were checked on 2026-12-25 with the real models,
+internet, Google's fact-checks and Gemini. Scores can move by a few points when Google's index or the news changes.
 
-## Before the demo
+## Once, on the demo laptop
 
-1. In `Pramaan/`, put `GOOGLE_FACTCHECK_API_KEY=...` in `.env` (copy `.env.example` first). Without
-   it nearly every post reads "Uncertain".
-2. Start the API (first start takes about a minute while the models load):
-
-   ```powershell
-   .venv\Scripts\Activate.ps1
-   uvicorn apps.api.main:app --port 8000 --no-proxy-headers
-   ```
-
-   Open <http://localhost:8000/health>: `models_loaded` must be `true`. That does not cover the
-   demo files: check that `retrieval/index/image_hashes.jsonl` exists (about 160 lines) and that
-   the two CASIA images named below exist. To rebuild the index, follow `docs/artifacts.md`; the
-   CASIA images come from `python -m ml.image.prepare_casia` (needs the CASIA v2 download, see
-   the README).
-3. Build and load the extension:
+1. `.env` needs `GOOGLE_FACTCHECK_API_KEY` and `GEMINI_API_KEY` (copy `.env.example`), and `USE_MM_LLM=true`. Without the
+   first, nearly every post reads "Uncertain".
+2. The models, the indexes and the CASIA pictures must be there (`docs/artifacts.md`, README).
+3. Build the extension and load it:
 
    ```powershell
    cd apps\extension
@@ -40,37 +30,59 @@ Google Fact Check API key. Scores can change a little when Google's index or the
    ```
 
    In Chrome open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick
-   `apps/extension/dist`. Pin the Pramaan icon.
-4. Rehearse each post once: the first request after starting is the slowest.
+   `apps/extension/dist`. Pin the Pramaan icon. After a new build, press the reload arrow on that page.
 
-> ⚠️ Restart the API after rebuilding `retrieval/index/image_hashes.jsonl`: it reads the file only
-> at startup (`apps/api/main.py:111`), so a running API keeps matching against the old index.
+## On the day
+
+1. Plug in the charger and connect to your own hotspot. A college network may block Google or Gemini.
+2. In the project folder:
+
+   ```powershell
+   .venv\Scripts\python scripts\start_demo.py
+   ```
+
+   It starts the server, sends every post of this page as the popup would, and says for each whether the answer is as
+   expected and what is wrong if not. Go on when it says "9 of 9". It takes about a minute. Leave the window open.
+3. Open the popup and check one post by hand.
+
+> ⚠️ The popup only talks to port 8000. If another program uses it, the popup reaches the wrong server. The start command
+> refuses and names the program; for a Docker container run `docker stop <name>` first.
+
+> ⚠️ The answers of the start check stay in the server's memory for 24 hours, so those posts are instant in the popup.
+> If asked, say so: they were checked for real a few minutes before. A new post takes 4 to 10 seconds.
+
+> ⚠️ The three links "Demo: ..." and the button "Preview mock result" show made-up sample data. Do not
+> press them in front of examiners.
+
+> ⚠️ The API reads `retrieval/index/image_hashes.jsonl` only at startup: restart it after a rebuild.
+
+**If something fails.** No internet: the photo checks still work, and the popup says the fact-check search did not finish.
+Gemini does not answer (500 requests a day, 15 a minute): English posts still get their rating, others may read
+"Uncertain". The server stops: run the start command again. Keep a screen recording of a good run as a last resort.
 
 ## Posts that work (paste into the popup, press "Verify post")
 
-Scores below are from live runs of these posts through the API on 2026-12-15 with a Google Fact
-Check key (not saved in `docs/results/`, so unverified). Google's
-results change over time, so a score can move by a few points.
-
-| Post | Expected | Why |
+| Post | Result on 2026-12-25 | Why |
 |---|---|---|
-| Drinking hot water kills the coronavirus | about 20-28, Likely misleading | AFP Fact Check rates it False |
-| 5G कोरोना वायरस | about 28, Likely misleading | Alt News (Hindi) |
-| Garlic cures coronavirus | about 24, Likely misleading | AFP Fact Check |
-| UNESCO declared Jana Gana Mana the best national anthem in the world | about 18, Misleading | Factly, Snopes, Fact Crescendo |
-| Bill Gates wants to implant microchips through the COVID vaccine | about 28, Likely misleading | Snopes |
-| PM Modi inaugurated the new Pune metro line today | about 52, Uncertain | No fact-check: shows the system saying it does not know |
+| Lemon and hot water cure cancer | 20 to 24, Likely misleading | several fact-checkers |
+| Garam nimbu paani peene se cancer theek ho jata hai | 24, Likely misleading | the same, in Hindi typed in English letters |
+| 5G कोरोना वायरस | 18, Misleading | Hindi fact-check |
+| Garlic cures coronavirus | 18, Misleading | a fact-checker rates it False |
+| UNESCO declared Jana Gana Mana the best national anthem in the world | 18, Misleading | several fact-checkers |
+| Bill Gates wants to implant microchips through the COVID vaccine | 18, Misleading | a fact-checker rates it False |
+| PM Modi inaugurated the new Pune metro line today | 52, Uncertain | No fact-check: shows the system saying it does not know |
 
 Open the **Sources** tab to show the fact-check links, and **Why** for the branch scores and the
-highlighted words (the word model is marked experimental and does not change the score).
+highlighted words (the word model is marked experimental and does not change the score). Opening a source closes the
+popup; open it again on the same page and the result is still there.
 
 ## The headline example: an old photo shared as today's news (Marathi)
 
 1. In the popup, switch the language to मराठी.
 2. Text: `पुणे येथे आज मोठा पूर आला आहे, हा फोटो आजचा आहे`
-3. Post date: today.
+3. Post date: today. Without a date the photo is not reported as old (the score is then 40).
 4. Drop the image `data/raw/clip_eval/images/324f3df85aec.png` (a photo BOOM fact-checked in 2019).
-5. Expected: about 28, Likely misleading, with the reason "the attached photo appeared online before
+5. Expected: 28, Likely misleading, with the reason "the attached photo appeared online before
    the claimed date" and the 2019 BOOM link under **Why**.
 
 Only images in the local index (158 FactDrill fact-check images and 4 viral AI images: the line count of
@@ -90,6 +102,9 @@ marked. TruFor was not trained on the first photo.
 > fact-check rating the score stays in the Uncertain range (40-59); the editing warning is a reason.
 
 ## Say this if asked
+
+> ⚠️ Do not demo "Drinking hot water kills the coronavirus": it reads 20 or 40 depending on what Google answers at that
+> moment. "Uncertain" is then correct: there is no fact-check of exactly this claim.
 
 > ⚠️ Do not demo "Chandrayaan-3 landed on the Moon's south pole": it scores 28 from a rating of a
 > different claim that shares its words. "RBI has announced new 500 rupee notes" now scores 52

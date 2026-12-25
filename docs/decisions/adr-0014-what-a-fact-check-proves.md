@@ -2,14 +2,14 @@
 title: "ADR-0014: A rating counts only if the fact-check proves the post true or false"
 type: decision
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-25
 sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/routers/verify.py
   - code: apps/api/main.py
   - code: retrieval/factcheck_feed.py
   - code: ml/text/eval_held_out.py
-verified_at: 1dfaeb8
+verified_at: 96525ec
 ---
 
 # ADR-0014: A rating counts only if the fact-check proves the post true or false
@@ -26,9 +26,18 @@ many more ratings for regional posts, and made this worse (3 of 38 true posts in
 ## Decision
 
 - For each rated fact-check Gemini now answers: taking it as correct, does it alone show that the post is
-  `true` or `false`, or neither (`unknown`)? (`post_is`, `apps/api/llm/mm_verifier.py`)
-- A refuting rating counts only with `false`, a supporting one only with `true` (`_rating_counts`,
+  true or false, or neither? (`effect`: `confirms`, `refutes` or `neither`, `apps/api/llm/mm_verifier.py`; until
+  2026-12-25 `post_is`: `true`, `false` or `unknown`)
+
+> ⚠️ Do not name the answers "true" and "false" again. Next to ratings with the same names Gemini sometimes meant "this
+> fact-check is right", so a correct rating was set aside. Measured on 2026-12-25 with saved evidence: 2 of 10 answers
+> for the Bill Gates microchip post were wrong with the old words, 0 of 10 with the new ones; 0 of 37 on 12 posts.
+
+- A refuting rating counts only with `refutes`, a supporting one only with `confirms` (`_rating_counts`,
   `apps/api/routers/verify.py`). Anything else becomes "related". The AI can still only set ratings aside.
+- Since 2026-12-25 no rating confirms a post when the AI's overall answer is that the evidence is insufficient, even if
+  its list leaves that fact-check out. "An animal in the park" had read "Likely credible" (77) in 2 of 5 checks because
+  of a "True" rating about a zoo's monorail.
 - The words in a fact-check's link are its title, because "animation-video-shared-as-landing" says what was
   checked when the claim text does not.
 - `python -m retrieval.factcheck_feed` builds an optional index of Google's file: 28,369 rated claims from our

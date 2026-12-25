@@ -56,6 +56,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[adr-0015-captions-in-english]] -- Tamil and Bengali captions are compared with the image in English
 - [[adr-0016-trufor-finds-edits]] -- TruFor flags edited photos and draws the heatmap, in place of our own model
 - [[adr-0017-english-search-for-every-regional-post]] -- every regional post is also searched in English
+- [[adr-0018-nothing-sent-until-verify]] -- opening the popup only shows the post
 - [[known-defects]] -- open bugs; read before a demo or a release
 - [[system-audit-2026-12-25]] -- every problem found in the whole-system audit, open and fixed
 

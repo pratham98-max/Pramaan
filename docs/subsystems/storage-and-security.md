@@ -16,7 +16,7 @@ sources:
   - code: apps/api/routers/feedback.py
   - code: apps/api/main.py
   - code: apps/api/evidence/link_check.py
-verified_at: 10e719b
+verified_at: 96525ec
 ---
 
 # Storage, privacy and API security
@@ -36,7 +36,7 @@ and timings only (`apps/api/core/logging.py`).
 - A reverse-image service gets the image and its hash, only if one is configured; none is by default, and the
   notice does not name it.
 
-The popup says this under the Verify button (`input.privacyNotice`, `apps/extension/src/popup/Popup.tsx:648`).
+The popup says this under the Verify button (`input.privacyNotice`, `apps/extension/src/popup/Popup.tsx:673`).
 
 > ⚠️ Opening the popup on a page starts a check by itself, so a post is sent before the user can read the
 > notice. Anyone adding a new outside service must update the notice in all five languages.

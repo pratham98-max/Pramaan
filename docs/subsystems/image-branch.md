@@ -2,7 +2,7 @@
 title: Image branch (tampering, EXIF, heatmap)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-25
 sources:
   - code: apps/api/branches/image.py
   - code: apps/api/explain/gradcam.py
@@ -15,7 +15,7 @@ sources:
   - code: ml/image/eval_crossdataset.py
   - code: docs/results/image_casia.md
   - code: docs/results/gradcam_casia.md
-verified_at: b82cf6d
+verified_at: 96525ec
 ---
 
 # Image branch (tampering, EXIF, heatmap)
@@ -43,6 +43,12 @@ TruFor (`apps/api/explain/gradcam.py`). The error-level map does not locate an e
 
 > ⚠️ TruFor's code is imported as the top-level package `models`. Do not add an `__init__.py` to the repository's
 > `models/` folder: the two would clash.
+
+> ⚠️ Open every picture for a check through `upright_rgb` (`ml/image/ela.py`), not `convert("RGB")`. Phones store photos
+> lying down with a rotation tag, and a logo on a transparent background turns into a black picture without it.
+
+> ⚠️ The error level flags a photo only when TruFor gave no answer: coloured letters on a drawn poster have a high error
+> level too, so posters were called edited (`apps/api/branches/image.py`).
 
 ## Our earlier model (offline, no longer used by the app)
 
