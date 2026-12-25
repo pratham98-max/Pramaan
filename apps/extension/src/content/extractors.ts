@@ -57,7 +57,8 @@ export function extractXPost(doc: Document, url: string): ExtractedPost {
   const author = cleanText(tweet.querySelector('[data-testid="User-Name"]')?.textContent) || undefined;
 
   return {
-    text: tweetText || cleanText(doc.title),
+    // The title only names the account. Without it, the words in the picture are checked.
+    text: tweetText || (imgs.length > 0 ? "" : cleanText(doc.title)),
     imageUrls: imgs.slice(0, 3),
     meta: {
       source_url: url,
@@ -68,12 +69,17 @@ export function extractXPost(doc: Document, url: string): ExtractedPost {
   };
 }
 
+// Links inside Facebook are names, times and hashtags; one that leads out (Facebook marks these in
+// two ways) is a shared headline.
+const LABELS = 'h2, h3, h4, a:not([href*="/l.php?"], [href*="fbclid="]), [role="button"]';
+
 export function extractFacebookPost(doc: Document, url: string): ExtractedPost {
   const article = doc.querySelector('[role="article"]') ?? doc;
-  // Without the message box, the longest text of the post itself: the first one can be the author's
-  // name, and comments are articles of their own.
+  // Without the message box, the longest text of the post itself: not the author's name (a heading),
+  // a label or a button, and comments are articles of their own.
   const texts = Array.from(article.querySelectorAll('[dir="auto"]'))
     .filter((el) => (el.closest('[role="article"]') ?? doc) === article)
+    .filter((el) => !el.closest(LABELS) && !el.querySelector("h2, h3, h4"))
     .map(visibleText)
     .sort((a, b) => b.length - a.length);
   const text = visibleText(article.querySelector('[data-ad-preview="message"]')) || (texts[0] ?? "");
@@ -84,7 +90,7 @@ export function extractFacebookPost(doc: Document, url: string): ExtractedPost {
     article.querySelector("time[datetime]")?.getAttribute("datetime") ?? undefined;
 
   return {
-    text: text || cleanText(doc.title),
+    text: text || (imgs.length > 0 ? "" : cleanText(doc.title)),
     imageUrls: imgs.slice(0, 3),
     meta: {
       source_url: url,

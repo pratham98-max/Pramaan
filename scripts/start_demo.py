@@ -15,7 +15,6 @@ import socket
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -32,7 +31,7 @@ CASIA = "data/interim/casia/test"
 class DemoPost:
     """One post of the demo guide, the bands it may get and a reason it must give."""
 
-    text: str
+    text: str  # "" for a post that is only a picture
     bands: tuple[str, ...]
     lang: str = "en"
     image: str | None = None
@@ -40,14 +39,21 @@ class DemoPost:
     reason: str | None = None
     not_reason: str | None = None
 
+    @property
+    def name(self) -> str:
+        return self.text or Path(self.image or "").name
+
 
 POSTS = (
     DemoPost("Lemon and hot water cure cancer", FALSE),
+    DemoPost("Garam nimbu paani peene se cancer theek ho jata hai", FALSE),
     DemoPost("5G कोरोना वायरस", FALSE),
     DemoPost("Garlic cures coronavirus", FALSE),
     DemoPost("UNESCO declared Jana Gana Mana the best national anthem in the world", FALSE),
     DemoPost("Bill Gates wants to implant microchips through the COVID vaccine", FALSE),
     DemoPost("PM Modi inaugurated the new Pune metro line today", UNSURE),
+    DemoPost("", FALSE, lang="hi", image="data/samples/demo_poster_hi.png"),
+    DemoPost("", FALSE, image="data/samples/demo_poster_laptop.png"),
     DemoPost(
         "पुणे येथे आज मोठा पूर आला आहे, हा फोटो आजचा आहे",
         FALSE,
@@ -103,6 +109,10 @@ def problems(post: DemoPost, body: dict) -> list[str]:
         found.append(f'the reason "{post.reason}" is missing')
     if post.not_reason in reasons:
         found.append(f'the reason "{post.not_reason}" should not be there')
+    if not post.text and not body["image_text"]:
+        # Nothing was searched or judged then, so the lines below would name the wrong cause.
+        found.append("the picture was not read (internet, GEMINI_API_KEY or its daily limit)")
+        return found
     if body["branches"]["retrieval"]["status"] != "ok" or "search_unavailable" in reasons:
         found.append("the fact-check search failed (internet or GOOGLE_FACTCHECK_API_KEY)")
     if not any(reason.startswith("mm_llm_") for reason in reasons):
@@ -119,7 +129,7 @@ def check(client: httpx.Client, post: DemoPost) -> bool:
         meta["claimed_date"] = date.today().isoformat()
     image = ROOT / post.image if post.image else None
     if image and not image.exists():
-        print(f"  PROBLEM  {post.text}\n           the picture is missing: {post.image}")
+        print(f"  PROBLEM  {post.name}\n           the picture is missing: {post.image}")
         return False
     mime = "image/png" if image and image.suffix == ".png" else "image/jpeg"
     files = {"image": (image.name, image.read_bytes(), mime)} if image else None
@@ -131,12 +141,12 @@ def check(client: httpx.Client, post: DemoPost) -> bool:
         reply.raise_for_status()
         body = reply.json()
     except httpx.HTTPError as exc:
-        print(f"  PROBLEM  {post.text}\n           no answer: {exc}")
+        print(f"  PROBLEM  {post.name}\n           no answer: {exc}")
         return False
     seconds = time.perf_counter() - start
     wrong = problems(post, body)
     label = "PROBLEM" if wrong else "ok     "
-    line = f"  {label}  {body['score']:3} {body['band']:14} {seconds:4.0f} s  {post.text}"
+    line = f"  {label}  {body['score']:3} {body['band']:14} {seconds:4.0f} s  {post.name}"
     print("\n           ".join([line, *wrong]))
     return not wrong
 
@@ -169,9 +179,9 @@ def main() -> int:
                 except httpx.HTTPError:
                     time.sleep(1)
             print("Checking the demo posts ...")
-            # Two at a time: more could pass Gemini's limit of 15 requests a minute.
-            with ThreadPoolExecutor(2) as pool:
-                good = sum(pool.map(lambda post: check(client, post), POSTS))
+            # One after the other: the posts need 18 Gemini requests, and 15 a minute are allowed.
+            # A failed post gets a second try, because Google is slow now and then.
+            good = sum(check(client, post) or check(client, post) for post in POSTS)
         print(f"{good} of {len(POSTS)} posts are as in the demo guide.")
         if args.check_only:
             return 0 if good == len(POSTS) else 1

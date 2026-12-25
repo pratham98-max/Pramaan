@@ -36,6 +36,8 @@ export interface paths {
         /**
          * Verify Post
          * @description Verify a social-media post across parallel text, image, metadata, and evidence branches.
+         *
+         *     Without text, the words written in the picture are checked instead.
          */
         post: operations["verify_post_v1_verify_post"];
         delete?: never;
@@ -148,7 +150,10 @@ export interface components {
         };
         /** Body_verify_post_v1_verify_post */
         Body_verify_post_v1_verify_post: {
-            /** Text */
+            /**
+             * Text
+             * @default
+             */
             text: string;
             /** Image */
             image?: string | null;
@@ -345,6 +350,10 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /**
          * VerifyResponse
@@ -376,6 +385,11 @@ export interface components {
             /** Evidence */
             evidence?: components["schemas"]["EvidenceItem"][];
             explanations?: components["schemas"]["ExplanationData"];
+            /**
+             * Image Text
+             * @description Words read from the picture and checked, for a post without text
+             */
+            image_text?: string | null;
             /** Model Versions */
             model_versions: {
                 [key: string]: string;
@@ -424,7 +438,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_verify_post_v1_verify_post"];
             };

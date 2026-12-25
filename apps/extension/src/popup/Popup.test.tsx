@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EvidenceItem } from "../components/EvidenceItem";
@@ -6,6 +6,15 @@ import { HeatmapOverlay } from "../components/HeatmapOverlay";
 import i18n from "../i18n";
 import { MOCK_MISLEADING_RESPONSE } from "../lib/mock";
 import { Popup } from "./Popup";
+
+// jsdom has no object URLs.
+URL.createObjectURL ??= () => "blob:x";
+URL.revokeObjectURL ??= () => undefined;
+
+const addOwnPicture = () =>
+  fireEvent.change(document.querySelector('input[type="file"]') as Element, {
+    target: { files: [new File(["x"], "own.png", { type: "image/png" })] },
+  });
 
 describe("Popup Phase 8 full UI", () => {
   beforeEach(async () => {
@@ -199,6 +208,67 @@ describe("Popup Phase 8 full UI", () => {
     }
   });
 
+  describe("with a result", () => {
+    const show = async (result: object, text = "Free laptops for all students") => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(JSON.stringify({ ...MOCK_MISLEADING_RESPONSE, is_stub: false, ...result }))
+      );
+      render(<Popup />);
+      fireEvent.change(screen.getByLabelText("Post caption or claim"), { target: { value: text } });
+      if (!text) addOwnPicture();
+      fireEvent.click(screen.getByText("Verify post"));
+      await screen.findByRole("meter");
+    };
+    const pib = () => screen.queryByRole("link", { name: "Ask PIB Fact Check" });
+
+    it("offers to ask PIB only when the result is uncertain", async () => {
+      await show({ band: "uncertain", score: 50 });
+      expect(pib()).toHaveAttribute(
+        "href",
+        "https://wa.me/918799711259?text=Free%20laptops%20for%20all%20students"
+      );
+      expect(screen.getByText(/with the text filled in/)).toBeInTheDocument();
+      expect(screen.queryByText(/Add the picture in WhatsApp/)).not.toBeInTheDocument();
+      cleanup();
+      await show({ band: "likely_false" });
+      expect(pib()).toBeNull();
+      cleanup();
+      render(<Popup />); // made-up sample data must never reach PIB
+      fireEvent.click(screen.getByText("Demo: Uncertain"));
+      expect(pib()).toBeNull();
+    });
+
+    it("shows and passes on the words read from a picture", async () => {
+      await show({ band: "uncertain", image_text: "मोफत लॅपटॉप" });
+      expect(screen.getByText("मोफत लॅपटॉप")).toBeInTheDocument();
+      expect(pib()?.getAttribute("href")).toContain(encodeURIComponent("मोफत लॅपटॉप"));
+
+      fireEvent.click(screen.getByText("Correct these words"));
+      const input = screen.getByLabelText("Post caption or claim");
+      expect(input).toHaveValue("मोफत लॅपटॉप");
+      expect(input).toHaveFocus();
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    });
+
+    it.each(["no_text_in_image", "image_text_not_read"])("does not speak of a text or a search: %s", async (id) => {
+      const reasons = [{ id, icon: "image", text: "Only the picture was checked." }];
+      await show({ band: "uncertain", evidence: [], reasons }, "");
+      expect(pib()).toHaveAttribute("href", "https://wa.me/918799711259");
+      expect(screen.queryByText(/with the text filled in/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Add the picture in WhatsApp/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
+      expect(screen.getByText("Only the picture was checked.")).toBeInTheDocument();
+      expect(screen.queryByText(/No corroborating/)).not.toBeInTheDocument();
+    });
+
+    it("shows an earlier photo even when it was not counted against the post", async () => {
+      const explanations = { ...MOCK_MISLEADING_RESPONSE.explanations, stale_image_flag: false };
+      await show({ explanations });
+      fireEvent.click(screen.getByRole("tab", { name: "Why" }));
+      expect(screen.getByText("Earlier visual appearance detected")).toBeInTheDocument();
+    });
+  });
+
   it("moves the focus with the arrow keys, so every tab can be reached", () => {
     render(<Popup />);
     fireEvent.click(screen.getByText("Demo: Uncertain"));
@@ -229,17 +299,19 @@ describe("Popup Phase 8 full UI", () => {
 
   describe("after Chrome closed the popup", () => {
     let url = "https://news.example/a";
+    let imageUrls: string[] = [];
     let kept: Record<string, unknown> = {};
 
     beforeEach(() => {
       url = "https://news.example/a";
+      imageUrls = [];
       kept = {};
       const chromeMock = {
         runtime: {},
         tabs: {
           query: (_q: unknown, cb: (tabs: unknown[]) => void) => cb([{ id: 7, url }]),
           sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) =>
-            cb({ text: `Post on ${url}`, imageUrls: [], meta: { source_url: url } }),
+            cb({ text: `Post on ${url}`, imageUrls, meta: { source_url: url } }),
         },
         storage: {
           session: {
@@ -283,6 +355,20 @@ describe("Popup Phase 8 full UI", () => {
       await open();
       expect(screen.queryByRole("meter")).not.toBeInTheDocument();
       expect(input()).toHaveValue("Post on https://news.example/b");
+    });
+
+    it("still keeps the picture while the words typed for it are corrected", async () => {
+      imageUrls = ["https://news.example/a.jpg"];
+      const type = (value: string) => fireEvent.change(input(), { target: { value } });
+      const first = await open();
+      for (const text of ["", "The right wrds"]) {
+        type(text);
+        await verify();
+      }
+      first.unmount();
+      await open();
+      type("The right words");
+      expect(screen.getByLabelText("Remove attached image")).toBeInTheDocument();
     });
 
     it("does not bring back a check whose post was changed", async () => {
@@ -380,11 +466,11 @@ describe("Popup Phase 8 full UI", () => {
       await act(async () => undefined);
     });
 
-    const check = async () => {
+    const check = async (nth = 1) => {
       fireEvent.click(screen.getByText("Verify post"));
-      await waitFor(() => expect(sent).toHaveLength(1));
-      const meta = JSON.parse(String(sent[0].get("meta")));
-      return { meta, image: sent[0].get("image_url") };
+      await waitFor(() => expect(sent).toHaveLength(nth));
+      const post = sent[nth - 1];
+      return { meta: JSON.parse(String(post.get("meta"))), image: post.get("image_url") };
     };
 
     it("keeps the page's details while its text is only shortened", async () => {
@@ -392,6 +478,60 @@ describe("Popup Phase 8 full UI", () => {
       const { meta, image } = await check();
       expect(meta.source_url).toBe("https://news.example/a");
       expect(image).toBe("https://news.example/a.jpg");
+    });
+
+    it("checks the page's picture alone when its text is removed", async () => {
+      type("");
+      const { meta, image } = await check();
+      expect(sent[0].get("text")).toBe("");
+      expect(meta.source_url).toBe("https://news.example/a");
+      expect(image).toBe("https://news.example/a.jpg");
+
+      // Words typed now are about this picture, so it stays; the page's link is hidden and may not.
+      type("The right words of the picture");
+      const again = await check(2);
+      expect(again.image).toBe("https://news.example/a.jpg");
+      expect(again.meta).toEqual({
+        platform: "manual",
+        ui_lang: "en",
+        claimed_date: "2020-01-01",
+      });
+    });
+
+    it("forgets the page for a picture of the user's own, in whatever order it is added", async () => {
+      const own = { platform: "manual", ui_lang: "en" };
+      const swapPicture = () => {
+        fireEvent.click(screen.getByLabelText("Remove attached image"));
+        addOwnPicture();
+      };
+      swapPicture(); // with the page's text still there, it is still the page
+      expect((await check()).meta.source_url).toBe("https://news.example/a");
+      type("");
+      expect((await check(2)).meta).toEqual(own);
+
+      fireEvent.click(screen.getByText("Read page post"));
+      await waitFor(() => expect(input()).toHaveValue("Short page text"));
+      type(""); // after a check of the page's picture alone
+      await check(3);
+      type("My own rumour");
+      swapPicture();
+      expect((await check(4)).meta).toEqual(own);
+    });
+
+    it("forgets a page without text or picture left when the user adds a picture", async () => {
+      type("");
+      fireEvent.click(screen.getByLabelText("Remove attached image"));
+      addOwnPicture();
+      const { meta } = await check();
+      expect(meta).toEqual({ platform: "manual", ui_lang: "en" });
+      expect((sent[0].get("image") as File).name).toBe("own.png");
+    });
+
+    it("reads a post that is only a picture", async () => {
+      page = { ...PAGE, text: "" };
+      fireEvent.click(screen.getByText("Read page post"));
+      await waitFor(() => expect(input()).toHaveValue(""));
+      expect((await check()).image).toBe("https://news.example/a.jpg");
     });
 
     it.each([

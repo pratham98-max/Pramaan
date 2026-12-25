@@ -61,8 +61,11 @@ def is_marathi(text: str) -> bool:
 
 
 def normalize_text(text: str) -> str:
-    """Normalize input text to Unicode NFC and trim outer whitespace."""
-    return unicodedata.normalize("NFC", text).strip()
+    """Normalize input text to Unicode NFC and trim outer whitespace.
+
+    A browser sends every line break as two characters, which the popup counts as one.
+    """
+    return unicodedata.normalize("NFC", text.replace("\r\n", "\n")).strip()
 
 
 def detect_language(text: str) -> SupportedLang:

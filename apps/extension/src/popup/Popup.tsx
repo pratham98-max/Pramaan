@@ -1,7 +1,8 @@
-import { Flag, FileText, Moon, Search, Sun } from "lucide-react";
+import { Flag, FileText, Moon, Pencil, Search, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AskPib } from "../components/AskPib";
 import { BranchBreakdown } from "../components/BranchBreakdown";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
@@ -41,6 +42,8 @@ const MAX_AUTO_IMAGE_BYTES = 5 * 1024 * 1024;
 const PAGE_IMAGE_MS = 8_000;
 // A check takes 5 to 10 s. The server finishes and keeps a slow one, so trying again is quick.
 const CHECK_MS = 60_000;
+// With these reasons no search was made, so "no sources were found" would mislead.
+const NOTHING_SEARCHED = new Set(["no_text_in_image", "image_text_not_read"]);
 const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 async function tryLoadImageFromUrl(imageUrl: string): Promise<File | null> {
@@ -130,6 +133,8 @@ export function Popup() {
   const abortRef = useRef<AbortController | null>(null);
   const readRef = useRef(0); // counts page reads, so only the newest one is shown
   const pageRef = useRef<ExtractedPost | null>(null); // the page the text came from, if any
+  // The page's picture was checked on its own, so words typed later correct what was read from it.
+  const pictureCheckedRef = useRef(false);
   const tabRef = useRef<{ id: number; url: string } | null>(null); // the tab the popup is open on
   const outcomeRef = useRef<HTMLDivElement | null>(null);
   const feedbackTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -152,8 +157,14 @@ export function Popup() {
     };
   }, [imagePreviewUrl]);
 
+  // The text, or the part of it that is left, was read from the page.
+  const isPageText = (value: string) =>
+    Boolean(value.trim() && pageRef.current?.text.includes(value.trim()));
+
   const handleSelectImage = (file: File | null) => {
     discardResult();
+    pictureCheckedRef.current = false;
+    if (!isPageText(postText)) leavePage(); // nothing of the page is left without its picture
     setImageFile(file);
     setImagePreviewUrl(file ? URL.createObjectURL(file) : null);
     setExtractedImageUrl(null);
@@ -185,6 +196,7 @@ export function Popup() {
     const page = pageRef.current;
     if (!page) return;
     pageRef.current = null;
+    pictureCheckedRef.current = false;
     setPostMeta(({ claimed_date }) => ({
       platform: "manual",
       claimed_date: claimed_date === page.meta.claimed_date ? undefined : claimed_date,
@@ -199,14 +211,23 @@ export function Popup() {
   const handleTextChange = (value: string) => {
     discardResult();
     setPostText(value);
-    // Shortening the page's text is still that page; anything else is the user's own post.
-    const rest = value.trim();
-    if (!rest || !pageRef.current?.text.includes(rest)) leavePage();
+    // Shortening the page's text, even to nothing to check only its picture, is still that page.
+    if (!pageRef.current || isPageText(value) || (!value.trim() && extractedImageUrl)) return;
+    if (!value.trim() || !pictureCheckedRef.current) return leavePage(); // the user's own post
+    // Words typed for the picture keep it and its date, which can be seen, but not the hidden link.
+    setPostMeta(({ claimed_date }) => ({ platform: "manual", claimed_date }));
+  };
+
+  // Puts the words read from the picture in the text box, ready to be corrected.
+  const handleCorrectWords = (words: string) => {
+    handleTextChange(words);
+    document.getElementById("post-input")?.focus();
   };
 
   const handleVerify = async () => {
     const candidate = postText.trim();
-    if (!candidate) return;
+    if (!canVerify) return;
+    if (!candidate) pictureCheckedRef.current = true;
 
     const controller = startNewRequest();
     const timer = setTimeout(() => controller.abort(), CHECK_MS);
@@ -270,10 +291,11 @@ export function Popup() {
 
     const resp = await extractFromActiveTab(tab.id);
     if (readRef.current !== read || abortRef.current !== requestAtStart) return;
-    if (!resp?.text?.trim()) return unavailable();
+    if (!resp?.text?.trim() && !resp?.imageUrls?.length) return unavailable();
 
     const request = discardResult();
     pageRef.current = resp;
+    pictureCheckedRef.current = false;
     setPostText(resp.text);
     setPostMeta(resp.meta);
     setImageFile(null);
@@ -294,6 +316,7 @@ export function Popup() {
 
   const restoreCheck = async (saved: SavedCheck) => {
     pageRef.current = saved.page;
+    pictureCheckedRef.current = !isPageText(saved.text);
     setPostText(saved.text);
     setPostMeta(saved.meta);
     setExtractedImageUrl(saved.imageUrl);
@@ -362,6 +385,10 @@ export function Popup() {
       setFeedbackSubmitting(false);
     }
   };
+
+  const hasImage = Boolean(imageFile || extractedImageUrl);
+  const canVerify = Boolean(postText.trim()) || hasImage;
+  const checkedText = result?.image_text ?? postText.trim();
 
   const tabs: Array<TabOption<ResultTab>> = [
     { id: "result", label: t("tabs.result") },
@@ -541,14 +568,45 @@ export function Popup() {
                       {t("uncertain.notice")}
                     </p>
                   ) : null}
+                  {result.band === "uncertain" && !result.is_stub ? (
+                    <AskPib text={checkedText} hasImage={hasImage} />
+                  ) : null}
                   <div
                     style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}
                     className="flex w-full items-center justify-between text-xs"
                   >
-                    <span>{t("meta.detectedLang", { lang: result.detected_lang.toUpperCase() })}</span>
+                    <span>
+                      {checkedText
+                        ? t("meta.detectedLang", { lang: result.detected_lang.toUpperCase() })
+                        : null}
+                    </span>
                     <span>{t("meta.latency", { ms: result.latency_ms })}</span>
                   </div>
                 </Card>
+
+                {result.image_text ? (
+                  <Card>
+                    <h2
+                      style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
+                      className="m-0 mb-2 font-semibold"
+                    >
+                      {t("picture.title")}
+                    </h2>
+                    <p className="m-0 max-h-32 overflow-y-auto whitespace-pre-line text-sm" tabIndex={0}>
+                      {result.image_text}
+                    </p>
+                    <div className="mt-2 flex justify-end">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Pencil size={13} />}
+                        onClick={() => handleCorrectWords(result.image_text ?? "")}
+                      >
+                        {t("picture.correct")}
+                      </Button>
+                    </div>
+                  </Card>
+                ) : null}
 
                 <Card>
                   <h2
@@ -590,18 +648,20 @@ export function Popup() {
                   <BranchBreakdown branches={result.branches} />
                 </Card>
 
-                <Card>
-                  <h2
-                    style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
-                    className="m-0 mb-2 font-semibold"
-                  >
-                    {t("why.highlightsTitle")}
-                  </h2>
-                  <TextHighlight
-                    text={postText}
-                    highlights={result.explanations.token_highlights}
-                  />
-                </Card>
+                {checkedText ? (
+                  <Card>
+                    <h2
+                      style={{ fontSize: "var(--text-h2-size)", lineHeight: "var(--text-h2-lh)" }}
+                      className="m-0 mb-2 font-semibold"
+                    >
+                      {t("why.highlightsTitle")}
+                    </h2>
+                    <TextHighlight
+                      text={checkedText}
+                      highlights={result.explanations.token_highlights}
+                    />
+                  </Card>
+                ) : null}
 
                 {result.explanations.gradcam_png_base64 ? (
                   <Card>
@@ -619,7 +679,7 @@ export function Popup() {
                   </Card>
                 ) : null}
 
-                {result.explanations.stale_image_flag && result.explanations.image_compare ? (
+                {result.explanations.image_compare ? (
                   <ImageCompare
                     userImageUrl={imagePreviewUrl ?? extractedImageUrl}
                     comparison={result.explanations.image_compare}
@@ -641,7 +701,8 @@ export function Popup() {
                 ) : (
                   <Card>
                     <p style={{ color: "var(--color-text-muted)" }} className="m-0 text-xs">
-                      {t("sources.empty")}
+                      {result.reasons.find(({ id }) => NOTHING_SEARCHED.has(id))?.text ??
+                        t("sources.empty")}
                     </p>
                   </Card>
                 )}
@@ -663,7 +724,7 @@ export function Popup() {
         <Button
           variant="primary"
           className="w-full"
-          disabled={!postText.trim() || viewState === "loading"}
+          disabled={!canVerify || viewState === "loading"}
           icon={<Search size={16} />}
           onClick={() => void handleVerify()}
         >

@@ -26,6 +26,16 @@ def test_each_problem_is_named() -> None:
     assert "AI did not answer" in bad and "edited-photo model is missing" in bad
 
 
+def test_a_picture_whose_words_were_not_read_is_a_problem() -> None:
+    post = DemoPost("", FALSE, image="data/samples/demo_poster_hi.png")
+    body = _body("false", ["mm_llm_verified"])
+    assert problems(post, body | {"image_text": "गरम नींबू पानी"}) == []
+    unread = _body("uncertain", ["image_text_not_read"], "skipped") | {"image_text": None}
+    bad = " ".join(problems(post, unread))
+    assert "not read" in bad and "GOOGLE_FACTCHECK_API_KEY" not in bad
+    assert post.name == "demo_poster_hi.png"
+
+
 def test_a_used_port_is_noticed() -> None:
     with socket.create_server(("127.0.0.1", 0)) as server:
         port = server.getsockname()[1]

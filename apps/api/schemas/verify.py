@@ -101,6 +101,9 @@ class VerifyResponse(BaseModel):
     reasons: list[ReasonItem] = Field(min_length=1, max_length=5)
     evidence: list[EvidenceItem] = Field(default_factory=list)
     explanations: ExplanationData = Field(default_factory=ExplanationData)
+    image_text: str | None = Field(
+        default=None, description="Words read from the picture and checked, for a post without text"
+    )
     model_versions: dict[str, str]
     latency_ms: int = Field(ge=0)
     is_stub: bool = True

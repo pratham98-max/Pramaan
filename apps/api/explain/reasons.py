@@ -42,6 +42,42 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
             "bn": "ছবির ফাইলের তথ্য অনুযায়ী এটি দাবি করা তারিখের আগেই তোলা হয়েছে।",
         },
     ),
+    "PHOTO_SEEN_BEFORE": ReasonTemplate(
+        code="PHOTO_SEEN_BEFORE",
+        icon="clock",
+        messages={
+            "en": "This photo, or one that looks the same, was already online on {date}.",
+            "mr": "हा किंवा अगदी असाच दिसणारा फोटो {date} रोजी आधीच ऑनलाइन होता.",
+            "hi": "यह या बिल्कुल ऐसी ही दिखने वाली तस्वीर {date} को पहले से ऑनलाइन थी।",
+            "ta": "இதே படம் அல்லது இதைப் போலவே தோன்றும் படம் {date} அன்றே இணையத்தில் இருந்தது.",
+            "bn": "এই ছবিটি বা হুবহু এমন দেখতে একটি ছবি {date} তারিখেই অনলাইনে ছিল।",
+        },
+    ),
+    "NO_TEXT_IN_IMAGE": ReasonTemplate(
+        code="NO_TEXT_IN_IMAGE",
+        icon="image",
+        messages={
+            "en": "The picture has no message to check. Only the picture itself was checked.",
+            "mr": "फोटोत तपासण्यासारखा मजकूर नाही. फक्त फोटो तपासला आहे.",
+            "hi": "तस्वीर में जांचने लायक कोई संदेश नहीं है। केवल तस्वीर की जांच हुई है।",
+            "ta": "படத்தில் சரிபார்க்கச் செய்தி எதுவும் இல்லை. படம் மட்டுமே சரிபார்க்கப்பட்டது.",
+            "bn": "ছবিতে যাচাই করার মতো কোনো বার্তা নেই। শুধু ছবিটিই যাচাই করা হয়েছে।",
+        },
+    ),
+    "IMAGE_TEXT_NOT_READ": ReasonTemplate(
+        code="IMAGE_TEXT_NOT_READ",
+        icon="image",
+        messages={
+            "en": "Any words in the picture could not be read. Type them above or try again later.",
+            "mr": "फोटोत मजकूर असल्यास तो वाचता आला नाही. तो वर लिहा किंवा नंतर पुन्हा प्रयत्न करा.",
+            "hi": "तस्वीर में कुछ लिखा हो, तो वह पढ़ा नहीं जा सका। उसे ऊपर लिखें या बाद में फिर कोशिश करें।",
+            "ta": (
+                "படத்தில் எழுத்துகள் இருந்தால், அவற்றைப் படிக்க முடியவில்லை. அவற்றை மேலே எழுதவும் "
+                "அல்லது பிறகு மீண்டும் முயலவும்."
+            ),
+            "bn": "ছবিতে লেখা থাকলে তা পড়া যায়নি। লেখাটি উপরে লিখুন বা পরে আবার চেষ্টা করুন।",
+        },
+    ),
     "LOW_CLIP_SIM": ReasonTemplate(
         code="LOW_CLIP_SIM",
         icon="mismatch",
@@ -268,12 +304,50 @@ _DETAILS: dict[str, dict[SupportedLang, str]] = {
         "ta": "முதலில் காணப்பட்ட தேதி {date} (கூறப்பட்ட தேதிக்கு {days} நாட்களுக்கு முன்).",
         "bn": "প্রথম পাওয়া গেছে {date} তারিখে (দাবি করা তারিখের {days} দিন আগে)।",
     },
+    "old_photo": {
+        "en": (
+            "An old photo is not wrong by itself. Enter the post's date above to check "
+            "whether the photo is older than the post."
+        ),
+        "mr": (
+            "फोटो जुना आहे म्हणून पोस्ट चुकीची ठरत नाही. फोटो पोस्टपेक्षा जुना आहे का, हे "
+            "तपासण्यासाठी वर पोस्टची तारीख भरा."
+        ),
+        "hi": (
+            "तस्वीर पुरानी होने से ही पोस्ट गलत नहीं हो जाती। तस्वीर पोस्ट से पुरानी है या "
+            "नहीं, यह जांचने के लिए ऊपर पोस्ट की तारीख भरें।"
+        ),
+        "ta": (
+            "படம் பழையது என்பதாலேயே பதிவு தவறாகாது. படம் பதிவை விடப் பழையதா என்று "
+            "சரிபார்க்க, மேலே பதிவின் தேதியை உள்ளிடவும்."
+        ),
+        "bn": (
+            "ছবি পুরোনো হলেই পোস্ট ভুল হয় না। ছবিটি পোস্টের চেয়ে পুরোনো কি না দেখতে উপরে "
+            "পোস্টের তারিখ দিন।"
+        ),
+    },
+    "type_the_text": {
+        "en": "To check what the post says about the picture, type or paste its text above.",
+        "mr": "पोस्ट फोटोबद्दल काय म्हणते ते तपासण्यासाठी तिचा मजकूर वर लिहा किंवा पेस्ट करा.",
+        "hi": ("पोस्ट तस्वीर के बारे में क्या कहती है, यह जांचने के लिए उसका टेक्स्ट ऊपर " "लिखें या पेस्ट करें।"),
+        "ta": (
+            "படத்தைப் பற்றிப் பதிவு என்ன சொல்கிறது என்று சரிபார்க்க, அதன் உரையை மேலே " "எழுதவும் அல்லது ஒட்டவும்."
+        ),
+        "bn": "ছবিটি নিয়ে পোস্টে কী বলা হয়েছে তা যাচাই করতে উপরে তার লেখাটি লিখুন বা পেস্ট করুন।",
+    },
     "camera_date": {
         "en": "Camera date {date}, {days} days before the claimed date. Its clock can be wrong.",
-        "mr": "कॅमेऱ्यातील तारीख {date}, दावा केलेल्या तारखेच्या {days} दिवस आधी. घड्याळ चुकीचे असू शकते.",
-        "hi": "कैमरे की तारीख {date}, दावा की गई तारीख से {days} दिन पहले। कैमरे की घड़ी गलत हो सकती है।",
-        "ta": "கேமரா தேதி {date}, கூறப்பட்ட தேதிக்கு {days} நாட்களுக்கு முன். கேமரா கடிகாரம் தவறாக இருக்கலாம்.",
-        "bn": "ক্যামেরার তারিখ {date}, দাবি করা তারিখের {days} দিন আগে। ক্যামেরার ঘড়ি ভুল হতে পারে।",
+        "mr": ("कॅमेऱ्यातील तारीख {date}, दावा केलेल्या तारखेच्या {days} दिवस आधी. घड्याळ " "चुकीचे असू शकते."),
+        "hi": (
+            "कैमरे की तारीख {date}, दावा की गई तारीख से {days} दिन पहले। कैमरे की घड़ी गलत " "हो सकती है।"
+        ),
+        "ta": (
+            "கேமரா தேதி {date}, கூறப்பட்ட தேதிக்கு {days} நாட்களுக்கு முன். கேமரா கடிகாரம் "
+            "தவறாக இருக்கலாம்."
+        ),
+        "bn": (
+            "ক্যামেরার তারিখ {date}, দাবি করা তারিখের {days} দিন আগে। ক্যামেরার ঘড়ি ভুল " "হতে পারে।"
+        ),
     },
     "image_not_checked": {
         "en": "The image was not checked for AI generation.",
@@ -286,7 +360,7 @@ _DETAILS: dict[str, dict[SupportedLang, str]] = {
         "en": "The image file carries a label saying it was made or edited with AI.",
         "mr": "हा फोटो AI ने बनवला किंवा संपादित केला असल्याची खूण त्याच्या फाइलमध्ये आहे.",
         "hi": "तस्वीर की फ़ाइल में लिखा है कि इसे AI से बनाया या बदला गया है।",
-        "ta": "AI மூலம் உருவாக்கப்பட்டது அல்லது திருத்தப்பட்டது என்ற குறியீடு படக் கோப்பில் உள்ளது.",
+        "ta": ("AI மூலம் உருவாக்கப்பட்டது அல்லது திருத்தப்பட்டது என்ற குறியீடு படக் கோப்பில் " "உள்ளது."),
         "bn": "ছবির ফাইলেই লেখা আছে যে এটি AI দিয়ে তৈরি বা সম্পাদিত।",
     },
 }
@@ -302,9 +376,11 @@ def build_reasons(
     lang: SupportedLang = "en",
     details: dict[str, str] | None = None,
     max_items: int = 5,
+    photo_date: str = "",
 ) -> list[ReasonItem]:
     """Render up to 5 localized ReasonItem entries for the given signal flags.
 
+    `photo_date` is the day the photo was first online, for the reason that names it.
     Always returns at least one reason (`PRD UX1`).
     """
     selected_flags = flags if flags else ["NO_SUPPORTING_SOURCES"]
@@ -317,7 +393,7 @@ def build_reasons(
             continue
         seen.add(code)
         tmpl = REASON_TEMPLATES[code]
-        text = tmpl.messages.get(lang, tmpl.messages["en"])
+        text = tmpl.messages.get(lang, tmpl.messages["en"]).replace("{date}", photo_date)
         reasons.append(
             ReasonItem(
                 id=code.lower(),

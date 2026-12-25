@@ -33,6 +33,8 @@ def test_marathi_and_hindi_told_apart_by_grammar_not_place_names() -> None:
 def test_normalize_text_nfc() -> None:
     raw = "  caf\u0065\u0301  "
     assert normalize_text(raw) == "caf\u00e9"
+    # A browser sends a line break as two characters; the popup's limit counts one.
+    assert normalize_text("a\r\nb") == "a\nb"
 
 
 def test_hash_text_is_salted_and_deterministic() -> None:

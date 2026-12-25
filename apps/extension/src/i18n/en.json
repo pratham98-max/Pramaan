@@ -8,7 +8,7 @@
   "tabs.why": "Why",
   "tabs.sources": "Sources",
   "input.label": "Post caption or claim",
-  "input.placeholder": "Paste post text in Marathi, Hindi, Tamil, Bengali, or English…",
+  "input.placeholder": "Paste the post's text. For a picture with words in it, leave this empty and add the picture below.",
   "input.chars": "{{count}} / 5000",
   "input.dateLabel": "Post date (optional)",
   "input.verifyBtn": "Verify post",
@@ -17,7 +17,7 @@
   "input.privacyNotice": "The post's text and image may be sent to Google, Groq and NewsAPI to check it, but only after you press Verify. Do not check private messages.",
   "input.loadMockBtn": "Load sample",
   "empty.title": "Ready to verify",
-  "empty.body": "Check the text above and press Verify, or paste another post.",
+  "empty.body": "Check the text or picture above and press Verify, or paste another post.",
   "loading.reading": "Reading post…",
   "loading.text": "Checking language & text signals…",
   "loading.image": "Inspecting image metadata & forensics…",
@@ -101,5 +101,11 @@
   "feedback.successToast": "Feedback queued for review. Thank you.",
   "feedback.errorToast": "Could not send feedback right now.",
   "extract.loadedToast": "Extracted post from active tab.",
-  "extract.unavailableToast": "Open a supported post tab or paste text manually."
+  "extract.unavailableToast": "Open a supported post tab or paste text manually.",
+  "picture.title": "Words read from the picture",
+  "picture.correct": "Correct these words",
+  "pib.button": "Ask PIB Fact Check",
+  "pib.hint": "The Government's own fact-check unit answers questions about the Central Government.",
+  "pib.filled": "This opens WhatsApp with the text filled in.",
+  "pib.addPicture": "Add the picture in WhatsApp yourself."
 }

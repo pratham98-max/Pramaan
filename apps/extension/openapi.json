@@ -34,7 +34,7 @@
           "verify"
         ],
         "summary": "Verify Post",
-        "description": "Verify a social-media post across parallel text, image, metadata, and evidence branches.",
+        "description": "Verify a social-media post across parallel text, image, metadata, and evidence branches.\n\nWithout text, the words written in the picture are checked instead.",
         "operationId": "verify_post_v1_verify_post",
         "requestBody": {
           "content": {
@@ -43,8 +43,7 @@
                 "$ref": "#/components/schemas/Body_verify_post_v1_verify_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -354,13 +353,15 @@
         "properties": {
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "default": ""
           },
           "image": {
             "anyOf": [
               {
                 "type": "string",
-                "format": "binary"
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
               },
               {
                 "type": "null"
@@ -392,9 +393,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "text"
-        ],
         "title": "Body_verify_post_v1_verify_post"
       },
       "BranchScore": {
@@ -820,6 +818,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",
@@ -890,6 +895,18 @@
           },
           "explanations": {
             "$ref": "#/components/schemas/ExplanationData"
+          },
+          "image_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Text",
+            "description": "Words read from the picture and checked, for a post without text"
           },
           "model_versions": {
             "additionalProperties": {

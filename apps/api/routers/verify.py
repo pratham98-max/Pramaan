@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from PIL import Image
 
 from apps.api.branches.base import BranchResult
+from apps.api.branches.image import strip_exif_bytes
 from apps.api.core.config import Settings, get_settings
 from apps.api.core.lang import (
     SupportedLang,
@@ -50,7 +51,12 @@ from apps.api.evidence.stance import post_negates
 from apps.api.explain.reasons import build_reasons
 from apps.api.explain.text_shap import explain_text_shap
 from apps.api.fusion.early import combine_branch_results
-from apps.api.llm.mm_verifier import claim_in_english, mm_llm_enabled, verify_with_mm_llm
+from apps.api.llm.mm_verifier import (
+    claim_in_english,
+    mm_llm_enabled,
+    read_image_text,
+    verify_with_mm_llm,
+)
 from apps.api.schemas.verify import (
     BranchesOutput,
     BranchScore,
@@ -103,6 +109,18 @@ def _translate_once(request: Request, query: str) -> Translation:
         return await task
 
     return english
+
+
+async def _words_in_picture(request: Request, image_bytes: bytes) -> str | None:
+    """The message written in the picture, "" when it has none, None when it could not be read."""
+    try:
+        clean = await _on_image(request, strip_exif_bytes, image_bytes)  # no camera data leaves
+        transport = getattr(request.app.state, "gemini_transport", None)
+        words = await read_image_text(clean, transport=transport)
+    except Exception as exc:
+        logger.warning("picture not read: %s", type(exc).__name__)
+        return None
+    return normalize_text(normalize_text(words)[: get_settings().max_text_chars])
 
 
 async def _check_caption(
@@ -526,21 +544,20 @@ async def _fetch_image_from_url(
 @router.post("/verify", response_model=VerifyResponse, dependencies=[Depends(enforce_rate_limit)])
 async def verify_post(
     request: Request,
-    text: Annotated[str, Form()],
+    text: Annotated[str, Form()] = "",
     image: Annotated[UploadFile | None, File()] = None,
     image_url: Annotated[str | None, Form()] = None,
     meta: Annotated[str | None, Form()] = None,
 ) -> VerifyResponse:
-    """Verify a social-media post across parallel text, image, metadata, and evidence branches."""
+    """Verify a social-media post across parallel text, image, metadata, and evidence branches.
+
+    Without text, the words written in the picture are checked instead.
+    """
     start_ns = time.perf_counter_ns()
     settings = get_settings()
 
     normalized_text = normalize_text(text)
-    if not normalized_text:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Post text must not be empty.",
-        )
+    typed = bool(normalized_text)
     if len(normalized_text) > settings.max_text_chars:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -591,11 +608,21 @@ async def verify_post(
             dhash = await _on_image(request, _image_dhash, fetched)
             image_bytes = fetched if dhash else None
 
+    if not typed and image_bytes is None:
+        if image_url:  # the popup then asks the user to attach the picture
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="The picture could not be loaded from its link.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A post needs text or a picture.",
+        )
     detected_lang = detect_language(normalized_text)
     reason_lang: SupportedLang = parsed_meta.ui_lang or detected_lang
-    post_hash = hash_text(normalized_text, settings.hash_salt)
     # The exact bytes, not the dHash: an edited copy or other EXIF has the same dHash.
     image_key = hashlib.sha256(image_bytes).hexdigest() if image_bytes else "none"
+    post_hash = hash_text(normalized_text or image_key, settings.hash_salt)
     # As JSON: joined with ":", another date and link could give the same key.
     cache_key = json.dumps(
         [post_hash, image_key, reason_lang, parsed_meta.claimed_date, parsed_meta.source_url]
@@ -616,6 +643,16 @@ async def verify_post(
             )
             return cached
 
+    image_text: str | None = None
+    missing_text: str | None = None
+    if not typed and image_bytes is not None:
+        image_text = await _words_in_picture(request, image_bytes)
+        normalized_text = image_text or ""
+        detected_lang = detect_language(normalized_text)
+        reason_lang = parsed_meta.ui_lang or detected_lang
+        if not normalized_text:
+            missing_text = "IMAGE_TEXT_NOT_READ" if image_text is None else "NO_TEXT_IN_IMAGE"
+
     text_branch = request.app.state.text_branch
     image_branch = request.app.state.image_branch
     consistency_branch = request.app.state.consistency_branch
@@ -634,16 +671,25 @@ async def verify_post(
         else asyncio.to_thread(image_branch.predict, image_inputs)
     )
     translation = _translate_once(request, _main_claim(claims, normalized_text))
-    cons_task = _check_caption(
-        request, consistency_branch, normalized_text, detected_lang, image_bytes, translation
+    no_caption = BranchResult(score=0.0, status="skipped", summary="The picture has no caption")
+    cons_task = (
+        _check_caption(
+            request, consistency_branch, normalized_text, detected_lang, image_bytes, translation
+        )
+        if typed
+        else asyncio.sleep(0, result=no_caption)
     )
     meta_task = asyncio.to_thread(metadata_branch.predict, {"meta": meta_dict})
-    ev_task = _gather_evidence(
-        request=request,
-        claims=claims,
-        lang=detected_lang,
-        text=normalized_text,
-        translation=translation,
+    ev_task = (
+        _gather_evidence(
+            request=request,
+            claims=claims,
+            lang=detected_lang,
+            text=normalized_text,
+            translation=translation,
+        )
+        if normalized_text
+        else asyncio.sleep(0, result=([], [], True))
     )
     rev_task = _gather_reverse_matches(request, image_bytes, dhash)
 
@@ -678,7 +724,15 @@ async def verify_post(
         image_mime_type="image/png",
         transport=getattr(request.app.state, "gemini_transport", None),
         lang=reason_lang,
+        has_caption=typed,
     )
+
+    if mm_output is not None and not typed:
+        # The words are the picture's own, so it cannot contradict them as it can a caption.
+        own_words: dict[str, Any] = {"image_matches_caption": None, "caption_finding": None}
+        if missing_text:  # nothing was claimed, so there is nothing to give reasons for
+            own_words["rationale"] = ""
+        mm_output = mm_output.model_copy(update=own_words)
 
     mm_failed = mm_output is None and mm_llm_enabled()
     mm_complete = not mm_failed
@@ -711,6 +765,7 @@ async def verify_post(
         mm_output=mm_output,
         mm_failed=mm_failed,
         evidence_complete=evidence_complete,
+        missing_text=missing_text,
         lang=reason_lang,
     )
 
@@ -738,7 +793,8 @@ async def verify_post(
             source=stale_res.earliest_match.source,
             first_seen_date=stale_res.earliest_match.first_seen_date[:10],
         )
-        if stale_res.stale_image_flag and stale_res.earliest_match is not None
+        if stale_res.earliest_match is not None
+        and (stale_res.stale_image_flag or stale_res.days_older is None)
         else None
     )
 
@@ -746,6 +802,7 @@ async def verify_post(
         combined.reason_flags,
         lang=reason_lang,
         details=combined.reason_details,
+        photo_date=image_compare.first_seen_date if image_compare else "",
     )
 
     explanation = ExplanationData(
@@ -766,6 +823,10 @@ async def verify_post(
             else "Fact-check search unavailable; try again"
         ),
     )
+    if missing_text:
+        retrieval_branch_score = BranchScore(
+            score=combined.retrieval_score, status="skipped", summary="No text to search for"
+        )
     elapsed_ms = max(1, int((time.perf_counter_ns() - start_ns) / 1_000_000))
     ver_id = f"pramaan-{uuid.uuid4().hex[:12]}"
 
@@ -785,6 +846,7 @@ async def verify_post(
         reasons=reasons,
         evidence=evidence_items,
         explanations=explanation,
+        image_text=image_text or None,
         model_versions={
             "pipeline": str(settings.models_config.get("version", "0.1.0")),
             "text": text_branch.model_name,
@@ -799,7 +861,8 @@ async def verify_post(
     saved = _persist_verification(request, response, post_hash)
     # Never cache a result made without a check that was down: the outage would last 24 hours.
     # Nor one that was not saved: a repeat would get an id that has no record.
-    if verify_cache is not None and evidence_complete and mm_complete and not crashed and saved:
+    complete = evidence_complete and mm_complete and missing_text != "IMAGE_TEXT_NOT_READ"
+    if verify_cache is not None and complete and not crashed and saved:
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
     if explain_cache is not None:

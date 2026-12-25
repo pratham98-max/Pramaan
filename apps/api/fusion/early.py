@@ -37,12 +37,13 @@ def combine_branch_results(
     mm_output: MMVerifierOutput | None = None,
     mm_failed: bool = False,
     evidence_complete: bool = True,
+    missing_text: str | None = None,
     lang: SupportedLang = "en",
 ) -> CombinedVerdict:
     """Combine parallel branch outputs and validated evidence into a rule-based verdict.
 
     `lang` is the reader's language, for the details; `evidence_complete` is False when a search
-    for ratings failed.
+    for ratings failed. `missing_text` is the reason why there was no text to check, only a picture.
     """
     supports_cnt = sum(1 for ev in evidence if ev.stance == "supports")
     contradicts_cnt = sum(1 for ev in evidence if ev.stance == "contradicts")
@@ -151,6 +152,10 @@ def combine_branch_results(
         flags.append("CONTRADICTING_SOURCES")
     elif supports_cnt > 0:
         flags.append("REAL_NEWS_FAKE_IMAGE" if mm_ai_or_morph else "SUPPORTING_SOURCES")
+    elif missing_text:  # nothing was searched, so "no fact-check found" would be wrong
+        flags.append(missing_text)
+        if missing_text == "NO_TEXT_IN_IMAGE":
+            details[missing_text] = reason_detail("type_the_text", lang)
     elif unjudged:
         if allowlisted_source and not stale_result.stale_image_flag and not mm_ai_or_morph:
             flags.append("ALLOWLISTED_PUBLISHER")
@@ -160,6 +165,10 @@ def combine_branch_results(
             flags.append("SEARCH_UNAVAILABLE")
         elif related_cnt == 0:
             flags.append("NO_SUPPORTING_SOURCES")
+
+    if stale_result.days_older is None and stale_result.earliest_match is not None:
+        flags.append("PHOTO_SEEN_BEFORE")  # said, never scored: the post gives no date to compare
+        details["PHOTO_SEEN_BEFORE"] = reason_detail("old_photo", lang)
 
     if mm_failed:
         flags.append("AI_CHECK_UNAVAILABLE")

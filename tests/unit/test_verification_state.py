@@ -168,6 +168,9 @@ def test_claims_split_on_lines_but_not_inside_numbers() -> None:
     assert claim in extract_claims(f"Breaking news for my friends\n{claim}\nPlease share this post")
     price = "Petrol will cost Rs. 12.50 more from 1.4.2026 says Dr. Rao"
     assert extract_claims(price + ". Share it") == [price]
+    # Claims are typed in capitals too: a line in capitals is no heading (ADR-0019).
+    capitals = "HOT LEMON WATER CURES CANCER IN 7 DAYS"
+    assert extract_claims(f"Good morning to all of you\n{capitals}")[0] == capitals
 
 
 @pytest.mark.asyncio
