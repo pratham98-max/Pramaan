@@ -36,11 +36,8 @@ found in the code only. Remove an entry in the commit that fixes it.
 > `USE_MM_LLM` is off or Gemini does not answer: "NASA Perseverance rover landed on Mars" then scores 24. With
 > Gemini it scores 52 ([[adr-0012-same-claim-check]], [[adr-0014-what-a-fact-check-proves]]).
 
-> ⚠️ **Audit of 2026-12-25.** These open problems change what a user sees (confirmed twice; the full list of 88 is
+> ⚠️ **Audit of 2026-12-25.** These open problems change what a user sees (confirmed twice; the full list of 85 is
 > in [[system-audit-2026-12-25]]):
-> - A post **without** an image can be scored "likely AI-generated" if Gemini says so: nothing checks that an image was sent.
-> - Hindi grammar words count as matching words, so ratings of unrelated claims can match and end the search.
-> - Common denials in Bengali and Marathi are not recognised, so a true denial can be called false.
 > - Google's fact-check file always adds its 4 nearest items, even unrelated ones, and can replace a better live match.
 > - A drawn PNG poster with coloured letters is reported as "possibly edited"; phone photos are analysed sideways.
 > - The same post can get another verdict on another day: Gemini judged the same three fact-checks as "false" three times

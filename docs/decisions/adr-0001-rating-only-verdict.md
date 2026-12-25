@@ -8,7 +8,7 @@ sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/fusion/early.py
   - code: docs/results/stance_eval.json
-verified_at: 1dfaeb8
+verified_at: dcfe23d
 ---
 
 # ADR-0001: Only a fact-checker's rating moves the verdict
@@ -27,8 +27,8 @@ fact-check's own article "contradicts" well under the 70% required
 ## Decision
 
 Only a published rating can give `supports` or `contradicts`: a Google Fact Check `textualRating`
-or a labelled corpus document (`_RATED_SOURCES`, `apps/api/evidence/stance.py:91`; applied at
-`apps/api/evidence/stance.py:282`). News and unrated fact-checks are shown as `related` and never
+or a labelled corpus document (`_RATED_SOURCES`, `apps/api/evidence/stance.py:112`; applied at
+`apps/api/evidence/stance.py:339`). News and unrated fact-checks are shown as `related` and never
 judged. With no rating the result is "uncertain" ([[adr-0002-unrated-score-clamp]]). A stale image
 or the optional MM-LLM can still lift the evidence gate when there is no rating. The MM-LLM cannot
 overrule a rating; it can only say that one is about another story. Its image check can

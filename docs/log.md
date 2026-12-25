@@ -202,3 +202,13 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
   and [[known-defects]] updated. The old and new AI prompts gave the same answers on 13 of 13 posts.
 - Found in the live check: one Hindi post, same server and same sources, got "likely false" three times and
   "uncertain" once, because Gemini did not always judge the fact-checks. Listed in [[known-defects]].
+
+## [2026-12-25] fix | Three causes of wrong verdicts
+
+- Grammar words in Hindi, Marathi, Tamil and Bengali no longer make two claims match; denials in these languages are
+  recognised; the AI's image answer is ignored when no image was sent. 85 problems of [[system-audit-2026-12-25]] stay open.
+- Measured on Google's fact-check file, posts that match a fact-check of a different claim: Tamil 38 to 3 of 300,
+  Marathi 10 to 1 of 184, Hindi 27 to 23 of 300, English unchanged. On 41 posts with live Google replies and the AI off:
+  the same 5 of 21 false claims found, and one true denial no longer called false.
+- A second review of the fix found that a "not" in another sentence could cancel a correct rating; fixed.
+- [[verdict-and-evidence]] and [[known-defects]] updated. D1 stays open: word overlap still matches some different claims.

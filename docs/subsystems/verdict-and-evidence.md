@@ -17,14 +17,14 @@ sources:
   - code: apps/api/branches/consistency.py
   - code: apps/api/explain/gradcam.py
   - code: retrieval/image_index.py
-verified_at: 10e719b
+verified_at: dcfe23d
 ---
 
 # Verdict and evidence
 
 ## The one rule
 
-Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:282`).
+Only a fact-checker's **rating** can move the verdict (`apps/api/evidence/stance.py:339`).
 News, unrated fact-check feeds and FactDrill matches are shown as "related". A reused (stale)
 image, an image file labelled as made with AI, and the optional multimodal LLM are the only other
 things that can give a confident verdict; otherwise the result is "uncertain" (`apps/api/fusion/early.py:121`), and its score
@@ -81,10 +81,18 @@ often about another story.
 
 If the post's sentences about the checked claim and the checked claim itself differ in a denial
 (one contains a denial word and the other none; "not" and "never" count the same), a rating is
-not applied (`apps/api/evidence/stance.py:230`). A "not" in an unrelated sentence does not count.
+not applied (`apps/api/evidence/stance.py:287`). A "not" in an unrelated sentence does not count.
 
-> ⚠️ That check misses Tamil suffix negation and the spelling "नही". A rating
-> for a similar but different claim can still set the verdict: "Chandrayaan-3 landed on the Moon's
+> ⚠️ A denial is a list of words plus word endings (Bengali করেননি, Tamil செய்யவில்லை, Marathi नाहीत). Check any new
+> ending against real text first: many Bengali nouns end in "নি" (কোম্পানি), Marathi "नये" (must not) is Hindi for
+> "new", and names such as খামেনি had to be excluded. Some are still missed: "नये", Bengali first-person verbs and most Tamil negative
+> verbs other than those ending in "இல்லை".
+
+> ⚠️ Grammar words, and words such as "viral video", are not content words in any of the five languages
+> (`_STANCE_STOPWORDS`). Without that, "किया गया" or "shared on social media" made two different claims match. Hindi and
+> Marathi share one list, so a word that carries meaning in either must stay out: Marathi केला ("did") is Hindi for banana.
+
+> ⚠️ A rating for a similar but different claim can still set the verdict: "Chandrayaan-3 landed on the Moon's
 > south pole" (true) scores 20 from ratings of fake landing videos (`docs/report/ERROR_ANALYSIS.md`,
 > EA-21).
 

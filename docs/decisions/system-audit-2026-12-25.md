@@ -9,14 +9,14 @@ sources:
   - code: ml
   - code: retrieval
   - code: scraper
-verified_at: 10e719b
+verified_at: dcfe23d
 ---
 
 # Whole-system audit of 2026-12-25
 
 Seven reviewers read every module; a second reviewer tried to disprove each finding, mostly by running it. They
-confirmed all 127, which are 110 different problems, and lowered the severity of many. **22 are fixed**, and
-88 are open. Line numbers are those after the fixes.
+confirmed all 127, which are 110 different problems, and lowered the severity of many. **25 are fixed**, and
+85 are open. Line numbers are those after the fixes.
 
 The open ones that change what a user sees are explained in [[known-defects]].
 
@@ -29,12 +29,9 @@ The open ones that change what a user sees are explained in [[known-defects]].
 | medium | bug | `apps/api/evidence/claim_extract.py:36` | 'Share this with 25 friends before it is deleted' is chosen as the claim instead of the claim itself |
 | medium | bug | `apps/api/evidence/live_lookup.py:442` | Google's fact-check file replaces the same fact-check found by the post's own words, so the rating stops counting when Gemini gives no answer |
 | medium | bug | `apps/api/evidence/retrieve.py:64` | Google's file always adds its 4 nearest fact-checks, however unrelated, and they fill 4 of the 5 evidence places |
-| medium | bug | `apps/api/evidence/stance.py:65` | A true denial in Bengali or Marathi is called false: common negations are not recognised |
-| medium | bug | `apps/api/evidence/stance.py:191` | Hindi grammar words count as content words, so ratings of unrelated claims 'match' the post and end the search |
 | medium | integration | `apps/api/fusion/early.py:142` | When the fact-check search is down, the Result tab says no sources were found on the claim |
 | medium | inconsistency | `apps/api/fusion/early.py:169` | With no sources found, the result still says the AI cross-checked the claim against retrieved sources |
 | medium | inconsistency | `apps/api/llm/mm_verifier.py:127` | AI explanations and reason details appear in English, whatever language the user chose |
-| medium | bug | `apps/api/llm/mm_verifier.py:387` | A post with no image can be scored 'Likely misleading' because of an AI-generated image |
 | medium | performance | `apps/api/routers/verify.py:144` | Waiting times add up to well over a minute, and the popup has no time limit |
 | medium | bug | `apps/extension/src/components/EvidenceItem.tsx:43` | Opening a source link closes the popup and loses the result, the pasted text and the image |
 | medium | bug | `apps/extension/src/content/extractors.ts:33` | On timelines, or when the opened tweet is not in the page yet, another post is checked without notice |
@@ -53,7 +50,7 @@ The open ones that change what a user sees are explained in [[known-defects]].
 | low | inconsistency | `apps/api/core/lang.py:72` | Posts in other scripts are reported as English and treated as English |
 | low | performance | `apps/api/evidence/reverse_image.py:162` | The external reverse-image search looks up its host name on the event loop |
 | low | bug | `apps/api/evidence/reverse_image.py:180` | A failed reverse-image search is treated as 'no earlier photo' and stored for 24 hours |
-| low | bug | `apps/api/evidence/stance.py:284` | Rating texts are misread: 'Fact Crescendo Rating: True' never supports, while 'Not false' and 'True, not fake' refute |
+| low | bug | `apps/api/evidence/stance.py:341` | Rating texts are misread: 'Fact Crescendo Rating: True' never supports, while 'Not false' and 'True, not fake' refute |
 | low | inconsistency | `apps/api/explain/reasons.py:27` | A camera date alone is reported as 'the image appeared online earlier' |
 | low | integration | `apps/api/explain/reasons.py:247` | The reason that explains an 'Uncertain' result can be the one that is cut off |
 | low | inconsistency | `apps/api/fusion/early.py:135` | When fact-checkers disagree, the only reason shown says the claim is not supported |
@@ -118,6 +115,9 @@ The open ones that change what a user sees are explained in [[known-defects]].
 | Severity | Kind | Where | Problem |
 |---|---|---|---|
 | high | security | `apps/api/routers/verify.py` | A 1 KB image link can exhaust the server's memory (layered gzip bomb) |
+| medium | bug | `apps/api/evidence/stance.py` | A true denial in Bengali or Marathi is called false: common negations are not recognised |
+| medium | bug | `apps/api/evidence/stance.py` | Hindi grammar words count as content words, so ratings of unrelated claims 'match' the post and end the search |
+| medium | bug | `apps/api/llm/mm_verifier.py` | A post with no image can be scored 'Likely misleading' because of an AI-generated image |
 | medium | security | `apps/api/llm/mm_verifier.py` | The prompt used when no evidence was found has no protection against instructions in the post |
 | medium | bug | `apps/api/llm/mm_verifier.py` | Gemini sees only the first 2000 characters, so a correct fact-check of a later claim is set aside |
 | medium | bug | `apps/api/routers/verify.py` | One failed search in the post's own language cancels the whole English search |
