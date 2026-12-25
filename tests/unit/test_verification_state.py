@@ -82,8 +82,8 @@ async def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[
 
 def _says_same_claim(evidence: list[EvidenceCandidate], same: bool | None) -> MMVerifierOutput:
     """`same`: the fact-check proves the post false, says nothing about it, or was not judged."""
-    post_is = "false" if same else "unknown"
-    checks = [{"doc_id": ev.doc_id, "post_is": post_is} for ev in evidence if same is not None]
+    effect = "refutes" if same else "neither"
+    checks = [{"doc_id": ev.doc_id, "effect": effect} for ev in evidence if same is not None]
     answer = {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}
     return MMVerifierOutput.model_validate(answer | {"fact_checks": checks})
 
@@ -340,7 +340,7 @@ async def test_english_is_searched_even_when_the_post_language_found_a_rating(
 
     async def judged(_: str, evidence: list[EvidenceCandidate], **__: object) -> MMVerifierOutput:
         checks = [
-            {"doc_id": ev.doc_id, "post_is": "false" if ev.url.endswith("/x") else "unknown"}
+            {"doc_id": ev.doc_id, "effect": "refutes" if ev.url.endswith("/x") else "neither"}
             for ev in evidence
         ]
         answer = {"claim": "c", "supported": "insufficient", "confidence": 0.0, "rationale": "r"}

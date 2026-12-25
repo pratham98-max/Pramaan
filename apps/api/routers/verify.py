@@ -21,7 +21,12 @@ from PIL import Image
 
 from apps.api.branches.base import BranchResult
 from apps.api.core.config import Settings, get_settings
-from apps.api.core.lang import SupportedLang, detect_language, normalize_text
+from apps.api.core.lang import (
+    SupportedLang,
+    detect_language,
+    is_romanised_indic,
+    normalize_text,
+)
 from apps.api.core.logging import log_verification_event
 from apps.api.core.rate_limit import enforce_rate_limit
 from apps.api.core.security import hash_text, public_address
@@ -132,6 +137,7 @@ async def _search_fact_checks(
 
     Most fact-checks are in English, so a post in another language is also searched in English
     (ADR-0013), even when its own language found a rating: that one may be about another claim.
+    So is Hindi or Marathi typed in English letters, which matches no fact-check as it is.
     """
     transport = getattr(request.app.state, "factcheck_transport", None)
 
@@ -141,11 +147,19 @@ async def _search_fact_checks(
         except SearchIncompleteError as exc:  # keep what was found, but never store the result
             return exc.found, False
 
-    found, complete = await search(query, lang)
-    if lang == "en":
-        return found, complete
+    if lang == "en" and not is_romanised_indic(query):
+        return await search(query, lang)
+    # Both at once: one after the other they took up to 28 s.
+    own, translated = await asyncio.gather(
+        search(query, lang), translation(), return_exceptions=True
+    )
+    if isinstance(own, BaseException):
+        raise own
+    found, complete = own
     try:
-        english = await translation()
+        if isinstance(translated, BaseException):
+            raise translated
+        english = translated
         more, english_complete = await search(english, "en")
     except Exception as exc:
         logger.warning("English fact-check search failed: %s", type(exc).__name__)
@@ -183,10 +197,20 @@ async def _gather_evidence(
         if retriever is not None
         else asyncio.sleep(0, result=[])
     )
-    fc_task = _search_fact_checks(
-        request, query, lang, translation or _translate_once(request, query)
-    )
-    feed_task = asyncio.to_thread(feed.retrieve, query, 4) if feed else asyncio.sleep(0, result=[])
+    translate = translation or _translate_once(request, query)
+    fc_task = _search_fact_checks(request, query, lang, translate)
+
+    async def search_feed() -> list[EvidenceCandidate]:
+        if not feed:
+            return []
+        if lang != "en" or not is_romanised_indic(query):
+            return list(await asyncio.to_thread(feed.retrieve, query, 4))
+        # The file is searched by meaning, which does not work for Hindi typed in English letters.
+        english = await translate()
+        found = await asyncio.to_thread(feed.retrieve, english, 4)
+        return [replace(c, english_claim=english) for c in found]
+
+    feed_task = search_feed()
     news_task = lookup_allowlisted_news(query, lang=lang, transport=news_transport)
     rss_task = (
         lookup_allowlisted_rss(query, transport=rss_transport)
@@ -318,16 +342,21 @@ async def _gather_evidence(
     return items, retained, complete
 
 
-def _rating_counts(item: EvidenceItem, cand: EvidenceCandidate, proves: dict[str, str]) -> bool:
+def _rating_counts(
+    item: EvidenceItem, cand: EvidenceCandidate, proves: dict[str, str], unsure: bool = False
+) -> bool:
     """Whether a rating says something about the post itself, not only about its topic.
 
     The AI can only set a rating aside, never add one (ADR-0012). Without its answer a rating
     counts only if it was found by the post's own words: a translation may say something else, and
-    a match by meaning may only share the topic.
+    a match by meaning may only share the topic. When the AI found too little evidence (`unsure`),
+    no rating confirms the post, even one its answer leaves out.
     """
-    needed = {"contradicts": "false", "supports": "true"}.get(item.stance)
+    needed = {"contradicts": "refutes", "supports": "confirms"}.get(item.stance)
     if needed is None:
         return True
+    if unsure and item.stance == "supports":
+        return False
     answer = proves.get(cand.doc_id)
     if answer is None:
         return not (cand.english_claim or cand.by_meaning)
@@ -648,6 +677,7 @@ async def verify_post(
         image_bytes=image_res.features.get("clean_bytes") if image_bytes else None,
         image_mime_type="image/png",
         transport=getattr(request.app.state, "gemini_transport", None),
+        lang=reason_lang,
     )
 
     mm_failed = mm_output is None and mm_llm_enabled()
@@ -660,14 +690,15 @@ async def verify_post(
         ):
             mm_complete = False  # a rating counts, but Gemini did not say it is about this claim
     proves = mm_output.proves if mm_output is not None else {}
+    unsure = mm_output is not None and mm_output.supported == "insufficient"
     evidence_items = [
         (
             item
-            if _rating_counts(item, cand, proves)
+            if _rating_counts(item, cand, proves, unsure)
             else item.model_copy(update={"stance": "related"})
         )
         for item, cand in zip(evidence_items, mm_candidates, strict=True)
-        if _rating_counts(item, cand, proves) or not cand.link_blocked
+        if _rating_counts(item, cand, proves, unsure) or not cand.link_blocked
     ]
 
     combined = combine_branch_results(
@@ -679,6 +710,8 @@ async def verify_post(
         stale_result=stale_res,
         mm_output=mm_output,
         mm_failed=mm_failed,
+        evidence_complete=evidence_complete,
+        lang=reason_lang,
     )
 
     judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)

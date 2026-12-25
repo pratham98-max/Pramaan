@@ -10,7 +10,13 @@ from PIL import Image
 
 from apps.api.branches.base import BranchResult
 from apps.api.explain.gradcam import GradCamResult, generate_gradcam_overlay
-from ml.image.ela import ai_label, compute_dhash, compute_ela_features, extract_exif_metadata
+from ml.image.ela import (
+    ai_label,
+    compute_dhash,
+    compute_ela_features,
+    extract_exif_metadata,
+    upright_rgb,
+)
 from ml.image.trufor import MODEL_DIR, load_trufor
 
 _EDITOR_TOOLS = ("photoshop", "gimp", "snapseed", "lightroom", "canva")
@@ -22,7 +28,7 @@ EDIT_FLAG_THRESHOLD = 0.90
 def strip_exif_bytes(image_bytes: bytes) -> bytes:
     """Re-encode image without EXIF metadata after forensics extraction."""
     with Image.open(BytesIO(image_bytes)) as img:
-        rgb = img.convert("RGB")
+        rgb = upright_rgb(img)
         buf = BytesIO()
         rgb.save(buf, format="PNG")
         return buf.getvalue()
@@ -57,12 +63,13 @@ class ImageBranch:
         edited_prob, edit_map = None, None
         if self._trufor is not None:
             with Image.open(BytesIO(img_bytes)) as img:
-                edited_prob, edit_map = self._trufor.predict(img) or (None, None)
+                edited_prob, edit_map = self._trufor.predict(upright_rgb(img)) or (None, None)
 
         has_editor = bool(
             exif.software and any(tool in exif.software.lower() for tool in _EDITOR_TOOLS)
         )
-        high_ela = ela["ela_p95"] >= 35.0
+        # Coloured letters on a drawn poster give a high ELA too, so TruFor's answer replaces it.
+        high_ela = edited_prob is None and ela["ela_p95"] >= 35.0
         looks_edited = edited_prob is not None and edited_prob >= EDIT_FLAG_THRESHOLD
         manipulation_flag = has_editor or high_ela or looks_edited
 

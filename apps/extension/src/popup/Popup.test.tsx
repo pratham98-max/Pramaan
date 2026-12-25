@@ -57,7 +57,7 @@ describe("Popup Phase 8 full UI", () => {
     fireEvent.click(screen.getByText("Demo: Uncertain"));
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
     expect(
-      screen.getByText("We couldn't find reliable sources on this yet. Treat with caution.")
+      screen.getByText("We cannot give a clear verdict on this yet. Treat with caution.")
     ).toBeInTheDocument();
 
     const select = screen.getByLabelText("Interface language");
@@ -91,7 +91,7 @@ describe("Popup Phase 8 full UI", () => {
     expect(screen.getByText("Show heatmap")).toBeInTheDocument();
   });
 
-  it("auto-injects content script, fetches article + image_url, and verifies on popup open", async () => {
+  it("shows the page's post on opening, and sends nothing until Verify is pressed", async () => {
     let injected = false;
     const executeScript = vi.fn(async () => {
       injected = true;
@@ -137,14 +137,19 @@ describe("Popup Phase 8 full UI", () => {
 
     render(<Popup />);
 
+    const verifyCall = () => fetchSpy.mock.calls.find(([u]) => String(u).includes("/v1/verify"));
     await waitFor(() => {
       expect(executeScript).toHaveBeenCalledTimes(1);
-      expect(screen.getByText("Likely misleading")).toBeInTheDocument();
+      expect(screen.getByLabelText("Post caption or claim")).toHaveValue(
+        "Breaking flood alert reported near Pune highway bridge today."
+      );
     });
+    await act(async () => undefined);
+    expect(verifyCall()).toBeUndefined();
 
-    const verifyCall = fetchSpy.mock.calls.find(([u]) => String(u).includes("/v1/verify"));
-    expect(verifyCall).toBeDefined();
-    const body = verifyCall?.[1]?.body;
+    fireEvent.click(screen.getByText("Verify post"));
+    expect(await screen.findByText("Likely misleading")).toBeInTheDocument();
+    const body = verifyCall()?.[1]?.body;
     expect(body).toBeInstanceOf(FormData);
     expect((body as FormData).get("image_url")).toBe("https://news.example/hero.jpg");
   });
@@ -167,6 +172,127 @@ describe("Popup Phase 8 full UI", () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     const body = fetchSpy.mock.calls[0]?.[1]?.body as FormData;
     expect(JSON.parse(String(body.get("meta"))).claimed_date).toBe("2026-12-15");
+  });
+
+  it("gives up on a check that takes a minute, and says why", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(globalThis, "fetch").mockImplementation(
+        (_url, init) =>
+          new Promise((_ok, fail) =>
+            init?.signal?.addEventListener("abort", () =>
+              fail(new DOMException("aborted", "AbortError"))
+            )
+          )
+      );
+      render(<Popup />);
+      fireEvent.change(screen.getByLabelText("Post caption or claim"), {
+        target: { value: "Flood in Pune today" },
+      });
+      fireEvent.click(screen.getByText("Verify post"));
+      await act(() => vi.advanceTimersByTimeAsync(59_000));
+      expect(screen.queryByText("The check took too long")).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByText("The check took too long")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("moves the focus with the arrow keys, so every tab can be reached", () => {
+    render(<Popup />);
+    fireEvent.click(screen.getByText("Demo: Uncertain"));
+    screen.getByRole("tab", { name: "Result" }).focus();
+    for (const name of ["Why", "Sources", "Result"]) {
+      fireEvent.keyDown(document.activeElement as Element, { key: "ArrowRight" });
+      expect(screen.getByRole("tab", { name })).toHaveFocus();
+      expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+    }
+  });
+
+  it("remembers the language", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    });
+    try {
+      const first = render(<Popup />);
+      fireEvent.change(screen.getByLabelText("Interface language"), { target: { value: "mr" } });
+      first.unmount();
+      render(<Popup />);
+      expect(screen.getByRole("combobox")).toHaveValue("mr");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  describe("after Chrome closed the popup", () => {
+    let url = "https://news.example/a";
+    let kept: Record<string, unknown> = {};
+
+    beforeEach(() => {
+      url = "https://news.example/a";
+      kept = {};
+      const chromeMock = {
+        runtime: {},
+        tabs: {
+          query: (_q: unknown, cb: (tabs: unknown[]) => void) => cb([{ id: 7, url }]),
+          sendMessage: (_id: number, _msg: unknown, cb: (post: unknown) => void) =>
+            cb({ text: `Post on ${url}`, imageUrls: [], meta: { source_url: url } }),
+        },
+        storage: {
+          session: {
+            get: async (key: string) => ({ [key]: kept[key] }),
+            set: async (items: object) => void Object.assign(kept, structuredClone(items)),
+            remove: async (key: string) => void delete kept[key],
+            clear: async () => void (kept = {}),
+          },
+        },
+      };
+      Object.defineProperty(globalThis, "chrome", { value: chromeMock, configurable: true });
+      vi.spyOn(globalThis, "fetch").mockImplementation(
+        async () => new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE))
+      );
+    });
+
+    const input = () => screen.getByLabelText("Post caption or claim");
+    const open = async () => {
+      const popup = render(<Popup />);
+      await waitFor(() => expect(input()).not.toHaveValue(""));
+      await act(async () => undefined);
+      return popup;
+    };
+    const verify = async () => {
+      fireEvent.click(screen.getByText("Verify post"));
+      await screen.findByRole("meter");
+      await act(async () => undefined);
+    };
+
+    it("shows the finished check again on the same page only", async () => {
+      const first = await open();
+      await verify();
+      first.unmount();
+
+      const again = await open();
+      expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "24");
+      expect(input()).toHaveValue("Post on https://news.example/a");
+      again.unmount();
+
+      url = "https://news.example/b";
+      await open();
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+      expect(input()).toHaveValue("Post on https://news.example/b");
+    });
+
+    it("does not bring back a check whose post was changed", async () => {
+      const first = await open();
+      await verify();
+      fireEvent.change(input(), { target: { value: "Something else" } });
+      first.unmount();
+      await open();
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    });
   });
 
   describe("while a check is running", () => {
@@ -232,7 +358,7 @@ describe("Popup Phase 8 full UI", () => {
     let answer: () => Promise<Response>;
 
     beforeEach(async () => {
-      page = { ...PAGE, text: "Short page text" }; // under 20 characters: no check on open
+      page = { ...PAGE, text: "Short page text" };
       sent = [];
       answer = async () => new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE));
       const chromeMock = {

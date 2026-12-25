@@ -61,6 +61,33 @@ describe("content script DOM extractors", () => {
     expect(extracted.imageUrls).toEqual(["https://scontent.fbcdn.net/photo.jpg"]);
   });
 
+  it("reads a quoting tweet, not the tweet it quotes", () => {
+    const doc = new DOMParser().parseFromString(
+      `<article>
+        <div role="link"><time datetime="2019-01-01"></time>
+          <div data-testid="tweetText">Old quoted tweet</div>
+          <div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/old.jpg" /></div></div>
+        <div data-testid="tweetText">My own words</div>
+        <a href="/me/status/5"><time datetime="2026-12-20"></time></a>
+      </article>`,
+      "text/html"
+    );
+    const post = extractFromDocument(doc, "https://x.com/me/status/5");
+    expect(post.text).toBe("My own words");
+    expect(post.imageUrls).toEqual([]);
+    expect(post.meta.claimed_date).toBe("2026-12-20");
+  });
+
+  it("reads a Facebook post without its message box: not the author, not a comment", () => {
+    const doc = new DOMParser().parseFromString(
+      `<div role="article"><span dir="auto">Asha</span><div dir="auto">Flood in Pune today</div>
+        <div role="article"><div dir="auto">A long comment by somebody else entirely</div></div>
+      </div>`,
+      "text/html"
+    );
+    expect(extractFromDocument(doc, "https://www.facebook.com/post/1").text).toBe("Flood in Pune today");
+  });
+
   it("extracts generic OpenGraph article metadata", () => {
     const doc = new DOMParser().parseFromString(
       `<html><head>

@@ -135,7 +135,7 @@ async def test_groq_answers_when_gemini_does_not(
             bad = {"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}
             return httpx.Response({"busy": 503, "refused": 403}.get(gemini, 200), json=bad)
         asked.append(request)
-        check = {"doc_id": "live-1", "post_is": "unknown"}  # a post can talk Groq into this
+        check = {"doc_id": "live-1", "effect": "neither"}  # a post can talk Groq into this
         faked = {**ANSWER, "answered_by": "someone else", "fact_checks": [check]}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(faked)}}]})
 
@@ -154,7 +154,7 @@ async def test_groq_answers_when_gemini_does_not(
     url = json.loads(asked[0].content)["messages"][0]["content"][1]["image_url"]["url"]
     with Image.open(BytesIO(base64.b64decode(url.split(",")[1]))) as sent:
         assert sent.size == (1024, 512)
-    assert "(Checked by qwen/qwen3.8-27b)" in _fuse([], out).reason_details["MM_LLM_VERIFIED"]
+    assert "(Checked by qwen/qwen3.8-27b)" in _fuse([], out).reason_details["MM_LLM_NO_SOURCES"]
 
 
 @pytest.mark.asyncio
@@ -325,7 +325,7 @@ def test_the_ai_cannot_overrule_a_fact_checker() -> None:
 def test_an_old_photo_does_not_make_confirmed_news_false() -> None:
     confirmed = _fuse(["supports"], stale=True)
     assert confirmed.band == "uncertain" and confirmed.score <= 50
-    assert {"STALE_IMAGE", "SUPPORTING_SOURCES"} <= set(confirmed.reason_flags)
+    assert {"OLD_CAMERA_DATE", "SUPPORTING_SOURCES"} <= set(confirmed.reason_flags)
     assert _fuse([], stale=True).score <= 28
     assert _fuse(["supports", "contradicts"], stale=True).score <= 28
 
@@ -348,11 +348,11 @@ def test_the_ai_is_asked_about_each_rated_fact_check() -> None:
     assert '"fact_checks"' not in build_grounded_prompt("The rover landed", [news])
 
     checks = [
-        {"doc_id": "live-1", "checked": "a video", "post_is": "not sure"},
-        {"doc_id": "made-up", "checked": "x", "post_is": "false"},
+        {"doc_id": "live-1", "checked": "a video", "effect": "not sure"},
+        {"doc_id": "made-up", "checked": "x", "effect": "refutes"},
     ]
     reply = ANSWER | {"fact_checks": checks}
-    assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).proves == {"live-1": "unknown"}
+    assert sanitize_mm_verifier_output(reply, {"live-1", "live-2"}).proves == {"live-1": "neither"}
     assert sanitize_mm_verifier_output(dict(ANSWER), {"live-1"}).proves == {}
 
 

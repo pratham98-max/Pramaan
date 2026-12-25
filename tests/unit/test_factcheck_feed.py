@@ -40,11 +40,11 @@ def _found(**how: bool) -> EvidenceCandidate:
 @pytest.mark.parametrize(
     ("stance", "answer", "by_words", "by_meaning"),
     [
-        ("contradicts", "false", True, True),
-        ("contradicts", "unknown", False, False),
-        ("contradicts", "true", False, False),  # a rumour that has come true
-        ("supports", "true", True, True),
-        ("supports", "unknown", False, False),
+        ("contradicts", "refutes", True, True),
+        ("contradicts", "neither", False, False),
+        ("contradicts", "confirms", False, False),  # a rumour that has come true
+        ("supports", "confirms", True, True),
+        ("supports", "neither", False, False),
         ("contradicts", None, True, False),  # the AI is off: only the post's own words count
         ("related", None, True, True),
     ],

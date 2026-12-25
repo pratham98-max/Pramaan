@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageFilter
 
-from ml.image.ela import compute_ela_map
+from ml.image.ela import compute_ela_map, upright_rgb
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,7 @@ def generate_gradcam_overlay(
     not flag (often a face), so nothing is marked on those.
     """
     with Image.open(BytesIO(image_bytes)) as img:
-        base_rgb = img.convert("RGB")
+        base_rgb = upright_rgb(img)
     base_rgb.thumbnail((1024, 1024))  # shown in a small popup; full size made a 17.8 MB reply
 
     heat = edit_map if edit_map is not None else _compute_ela_saliency(image_bytes)

@@ -8,6 +8,11 @@ from pathlib import Path
 from retrieval.build_index import VectorIndex
 from retrieval.embed import TextEmbedder
 
+# Google's file always has a nearest fact-check. On 37 posts in five languages (2026-12-25) the best
+# match of a real rumour scored 0.870 or more, and everyday posts matched unrelated ones at 0.80 to
+# 0.87: this drops most of those, not all. Only for multilingual-e5-base, which built the file.
+FEED_MIN_SIMILARITY = 0.85
+
 
 @dataclass(frozen=True)
 class EvidenceCandidate:
@@ -64,6 +69,8 @@ class LocalCorpusRetriever:
         hits = self._index.search(q_emb, top_k=top_k)
         candidates: list[EvidenceCandidate] = []
         for doc, sim in hits:
+            if self._by_meaning and sim < FEED_MIN_SIMILARITY:
+                continue
             candidates.append(
                 EvidenceCandidate(
                     doc_id=doc.doc_id,

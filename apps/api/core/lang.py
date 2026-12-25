@@ -33,6 +33,23 @@ _MARATHI_ENDINGS = (
 )  # fmt: skip
 
 
+# Everyday Hindi and Marathi words in English letters. Not here: words that are also English
+# ("the", "to", "me", "hum", "are").
+_ROMANISED_WORDS = frozenset(
+    "hai hain nahi nahin nhi kya kyu kyun aur ka ki ke ko se mein raha rahi rahe gaya gayi hua hui "
+    "hota hoti karo karne karna kiya diya liye wala wale jata jati jaata jaati sakta sakti yeh woh "
+    "aaj sabhi logon ahe aahe ahet aahet nahit ani aani madhe zala zali zale kela keli hota "
+    "karnyat mhanun sathi hoto hote paani pani".split()
+)
+
+
+def is_romanised_indic(text: str) -> bool:
+    """Whether a post in English letters is really Hindi or Marathi ("garam paani peene se")."""
+    words = re.findall(r"[a-z]+", text.lower())
+    common = {w for w in words if w in _ROMANISED_WORDS}
+    return len(common) >= 2 and sum(w in common for w in words) >= 0.15 * len(words)
+
+
 def is_marathi(text: str) -> bool:
     """Return True when Devanagari text has more Marathi than Hindi grammar words."""
     words = WORD_RE.findall(text)

@@ -8,7 +8,7 @@ from io import BytesIO
 
 import numpy as np
 from numpy.typing import NDArray
-from PIL import ExifTags, Image, ImageChops
+from PIL import ExifTags, Image, ImageChops, ImageOps
 
 _TAG_NAMES: dict[int, str] = {tag_id: name for tag_id, name in ExifTags.TAGS.items()}
 
@@ -64,6 +64,22 @@ def extract_exif_metadata(image_bytes: bytes) -> ExifMetadata:
     return ExifMetadata(date_taken=iso_date, software=software, has_gps=has_gps, raw_tags=parsed)
 
 
+def upright_rgb(img: Image.Image) -> Image.Image:
+    """The picture as people see it: phones store a rotation tag, and logos have see-through parts.
+
+    Without this a portrait photo is checked lying on its side, and black text on a transparent
+    background becomes a black picture.
+    """
+    try:
+        ImageOps.exif_transpose(img, in_place=True)
+    except Exception:  # a broken EXIF block is like none, as in extract_exif_metadata
+        pass
+    if img.has_transparency_data:
+        rgba = img.convert("RGBA")
+        img = Image.alpha_composite(Image.new("RGBA", rgba.size, "white"), rgba)
+    return img.convert("RGB")
+
+
 def ai_label(image_bytes: bytes) -> str | None:
     """What the file itself says: "ai_generated", "manipulated" (edited with AI), or None.
 
@@ -85,7 +101,7 @@ def ai_label(image_bytes: bytes) -> str | None:
 def compute_ela_map(image_bytes: bytes, quality: int = 90) -> NDArray[np.float32]:
     """Compute Error Level Analysis absolute pixel residual map scaled to [0, 255]."""
     with Image.open(BytesIO(image_bytes)) as img:
-        rgb = img.convert("RGB")
+        rgb = upright_rgb(img)
         buf = BytesIO()
         rgb.save(buf, format="JPEG", quality=quality)
         buf.seek(0)
@@ -110,7 +126,11 @@ def compute_ela_features(image_bytes: bytes, quality: int = 90) -> dict[str, flo
 def compute_dhash(image_bytes: bytes, hash_size: int = 8) -> str:
     """Compute a 64-bit difference hash (dHash) hex string from image bytes."""
     with Image.open(BytesIO(image_bytes)) as img:
-        gray = img.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
+        gray = (
+            upright_rgb(img)
+            .convert("L")
+            .resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
+        )
         pixels = list(gray.getdata())
     bits = 0
     for row in range(hash_size):

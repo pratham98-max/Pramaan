@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from apps.api.branches.base import BranchResult
+from apps.api.core.lang import SupportedLang
 from apps.api.evidence.reverse_image import StaleImageResult
+from apps.api.explain.reasons import reason_detail
 from apps.api.fusion.calibrate import score_to_band
 from apps.api.llm.mm_verifier import MMVerifierOutput, detect_classifier_disagreement
 from apps.api.schemas.verify import EvidenceItem, VerdictBand
@@ -34,8 +36,14 @@ def combine_branch_results(
     stale_result: StaleImageResult,
     mm_output: MMVerifierOutput | None = None,
     mm_failed: bool = False,
+    evidence_complete: bool = True,
+    lang: SupportedLang = "en",
 ) -> CombinedVerdict:
-    """Combine parallel branch outputs and validated evidence into a rule-based verdict."""
+    """Combine parallel branch outputs and validated evidence into a rule-based verdict.
+
+    `lang` is the reader's language, for the details; `evidence_complete` is False when a search
+    for ratings failed.
+    """
     supports_cnt = sum(1 for ev in evidence if ev.stance == "supports")
     contradicts_cnt = sum(1 for ev in evidence if ev.stance == "contradicts")
     related_cnt = sum(1 for ev in evidence if ev.stance == "related")
@@ -126,30 +134,42 @@ def combine_branch_results(
     details: dict[str, str] = {}
 
     if stale_result.stale_image_flag:
-        flags.append("STALE_IMAGE")
+        # Without a match online the date comes from the camera, which proves less.
+        found_online = stale_result.earliest_match is not None
+        code = "STALE_IMAGE" if found_online else "OLD_CAMERA_DATE"
+        flags.append(code)
         if stale_result.earliest_seen_date and stale_result.days_older is not None:
-            details["STALE_IMAGE"] = (
-                f"Earliest appearance dated {stale_result.earliest_seen_date} "
-                f"({stale_result.days_older} days before claimed date)."
+            details[code] = reason_detail(
+                "earliest" if found_online else "camera_date",
+                lang,
+                date=stale_result.earliest_seen_date,
+                days=stale_result.days_older,
             )
-    if contradicts_cnt > 0:
+    if disputed:
+        flags.append("SOURCES_DISAGREE")
+    elif contradicts_cnt > 0:
         flags.append("CONTRADICTING_SOURCES")
     elif supports_cnt > 0:
         flags.append("REAL_NEWS_FAKE_IMAGE" if mm_ai_or_morph else "SUPPORTING_SOURCES")
     elif unjudged:
         if allowlisted_source and not stale_result.stale_image_flag and not mm_ai_or_morph:
             flags.append("ALLOWLISTED_PUBLISHER")
-        flags.append("RELATED_FACTCHECKS" if related_cnt > 0 else "NO_SUPPORTING_SOURCES")
+        if related_cnt > 0:
+            flags.append("RELATED_FACTCHECKS")
+        if not evidence_complete:
+            flags.append("SEARCH_UNAVAILABLE")
+        elif related_cnt == 0:
+            flags.append("NO_SUPPORTING_SOURCES")
 
     if mm_failed:
         flags.append("AI_CHECK_UNAVAILABLE")
         if image_res.status == "ok":
-            details["AI_CHECK_UNAVAILABLE"] = "The image was not checked for AI generation."
+            details["AI_CHECK_UNAVAILABLE"] = reason_detail("image_not_checked", lang)
     if mm_ai_or_morph:
         code = "AI_IMAGE" if assessment == "ai_generated" else "IMAGE_MANIPULATION"
         flags.append(code)
         if ai_label:
-            details[code] = "The image file carries a label saying it was made or edited with AI."
+            details[code] = reason_detail("ai_label", lang)
         elif mm_output is not None and mm_output.image_finding:
             details[code] = mm_output.image_finding
     elif image_res.status == "ok" and image_res.features.get("manipulation_flag"):
@@ -166,14 +186,18 @@ def combine_branch_results(
 
     prelim_score, _ = score_to_band(p_credible, insufficient_evidence=insufficient)
     if mm_output is not None:
-        if mm_output.rationale.strip():
-            flags.append("MM_LLM_VERIFIED")
-            by = f" (Checked by {mm_output.answered_by})" if mm_output.answered_by else ""
-            details["MM_LLM_VERIFIED"] = mm_output.rationale[: 500 - len(by)] + by
+        # First, because it explains the verdict and only five reasons are shown.
         if detect_classifier_disagreement(prelim_score, mm_output):
             flags.append("MM_LLM_DISAGREEMENT")
-            # Fact-checkers decide: the AI disagreeing with them is said, not obeyed.
-            insufficient = insufficient or not (refuted or news_supported)
+            # Fact-checkers decide, and so does an old photo, which the AI is never told about:
+            # the AI disagreeing with them is said, not obeyed.
+            decided = refuted or news_supported or stale_result.stale_image_flag
+            insufficient = insufficient or not decided
+        if mm_output.rationale.strip():
+            code = "MM_LLM_VERIFIED" if evidence else "MM_LLM_NO_SOURCES"
+            flags.append(code)
+            by = f" (Checked by {mm_output.answered_by})" if mm_output.answered_by else ""
+            details[code] = mm_output.rationale[: 500 - len(by)] + by
 
     final_score, final_band = score_to_band(p_credible, insufficient_evidence=insufficient)
     return CombinedVerdict(

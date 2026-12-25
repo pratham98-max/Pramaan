@@ -17,6 +17,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 from apps.api.core.config import get_settings
+from apps.api.core.lang import SupportedLang
 from apps.api.evidence.retrieve import EvidenceCandidate
 
 logger = logging.getLogger(__name__)
@@ -41,20 +42,31 @@ class NoAnswerError(RuntimeError):
 ImageAssessment = Literal["authentic", "ai_generated", "manipulated", "unclear", "none"]
 
 
+_LANGUAGE_NAMES: dict[SupportedLang, str] = {
+    "en": "English",
+    "mr": "Marathi",
+    "hi": "Hindi",
+    "ta": "Tamil",
+    "bn": "Bengali",
+}
 _TEXT_LIMITS = {"claim": 300, "rationale": 600, "image_finding": 400, "caption_finding": 400}
 
 
 class FactCheckTopic(BaseModel):
-    """What one rated fact-check checked, and what it alone proves about the post's claim."""
+    """What one rated fact-check checked, and what it alone does to the post's claim.
+
+    Not "true" and "false": next to ratings of the same names the AI often meant "this fact-check
+    is right", so true ratings were set aside (known-defects.md, 2026-12-25).
+    """
 
     doc_id: str
     checked: str = ""  # asked for first, so the model reads the fact-check before it decides
-    post_is: Literal["true", "false", "unknown"]
+    effect: Literal["refutes", "confirms", "neither"] = "neither"
 
-    @field_validator("post_is", mode="before")
+    @field_validator("effect", mode="before")
     @classmethod
-    def _unclear_is_unknown(cls, value: object) -> object:
-        return value if value in ("true", "false") else "unknown"
+    def _unclear_is_neither(cls, value: object) -> object:
+        return value if value in ("refutes", "confirms") else "neither"
 
 
 class MMVerifierOutput(BaseModel):
@@ -63,10 +75,10 @@ class MMVerifierOutput(BaseModel):
     Contains no URL fields; citations are restricted to retrieved `doc_id` references.
     """
 
-    claim: str = Field(min_length=1, max_length=_TEXT_LIMITS["claim"])
+    claim: str = Field(default="", max_length=_TEXT_LIMITS["claim"])
     supported: Literal["supported", "contradicted", "insufficient"]
     confidence: float = Field(ge=0.0, le=1.0)
-    rationale: str = Field(min_length=1, max_length=_TEXT_LIMITS["rationale"])
+    rationale: str = Field(default="", max_length=_TEXT_LIMITS["rationale"])
     cited_doc_ids: list[str] = Field(default_factory=list)
     image_assessment: ImageAssessment = "none"
     image_finding: str | None = Field(default=None, max_length=_TEXT_LIMITS["image_finding"])
@@ -77,8 +89,8 @@ class MMVerifierOutput(BaseModel):
 
     @property
     def proves(self) -> dict[str, str]:
-        """Per fact-check: whether it shows the post to be "true" or "false", or "unknown"."""
-        return {check.doc_id: check.post_is for check in self.fact_checks}
+        """Per fact-check: whether it "refutes" or "confirms" the post, or "neither"."""
+        return {check.doc_id: check.effect for check in self.fact_checks}
 
 
 def strip_urls(text: str) -> str:
@@ -91,11 +103,20 @@ def sanitize_mm_verifier_output(
     allowed_doc_ids: set[str],
 ) -> MMVerifierOutput:
     """Validate strict schema, strip any generated URLs, and enforce retrieved doc_ids only."""
-    cleaned = dict(raw_payload)
+    # An empty optional field is a missing one: it must not lose the rest of the answer.
+    cleaned = {key: value for key, value in raw_payload.items() if value is not None}
+    confidence = cleaned.get("confidence")
+    if isinstance(confidence, int | float) and 1 < confidence <= 100:  # written as a percentage
+        cleaned["confidence"] = confidence / 100
     for name, limit in _TEXT_LIMITS.items():
         if isinstance(cleaned.get(name), str):  # a long answer is still an answer: shorten it
             cleaned[name] = strip_urls(cleaned[name])[:limit]
-    cleaned["fact_checks"] = cleaned.get("fact_checks") or []
+    checks_given = cleaned.get("fact_checks")
+    cleaned["fact_checks"] = [
+        {key: value for key, value in check.items() if value is not None}
+        for check in (checks_given if isinstance(checks_given, list) else [])
+        if isinstance(check, dict) and isinstance(check.get("doc_id"), str)
+    ]
     parsed = MMVerifierOutput.model_validate(cleaned)
     valid_ids = [doc_id for doc_id in parsed.cited_doc_ids if doc_id in allowed_doc_ids]
     checks = [check for check in parsed.fact_checks if check.doc_id in allowed_doc_ids]
@@ -109,8 +130,17 @@ def build_grounded_prompt(
     evidence: list[EvidenceCandidate],
     *,
     has_image: bool = False,
+    lang: SupportedLang = "en",
 ) -> str:
-    """Build an evidence-grounded prompt containing only retrieved snippet metadata."""
+    """Build an evidence-grounded prompt containing only retrieved snippet metadata.
+
+    `lang` is the reader's language, for the sentences that are shown.
+    """
+    language_clause = (
+        ' Write "rationale" (at most two short, plain sentences that name publishers, never a '
+        'doc_id), "image_finding" and "caption_finding" in '
+        f"{_LANGUAGE_NAMES[lang]}; everything else stays in English."
+    )
     image_clause = (
         ' If an image is attached, also set "image_assessment" to one of '
         '"authentic"|"ai_generated"|"manipulated"|"unclear" (inspect only for AI-generation '
@@ -126,7 +156,7 @@ def build_grounded_prompt(
     )
     schema_hint = (
         '{"claim": str, "supported": "supported"|"contradicted"|"insufficient", '
-        '"confidence": float, "rationale": str, "cited_doc_ids": [str], '
+        '"confidence": float from 0.0 to 1.0, "rationale": str, "cited_doc_ids": [str], '
         '"image_assessment": "authentic"|"ai_generated"|"manipulated"|"unclear"|"none", '
         '"image_finding": str | null, "image_matches_caption": bool | null, '
         '"caption_finding": str | null}.'
@@ -139,18 +169,18 @@ def build_grounded_prompt(
             "retrieved. Analyze the post text and any attached image concisely for factual claims, "
             "reporting style, AI/morphing artifacts, or misinformation cues. Never invent or "
             "output any URLs. Set 'supported' to 'insufficient' (unless clearly fabricated) and "
-            f"'cited_doc_ids' to [].{image_clause} {_POST_RULE} Respond strictly as JSON "
-            f"matching keys: {schema_hint}\n\nPOST_TEXT:\n{post}"
+            f"'cited_doc_ids' to [].{image_clause}{language_clause} {_POST_RULE} "
+            f"Respond strictly as JSON matching keys: {schema_hint}\n\nPOST_TEXT:\n{post}"
         )
     rated = any(ev.verdict_hint for ev in evidence)
     topic_clause = (
-        ' Also set "fact_checks" to [{"doc_id": str, "checked": str, "post_is": '
-        '"true"|"false"|"unknown"}] with one entry for every snippet that has a "rating", also '
-        'for those that do not matter here. "checked" says in a few words what that fact-check '
-        'examined: read its title as well as its snippet. "post_is": accept the fact-check as '
-        'correct and ask what it alone proves about the main statement of POST_TEXT. "false" if'
+        ' Also set "fact_checks" to [{"doc_id": str, "checked": str, "effect": '
+        '"refutes"|"confirms"|"neither"}] with one entry for every snippet that has a "rating", '
+        'also for those that do not matter here. "checked" says in a few words what that fact-check'
+        ' examined: read its title as well as its snippet. "effect": accept the fact-check as '
+        'correct and ask what it alone does to the main statement of POST_TEXT. "refutes" if'
         " it shows that this statement is not true, also when the wording, language or details "
-        'differ a little. "true" if it shows that the statement is true. "unknown" in every '
+        'differ a little. "confirms" if it shows that the statement is true. "neither" in every '
         "other case: it examined a photo, video, quote, offer or side detail of an event (a "
         "fake video of a landing does not mean there was no landing), or another date, person "
         "or event, or it was right on its date but, as far as you know, the statement has "
@@ -171,7 +201,7 @@ def build_grounded_prompt(
     ]
     return (
         "You are a neutral fact-checking verifier. Rely ONLY on the retrieved evidence snippets "
-        f"below.{image_clause}{topic_clause} {_POST_RULE} "
+        f"below.{image_clause}{topic_clause}{language_clause} {_POST_RULE} "
         "Never invent or output any URLs. Respond strictly as JSON "
         f"matching keys: {schema_hint}\n\nPOST_TEXT:\n{post}\n\n"
         f"EVIDENCE_SNIPPETS:\n{json.dumps(snippets, ensure_ascii=False)}"
@@ -179,7 +209,9 @@ def build_grounded_prompt(
 
 
 def detect_classifier_disagreement(classifier_score: int, mm_output: MMVerifierOutput) -> bool:
-    """Return True when the MM-LLM verdict directly conflicts with classifier score."""
+    """Return True when a confident MM-LLM verdict directly conflicts with classifier score."""
+    if mm_output.confidence < 0.7:  # as for the AI's other effects on the score
+        return False
     if classifier_score >= 60 and mm_output.supported == "contradicted":
         return True
     if classifier_score < 40 and mm_output.supported == "supported":
@@ -245,6 +277,7 @@ async def _ask(
     """
     loop = asyncio.get_running_loop()
     deadline = loop.time() + seconds
+    refused = 0
     try:
         async with (
             asyncio.timeout(seconds),
@@ -263,6 +296,10 @@ async def _ask(
                         wait = max(wait, _retry_after(resp))  # some replies say 0
                         if loop.time() + wait >= deadline:
                             return None  # the limit outlasts our time, so do not keep asking
+                except httpx.ConnectError:  # no internet: do not make the user wait for nothing
+                    refused += 1
+                    if refused == 3:
+                        return None
                 except (httpx.HTTPError, TimeoutError):
                     pass  # an outer time-out arrives as CancelledError, so this cannot swallow it
                 await asyncio.sleep(wait)
@@ -351,6 +388,7 @@ async def verify_with_mm_llm(
     groq_api_key: str | None = None,
     model_name: str | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
+    lang: SupportedLang = "en",
 ) -> MMVerifierOutput | None:
     """Ask Gemini, then Groq if Gemini gives no usable answer, when USE_MM_LLM is enabled.
 
@@ -366,7 +404,7 @@ async def verify_with_mm_llm(
     llm = settings.models_config.get("llm", {})
     gemini = model_name or _gemini_model()
     groq = str(llm.get("backup_model", "qwen/qwen3.8-27b"))
-    prompt = build_grounded_prompt(post_text, evidence, has_image=bool(image_bytes))
+    prompt = build_grounded_prompt(post_text, evidence, has_image=bool(image_bytes), lang=lang)
     # Google's 503 "high demand" mostly clears on a later try: with 20 s instead of 10 s Gemini
     # answered 10 of 10 such times (59 trials, 2026-12-22). Groq answers in about 2 s.
     gemini_seconds = TOTAL_SECONDS * 2 / 3 if groq_key else TOTAL_SECONDS

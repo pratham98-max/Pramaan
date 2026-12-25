@@ -436,11 +436,17 @@ def is_rated_factcheck(cand: EvidenceCandidate) -> bool:
 
 
 def dedupe_candidates(candidates: list[EvidenceCandidate]) -> list[EvidenceCandidate]:
-    """Deduplicate by normalized URL: a rated fact-check wins, then live over corpus, then
-    similarity."""
+    """Deduplicate by normalized URL: a rated fact-check wins, then live over corpus, then one the
+    post's own words found (it counts without the AI), then similarity."""
 
-    def rank(cand: EvidenceCandidate) -> tuple[bool, bool, float]:
-        return is_rated_factcheck(cand), cand.source_type != "corpus", cand.similarity
+    def rank(cand: EvidenceCandidate) -> tuple[bool, bool, bool, bool, float]:
+        return (
+            is_rated_factcheck(cand),
+            cand.source_type != "corpus",
+            not cand.by_meaning,
+            not cand.english_claim,
+            cand.similarity,
+        )
 
     by_url: dict[str, EvidenceCandidate] = {}
     for cand in candidates:

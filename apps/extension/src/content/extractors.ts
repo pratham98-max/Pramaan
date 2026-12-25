@@ -21,8 +21,14 @@ function getMetaContent(doc: Document, selector: string): string | undefined {
   return content || undefined;
 }
 
+// textContent joins neighbouring blocks without a space ("newsRBI bans"); innerText is what one
+// sees, with its line breaks. It exists only on a page that is shown.
+function visibleText(el: Element | null | undefined): string {
+  return cleanPostText((el as HTMLElement | null | undefined)?.innerText ?? el?.textContent);
+}
+
 // A reply page lists the parent tweets first. The opened tweet is the one whose time links to it.
-function findTweet(doc: Document, url: string): ParentNode {
+function findTweet(doc: Document, url: string): { tweet: ParentNode; time: Element | null } {
   const id = /\/status\/(\d+)/.exec(url)?.[1];
   const ownLink = Array.from(doc.querySelectorAll("article a[href]")).find(
     (a) =>
@@ -30,16 +36,24 @@ function findTweet(doc: Document, url: string): ParentNode {
       a.querySelector("time") !== null &&
       /\/status\/(\d+)/.exec(a.getAttribute("href") ?? "")?.[1] === id
   );
-  return ownLink?.closest("article") ?? doc.querySelector("article") ?? doc;
+  const tweet = ownLink?.closest("article") ?? doc.querySelector("article") ?? doc;
+  return { tweet, time: (ownLink ?? tweet).querySelector("time[datetime]") };
+}
+
+// A quoted tweet is a clickable box inside the tweet that quotes it.
+function isQuoted(el: Element): boolean {
+  return el.closest('div[role="link"]') !== null;
 }
 
 export function extractXPost(doc: Document, url: string): ExtractedPost {
-  const tweet = findTweet(doc, url);
-  const tweetText = cleanPostText(tweet.querySelector('[data-testid="tweetText"]')?.textContent);
+  const { tweet, time } = findTweet(doc, url);
+  const own = Array.from(tweet.querySelectorAll('[data-testid="tweetText"]')).find((el) => !isQuoted(el));
+  const tweetText = cleanPostText(own?.textContent);
   const imgs = Array.from(tweet.querySelectorAll<HTMLImageElement>('[data-testid="tweetPhoto"] img'))
+    .filter((img) => !isQuoted(img))
     .map((img) => img.src)
     .filter((src) => src.startsWith("http"));
-  const claimedDate = tweet.querySelector("time[datetime]")?.getAttribute("datetime") ?? undefined;
+  const claimedDate = time?.getAttribute("datetime") ?? undefined;
   const author = cleanText(tweet.querySelector('[data-testid="User-Name"]')?.textContent) || undefined;
 
   return {
@@ -56,10 +70,13 @@ export function extractXPost(doc: Document, url: string): ExtractedPost {
 
 export function extractFacebookPost(doc: Document, url: string): ExtractedPost {
   const article = doc.querySelector('[role="article"]') ?? doc;
-  const msgEl =
-    article.querySelector('[data-ad-preview="message"]') ??
-    article.querySelector('[dir="auto"]');
-  const text = cleanText(msgEl?.textContent);
+  // Without the message box, the longest text of the post itself: the first one can be the author's
+  // name, and comments are articles of their own.
+  const texts = Array.from(article.querySelectorAll('[dir="auto"]'))
+    .filter((el) => (el.closest('[role="article"]') ?? doc) === article)
+    .map(visibleText)
+    .sort((a, b) => b.length - a.length);
+  const text = visibleText(article.querySelector('[data-ad-preview="message"]')) || (texts[0] ?? "");
   const imgs = Array.from(article.querySelectorAll<HTMLImageElement>("img"))
     .map((img) => img.src)
     .filter((src) => src.startsWith("http") && !src.includes("emoji"));
