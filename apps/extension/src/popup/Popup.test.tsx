@@ -18,6 +18,8 @@ const addOwnPicture = () =>
 
 describe("Popup Phase 8 full UI", () => {
   beforeEach(async () => {
+    // The popup remembers its language. Node 25 and later hide jsdom's storage, Node 20 (CI) does not.
+    globalThis.localStorage?.clear();
     await i18n.changeLanguage("en");
   });
 
