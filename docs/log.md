@@ -241,3 +241,9 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
   the lemon claim in all six. `scripts/start_demo.py` now has 12 posts; the rehearsal in real Chrome passed.
 - [[request-flow]], [[state-machines]], [[api]], [[demo]], [[storage-and-security]], [[evidence-index]] and [[known-defects]]
   updated.
+
+## [2026-12-31] change | Real examples instead of made-up results
+
+- The three "Demo: ..." links showed invented results, and so did "Preview mock result" on the error screen. The links are now
+  "Example: ..." and fill in a real post, which is checked when the user presses Verify; the button is gone.
+- [[extension]], [[demo]] and [[state-machines]] updated.

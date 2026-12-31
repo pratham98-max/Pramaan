@@ -2,7 +2,7 @@
 title: Implicit state machines
 type: architecture
 created: 2026-12-19
-updated: 2026-12-25
+updated: 2026-12-31
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/routers/admin.py
@@ -20,7 +20,7 @@ sources:
   - code: apps/api/main.py
   - code: apps/extension/src/popup/Popup.tsx
   - code: apps/extension/src/components/FeedbackSheet.tsx
-verified_at: 19df0f6
+verified_at: 6ecc566
 ---
 
 # Implicit state machines
@@ -85,7 +85,7 @@ Order matters. Caps add up: each can only lower the score, so the lowest one app
 | 15 | Newest request wins | `abortRef` holds the current request; anything older stops | `apps/extension/src/popup/Popup.tsx:133` | - |
 | 16 | Page read | idle -> asking the tab -> script injected -> read or not available. It never starts a check; on open a kept check of the same page is shown instead (`loadCheck`). `readRef` counts reads, so an older read that is still loading its image cannot overwrite a newer one | `apps/extension/src/popup/Popup.tsx:276` | - |
 | 17 | Image | none, file chosen, link only, or link downloaded to a file | `apps/extension/src/popup/Popup.tsx:122` | - |
-| 18 | Post details | manual -> page details (link, date, author) -> manual, when the text is no longer part of the page's text or a demo is loaded. Clearing the text stays on the page only while the page's picture is there. After a check of that picture alone, typed words keep the picture and date and drop the hidden link and author | `apps/extension/src/popup/Popup.tsx:121` | - |
+| 18 | Post details | manual -> page details (link, date, author) -> manual, when the text is no longer part of the page's text or an example is loaded. Clearing the text stays on the page only while the page's picture is there. After a check of that picture alone, typed words keep the picture and date and drop the hidden link and author | `apps/extension/src/popup/Popup.tsx:121` | - |
 | 19 | Feedback | closed -> open -> sending -> closed, or still open after an error. The server accepts a saved result, or one still in the explanation cache | `apps/extension/src/popup/Popup.tsx:129` | - |
 | 20 | Small view states | result tab, reason open or closed, heatmap shown or hidden, drop zone dragging or error, toast shown for 4 s (it no longer catches clicks) | `apps/extension/src/components/` | - |
 

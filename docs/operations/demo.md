@@ -2,13 +2,14 @@
 title: Live demo guide
 type: operation
 created: 2026-12-15
-updated: 2026-12-25
+updated: 2026-12-31
 sources:
   - code: config/sources.yaml
   - code: apps/extension/src/popup/Popup.tsx
+  - code: apps/extension/src/lib/examples.ts
   - code: retrieval/image_index.py
   - code: scripts/start_demo.py
-verified_at: 19df0f6
+verified_at: 6ecc566
 ---
 
 # Live demo guide
@@ -57,9 +58,6 @@ internet, Google's fact-checks and Gemini. Scores can move by a few points when 
 > ⚠️ A kept answer belongs to one popup language. Use हिन्दी for the Hindi poster, मराठी for the flood photo and English for
 > the rest, and switch back after each: the popup remembers its language, and in another one the post is checked anew.
 
-> ⚠️ The three links "Demo: ..." and the button "Preview mock result" show made-up sample data. Do not
-> press them in front of examiners.
-
 > ⚠️ The API reads `retrieval/index/image_hashes.jsonl` only at startup: restart it after a rebuild.
 
 **If something fails.** No internet: the photo checks still work, and the popup says the fact-check search did not finish.
@@ -67,6 +65,9 @@ Gemini does not answer (500 requests a day, 15 a minute): English posts still ge
 "Uncertain", and the words in a picture are not read; type them instead. The server stops: run the start command again. Keep a screen recording of a good run as a last resort.
 
 ## Posts that work (paste into the popup, press "Verify post")
+
+The links "Example: Health", "Example: 5G (HI)" and "Example: Metro" fill in three of these posts, so nothing has to be typed.
+They only fill in the form: press "Verify post" for the check, which is a real one.
 
 | Post | Result on 2026-12-25 | Why |
 |---|---|---|

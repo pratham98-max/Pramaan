@@ -32,7 +32,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[image-branch]] -- ViT tampering model, EXIF, heatmap, CASIA training
 - [[consistency-branch]] -- multilingual CLIP caption check and its FactDrill test set
 - [[evidence-index]] -- FactDrill e5 index and the fact-checked image index
-- [[extension]] -- the Chrome popup, page extractors and mock data
+- [[extension]] -- the Chrome popup, page extractors and examples
 - [[scraper]] -- offline dataset builder (never run live)
 - [[evaluation]] -- which results are real, which are smoke runs, and their scripts
 - [[storage-and-security]] -- what is stored, SSRF and upload guards, admin token

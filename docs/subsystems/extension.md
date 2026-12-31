@@ -2,12 +2,13 @@
 title: Chrome extension (popup)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-25
+updated: 2026-12-31
 sources:
   - code: apps/extension/manifest.json
   - code: apps/extension/package.json
   - code: apps/extension/src/popup/Popup.tsx
   - code: apps/extension/src/lib/api.ts
+  - code: apps/extension/src/lib/examples.ts
   - code: apps/extension/src/lib/mock.ts
   - code: apps/extension/src/lib/bands.ts
   - code: apps/extension/src/lib/saved.ts
@@ -17,7 +18,7 @@ sources:
   - code: apps/extension/src/background/index.ts
   - code: apps/extension/src/i18n/index.ts
   - code: apps/extension/src/types/api.ts
-verified_at: 19df0f6
+verified_at: 6ecc566
 ---
 
 # Chrome extension (popup)
@@ -38,6 +39,8 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
   the Government's public WhatsApp hotline with the post's text filled in; the user still presses Send, and adds the
   picture by hand, because a WhatsApp link cannot carry one.
 - **What is kept** (`apps/extension/src/lib/saved.ts`): the interface language, and the last finished check of each tab.
+- **Examples** (`apps/extension/src/lib/examples.ts`): three links fill in a real post and, like a page that is read, wait
+  for Verify.
 - **Time limits**: 60 s for a check, 8 s for loading the page's photo.
 - **Background worker**: registers nothing yet; the popup is the only entry point.
 - **API client** (`apps/extension/src/lib/api.ts`): `VITE_API_BASE_URL`, default
@@ -46,9 +49,9 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
 - **Languages**: `src/i18n/{en,hi,mr,ta,bn}.json`. The hi, mr, ta and bn strings still need a
   native-speaker check.
 
-> ⚠️ The demo presets and the "Preview mock result" button on the error screen show canned
-> responses from `apps/extension/src/lib/mock.ts` with `is_stub: true`; the popup then shows "Demo data: a sample
-> result, not a real check." and does not send feedback. Never present them as a live verification.
+> ⚠️ The popup must never show a made-up result: `apps/extension/src/lib/mock.ts` is for the tests only. Every example must
+> also be in `POSTS` of `scripts/start_demo.py`, so that it is checked before a demonstration; a test compares the two.
+> An answer with `is_stub: true` would be marked as sample data, but the server never sends one.
 
 > ⚠️ The popup imports the hand-written `apps/extension/src/types/api.ts`.
 > `apps/extension/src/types/api.generated.ts` comes
@@ -76,7 +79,7 @@ Permissions: `activeTab`, `scripting`, `storage` (`apps/extension/manifest.json`
 > ⚠️ The popup shows no match percentage: live results carry a fixed `similarity` (0.80 for Google)
 > or a word-overlap formula, not a measurement.
 
-> ⚠️ Only the newest request may change the popup. Verify, Cancel and the demo presets all call
+> ⚠️ Only the newest request may change the popup. Verify, Cancel and the examples all call
 > `startNewRequest`, and anything that waits (a check, a page read) compares `abortRef.current`
 > afterwards and stops if it changed. A page read also compares `readRef`, so an older read still
 > loading its image cannot overwrite a newer one. New asynchronous code in

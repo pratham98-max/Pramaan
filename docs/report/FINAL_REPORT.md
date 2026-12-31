@@ -87,7 +87,7 @@ Known measurement flaws are listed in [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
 ## 7. System Architecture & UI
 
 - **Backend**: FastAPI (`apps/api/main.py`) loading branches and indexes once at lifespan startup, executing CPU inference in threadpools and external lookups asynchronously in parallel, with 24 h TTL LRU caching, per-IP rate limiting (`429`), SQLAlchemy persistence (salted post hashes only), and bearer-protected `/v1/admin/feedback`.
-- **Extension**: Chrome MV3 extension (`apps/extension/`) built with React 18, TypeScript (`strict: true`), Vite, locally bundled `@fontsource` Latin/Devanagari/Tamil/Bengali fonts, CSS design tokens ([DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md)), 5-language `i18next`, content-script DOM extractors (`X`, `Facebook`, `OpenGraph`), `Dropzone`, `HeatmapOverlay`, `ImageCompare`, `FeedbackSheet`, and offline demo presets.
+- **Extension**: Chrome MV3 extension (`apps/extension/`) built with React 18, TypeScript (`strict: true`), Vite, locally bundled `@fontsource` Latin/Devanagari/Tamil/Bengali fonts, CSS design tokens ([DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md)), 5-language `i18next`, content-script DOM extractors (`X`, `Facebook`, `OpenGraph`), `Dropzone`, `HeatmapOverlay`, `ImageCompare`, `FeedbackSheet`, and links that fill in real example posts.
 
 ---
 
