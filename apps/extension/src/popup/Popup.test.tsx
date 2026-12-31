@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EvidenceItem } from "../components/EvidenceItem";
 import { HeatmapOverlay } from "../components/HeatmapOverlay";
 import i18n from "../i18n";
+import { EXAMPLES } from "../lib/examples";
 import { MOCK_MISLEADING_RESPONSE } from "../lib/mock";
 import { Popup } from "./Popup";
 
@@ -16,6 +17,17 @@ const addOwnPicture = () =>
     target: { files: [new File(["x"], "own.png", { type: "image/png" })] },
   });
 
+const show = async (result: object, text = "Free laptops for all students") => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify({ ...MOCK_MISLEADING_RESPONSE, is_stub: false, ...result }))
+  );
+  render(<Popup />);
+  fireEvent.change(screen.getByLabelText("Post caption or claim"), { target: { value: text } });
+  if (!text) addOwnPicture();
+  fireEvent.click(screen.getByText("Verify post"));
+  await screen.findByRole("meter");
+};
+
 describe("Popup Phase 8 full UI", () => {
   beforeEach(async () => {
     // The popup remembers its language. Node 25 and later hide jsdom's storage, Node 20 (CI) does not.
@@ -27,12 +39,34 @@ describe("Popup Phase 8 full UI", () => {
     Reflect.deleteProperty(globalThis, "chrome");
     vi.restoreAllMocks();
   });
-  it("renders empty state, loads demo presets, opens feedback sheet, and closes on Esc", () => {
+  it.each(EXAMPLES)("only fills in the example $id, and sends nothing until Verify is pressed", async ({ id, text }) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify(MOCK_MISLEADING_RESPONSE)));
     render(<Popup />);
-
+    addOwnPicture();
+    fireEvent.click(screen.getByText(i18n.t(`example.${id}`)));
+    expect(screen.getByLabelText("Post caption or claim")).toHaveValue(text);
     expect(screen.getByText("Ready to verify")).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByText("Demo: Misleading (MR)"));
+    fireEvent.click(screen.getByText("Verify post"));
+    await screen.findByRole("meter");
+    const sent = fetchSpy.mock.calls[0][1]?.body as FormData;
+    expect(sent.get("text")).toBe(text);
+    expect(sent.get("image")).toBeNull(); // the user's own picture does not belong to it
+  });
+
+  it("names the examples in every language", () => {
+    for (const { id } of EXAMPLES) {
+      for (const lng of ["en", "hi", "mr", "ta", "bn"]) {
+        expect(i18n.exists(`example.${id}`, { lng, fallbackLng: [] })).toBe(true);
+      }
+    }
+  });
+
+  it("shows a result, opens feedback sheet, and closes on Esc", async () => {
+    await show({ is_stub: true });
 
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "24");
     expect(screen.getByText("Likely misleading")).toBeInTheDocument();
@@ -62,10 +96,8 @@ describe("Popup Phase 8 full UI", () => {
     expect(container.textContent).not.toMatch(/%|unknown/);
   });
 
-  it("loads uncertain demo preset with notice and switches UI language to Marathi", () => {
-    render(<Popup />);
-
-    fireEvent.click(screen.getByText("Demo: Uncertain"));
+  it("shows an uncertain result with notice and switches UI language to Marathi", async () => {
+    await show({ band: "uncertain", score: 50, insufficient_evidence: true });
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
     expect(
       screen.getByText("We cannot give a clear verdict on this yet. Treat with caution.")
@@ -204,23 +236,15 @@ describe("Popup Phase 8 full UI", () => {
       await act(() => vi.advanceTimersByTimeAsync(59_000));
       expect(screen.queryByText("The check took too long")).not.toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(2_000));
-      expect(screen.getByText("The check took too long")).toBeInTheDocument();
+      const error = within(screen.getByRole("alert"));
+      expect(error.getByText("The check took too long")).toBeInTheDocument();
+      expect(error.getAllByRole("button")).toHaveLength(1); // try again, never a made-up result
     } finally {
       vi.useRealTimers();
     }
   });
 
   describe("with a result", () => {
-    const show = async (result: object, text = "Free laptops for all students") => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValue(
-        new Response(JSON.stringify({ ...MOCK_MISLEADING_RESPONSE, is_stub: false, ...result }))
-      );
-      render(<Popup />);
-      fireEvent.change(screen.getByLabelText("Post caption or claim"), { target: { value: text } });
-      if (!text) addOwnPicture();
-      fireEvent.click(screen.getByText("Verify post"));
-      await screen.findByRole("meter");
-    };
     const pib = () => screen.queryByRole("link", { name: "Ask PIB Fact Check" });
 
     it("offers to ask PIB only when the result is uncertain", async () => {
@@ -235,8 +259,7 @@ describe("Popup Phase 8 full UI", () => {
       await show({ band: "likely_false" });
       expect(pib()).toBeNull();
       cleanup();
-      render(<Popup />); // made-up sample data must never reach PIB
-      fireEvent.click(screen.getByText("Demo: Uncertain"));
+      await show({ band: "uncertain", is_stub: true }); // sample data must never reach PIB
       expect(pib()).toBeNull();
     });
 
@@ -271,9 +294,8 @@ describe("Popup Phase 8 full UI", () => {
     });
   });
 
-  it("moves the focus with the arrow keys, so every tab can be reached", () => {
-    render(<Popup />);
-    fireEvent.click(screen.getByText("Demo: Uncertain"));
+  it("moves the focus with the arrow keys, so every tab can be reached", async () => {
+    await show({});
     screen.getByRole("tab", { name: "Result" }).focus();
     for (const name of ["Why", "Sources", "Result"]) {
       fireEvent.keyDown(document.activeElement as Element, { key: "ArrowRight" });
@@ -409,26 +431,32 @@ describe("Popup Phase 8 full UI", () => {
       fireEvent.click(screen.getByText("Cancel"));
       await settle();
       expect(screen.getByText("Ready to verify")).toBeInTheDocument();
-      expect(screen.queryByText("Preview mock result")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
-    it("keeps a demo preset chosen meanwhile", async () => {
-      fireEvent.click(screen.getByText("Demo: Uncertain"));
+    it("keeps an example chosen meanwhile, without the other post's verdict", async () => {
+      fireEvent.click(screen.getByText("Example: Metro"));
       finish();
       await settle();
-      expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
+      expect(screen.getByLabelText("Post caption or claim")).toHaveValue(EXAMPLES[2].text);
+      expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
   });
 
-  it("does not carry a feedback note over to the next result", () => {
-    render(<Popup />);
-    fireEvent.click(screen.getByText("Demo: Misleading (MR)"));
+  it("does not carry a feedback note over to the next result", async () => {
+    await show({ is_stub: true });
     fireEvent.click(screen.getByText("Report wrong result"));
     const note = () => within(screen.getByRole("dialog")).getByRole("textbox");
     fireEvent.change(note(), { target: { value: "about the first post" } });
     fireEvent.click(screen.getByText("Submit feedback"));
 
-    fireEvent.click(screen.getByText("Demo: Uncertain"));
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ ...MOCK_MISLEADING_RESPONSE, verification_id: "next" }))
+    );
+    fireEvent.click(screen.getByText("Example: Metro"));
+    fireEvent.click(screen.getByText("Verify post"));
+    await screen.findByRole("meter");
     fireEvent.click(screen.getByText("Report wrong result"));
     expect(note()).toHaveValue("");
   });
@@ -538,7 +566,7 @@ describe("Popup Phase 8 full UI", () => {
 
     it.each([
       ["new text", () => type("My own rumour about vaccines")],
-      ["a demo", () => fireEvent.click(screen.getByText("Demo: Uncertain"))],
+      ["an example", () => fireEvent.click(screen.getByText("Example: Metro"))],
     ])("drops the page's link, date and image for %s", async (_name, change) => {
       change();
       const { meta, image } = await check();

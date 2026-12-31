@@ -22,6 +22,7 @@ import { TextHighlight } from "../components/TextHighlight";
 import { Toast } from "../components/Toast";
 import type { ExtractedPost } from "../content/extractors";
 import { ApiError, type ApiErrorKind, submitFeedback, verifyPost } from "../lib/api";
+import { EXAMPLES } from "../lib/examples";
 import {
   fileFromDataUrl,
   forgetCheck,
@@ -32,7 +33,6 @@ import {
   saveCheck,
   saveLanguage,
 } from "../lib/saved";
-import { DEMO_PRESETS, type DemoPreset, MOCK_MISLEADING_RESPONSE } from "../lib/mock";
 import type { FeedbackLabel, SupportedLang, VerifyMeta, VerifyResponse } from "../types/api";
 
 type ViewState = "empty" | "loading" | "result" | "error";
@@ -342,17 +342,15 @@ export function Popup() {
     setViewState(result ? "result" : "empty");
   };
 
-  const handleLoadPreset = (preset: DemoPreset) => {
-    startNewRequest();
+  // Only fills in the form, like a page: the user presses Verify for a real check.
+  const handleLoadExample = (text: string) => {
+    discardResult();
     pageRef.current = null;
     setPostMeta({ platform: "manual" });
     setImageFile(null);
     setImagePreviewUrl(null);
     setExtractedImageUrl(null);
-    setPostText(preset.sampleText);
-    setResult(preset.response);
-    setActiveTab("result");
-    setViewState("result");
+    setPostText(text);
   };
 
   const handleCloseFeedback = () => {
@@ -513,15 +511,15 @@ export function Popup() {
               {t("input.chars", { count: postText.length })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {DEMO_PRESETS.map((preset) => (
+              {EXAMPLES.map(({ id, text }) => (
                 <button
-                  key={preset.id}
+                  key={id}
                   type="button"
-                  onClick={() => handleLoadPreset(preset)}
+                  onClick={() => handleLoadExample(text)}
                   style={{ color: "var(--color-primary)" }}
                   className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium underline"
                 >
-                  {t(preset.labelKey)}
+                  {t(`example.${id}`)}
                 </button>
               ))}
             </div>
@@ -534,18 +532,7 @@ export function Popup() {
         {viewState === "loading" ? <Skeleton onCancel={handleCancel} /> : null}
 
         {viewState === "error" ? (
-          <ErrorState
-            kind={errorKind}
-            onRetry={() => void handleVerify()}
-            onUseMock={() =>
-              handleLoadPreset({
-                id: "misleading",
-                labelKey: "demo.misleading",
-                sampleText: "पुणे येथे आज मोठा flood आला आहे viral video",
-                response: MOCK_MISLEADING_RESPONSE,
-              })
-            }
-          />
+          <ErrorState kind={errorKind} onRetry={() => void handleVerify()} />
         ) : null}
 
         {viewState === "result" && result ? (
