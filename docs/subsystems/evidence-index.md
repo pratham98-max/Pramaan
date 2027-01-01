@@ -2,7 +2,7 @@
 title: Evidence index (FactDrill corpus and fact-checked images)
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-25
+updated: 2027-01-01
 sources:
   - code: retrieval/factdrill.py
   - code: retrieval/factcheck_feed.py
@@ -15,7 +15,7 @@ sources:
   - code: apps/api/evidence/retrieve.py
   - code: apps/api/evidence/reverse_image.py
   - code: ml/text/eval_evidence.py
-verified_at: 19df0f6
+verified_at: 9a162ba
 ---
 
 # Evidence index (FactDrill corpus and fact-checked images)
@@ -51,9 +51,12 @@ design, used by the smoke tests.
 
 ## Text: Google's fact-check file (optional)
 
-`python -m retrieval.factcheck_feed` downloads Google's file (about 210 MB) and writes 28,369 rated claims from
-our allowlisted publishers to `retrieval/index/feed/`; embedding takes about 45 s on a GPU. Restart the API after it. Its
+`python -m retrieval.factcheck_feed` downloads Google's file (about 210 MB) and writes 35,462 rated claims
+(2027-01-01, with YouTurn; 28,369 before) from our allowlisted publishers to `retrieval/index/feed/`; embedding takes about 45 s on a GPU. Restart the API after it. Its
 matches count only with Gemini's answer ([[adr-0014-what-a-fact-check-proves]]). `--no-download` reuses the file.
+
+> ⚠️ A publisher added to `config/sources.yaml` is in this index only after a rebuild (`--no-download` is enough). Each
+> checkout has its own index, so do it on the demo laptop's copy too.
 
 > ⚠️ A search by meaning always finds a nearest item, however unrelated. Matches under `FEED_MIN_SIMILARITY` (0.85,
 > `apps/api/evidence/retrieve.py`) are dropped. Measured on 37 posts in five languages on 2026-12-25 (scratch run): the

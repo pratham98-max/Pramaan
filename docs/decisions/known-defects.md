@@ -2,7 +2,7 @@
 title: "Known defects (audit of 2026-12-19)"
 type: decision
 created: 2026-12-19
-updated: 2026-12-25
+updated: 2027-01-01
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/routers/admin.py
@@ -45,6 +45,10 @@ found in the code only. Remove an entry in the commit that fixes it.
 >   complete result is cached for 24 hours.
 > - "Already online on" a date is known only for the 162 photos in our own index ([[evidence-index]]); any other old photo gets no
 >   such message.
+> - The AI's explanation for Tamil and Bengali readers is often partly or fully in English: 5 of 12 answers on 2027-01-01.
+>   Naming the language more strictly gave 12 of 12 in the right script, but most of them misspelled. The likely fix is a
+>   second question that translates it as plain text, as for Wikipedia ([[adr-0021-wikipedia-and-picture-search]]); it
+>   costs one more AI request for each check.
 > - Words in a picture are read only when no text was typed ([[adr-0019-words-in-a-picture]]).
 > - On a timeline, or before the opened tweet has loaded, the popup reads the first tweet without saying so.
 > - The short branch summaries under **Why** are always in English.
@@ -106,7 +110,7 @@ and the popup mixing two posts. D2 to D8 were these.
 
 ## Smaller points
 
-- NewsAPI gets at most 20 allowlisted domains (`apps/api/evidence/live_lookup.py:387`). There are 16 today,
+- NewsAPI gets at most 20 allowlisted domains (`apps/api/evidence/live_lookup.py:414`). There are 16 today,
   so nothing is lost yet; a 21st would be dropped without a warning.
 - News, RSS and Google failures are not logged, and log lines have no request id. *Read.*
 - `test_a_rate_limit_is_waited_out_or_given_up` allows only 10 ms of timer error and failed once on

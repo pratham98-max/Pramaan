@@ -2,14 +2,14 @@
 title: "ADR-0014: A rating counts only if the fact-check proves the post true or false"
 type: decision
 created: 2026-12-20
-updated: 2026-12-25
+updated: 2027-01-01
 sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/routers/verify.py
   - code: apps/api/main.py
   - code: retrieval/factcheck_feed.py
   - code: ml/text/eval_held_out.py
-verified_at: 96525ec
+verified_at: 9a162ba
 ---
 
 # ADR-0014: A rating counts only if the fact-check proves the post true or false
@@ -40,8 +40,8 @@ many more ratings for regional posts, and made this worse (3 of 38 true posts in
   of a "True" rating about a zoo's monorail.
 - The words in a fact-check's link are its title, because "animation-video-shared-as-landing" says what was
   checked when the claim text does not.
-- `python -m retrieval.factcheck_feed` builds an optional index of Google's file: 28,369 rated claims from our
-  allowlisted publishers, searched by meaning with the e5 model. Its top 4 matches join the live results.
+- `python -m retrieval.factcheck_feed` builds an optional index of Google's file (size: [[evidence-index]]), rated claims
+  from our allowlisted publishers, searched by meaning with the e5 model. Its top 4 matches join the live results.
 - A match by meaning counts only with Gemini's answer. With `USE_MM_LLM` off the file cannot change a score.
 
 ## Measured (2026-12-20)
@@ -59,6 +59,8 @@ The same posts through the whole live app (`docs/results/held_out_posts.md`): 1 
 misleading, 26 uncertain; 21 of 23 false posts called misleading, 2 uncertain.
 
 The one left is "Manmohan Singh died in December 2024", matched to a fact-check of his "last photograph".
+
+Repeated on 2027-01-01 with YouTurn in the index: none of the 27 true posts called misleading, 21 of 23 false ones.
 
 ## Alternatives rejected
 

@@ -2,7 +2,7 @@
 title: "ADR-0011: Judge the image and the news separately, with Gemini for AI images"
 type: decision
 created: 2026-12-18
-updated: 2026-12-22
+updated: 2027-01-01
 sources:
   - code: apps/api/llm/mm_verifier.py
   - code: apps/api/fusion/early.py
@@ -26,14 +26,14 @@ caption" hid "AI-generated". (These counts are unverified: no saved record.)
 
 ## Decision
 
-- Gemini is asked again for up to 30 seconds (`apps/api/llm/mm_verifier.py:233`). If neither it nor Groq gives a usable answer, the
+- Gemini is asked again for up to 30 seconds (`apps/api/llm/mm_verifier.py:429`). If neither it nor Groq gives a usable answer, the
   user is told (`AI_CHECK_UNAVAILABLE`) and the result is not cached. An answer without the caption check
-  is not usable (`apps/api/llm/mm_verifier.py:389`).
+  is not usable (`apps/api/llm/mm_verifier.py:611`).
 - When Gemini says its limit is reached (15 requests a minute on the free plan), we wait as long as it
   asks, or stop at once if that is longer than the time left.
 - An image with no AI signs gets the reason `NO_AI_SIGNS`: this does not prove the photo is real.
   When the AI is unsure, or Groq says "edited", the reason is `AI_CHECK_UNCLEAR` instead
-  (`apps/api/fusion/early.py:152-160`). Neither is shown for a stale image, or when our own image model
+  (`apps/api/fusion/early.py:187-189`). Neither is shown for a stale image, or when our own image model
   flags editing: that has its own reason.
 - With a `GROQ_API_KEY`, Gemini gets 20 of those seconds; then Groq's `qwen/qwen3.8-27b` is asked.
   It was 10 until 2026-12-22. Gemini's failures were Google's 503 "high demand", not our limit, and
@@ -45,7 +45,8 @@ caption" hid "AI-generated". (These counts are unverified: no saved record.)
   50), with the reason `REAL_NEWS_FAKE_IMAGE` for an AI or edited image. It is not "misleading".
 - `retrieval/ai_images.jsonl` lists hashes of viral AI images with their fact-check link and date.
 - The same holds for an old photo: confirmed news with a stale image is "uncertain", because a wrong camera
-  clock alone made it "likely false" (28) before 2026-12-19.
+  clock alone made it "likely false" (28) before 2026-12-19. Since [[adr-0020-what-a-picture-can-prove]] this needs an
+  earlier copy online; a camera's date no longer lowers it.
 - The AI's opinion of the news never overrules a fact-checker's rating ([[adr-0001-rating-only-verdict]]). It
   is still shown as a reason.
 
@@ -89,8 +90,8 @@ the app's question stays. What was added is the file's own "made with AI" label 
 > ⚠️ Google reroutes retired models: `gemini-2.5-flash` is answered by `gemini-3.5-flash-lite`, as its
 > replies say (`modelVersion`). That this began on 2026-12-01 is unverified. `answered_by` comes from the reply, not from our config.
 
-> ⚠️ An AI image with no fact-check found still scores at most 32 on the AI's word alone, unless the AI
-> also calls the news "supported": then it is "uncertain" at 40.
+> ⚠️ Since 2027-01-01 the AI's word about a picture no longer makes an unrated post misleading: it is "uncertain", with
+> the warning as a reason ([[adr-0020-what-a-picture-can-prove]]). Before, such a post scored at most 32.
 
 > ⚠️ Add an image to `retrieval/ai_images.jsonl` only after comparing it by eye with the picture in
 > the fact-check. Its date is the fact-check's date, not the day the image was made.
