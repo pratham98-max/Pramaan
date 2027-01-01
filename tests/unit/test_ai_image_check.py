@@ -17,7 +17,11 @@ from PIL import Image
 from apps.api.branches.base import BranchResult
 from apps.api.evidence.link_check import is_allowlisted_url
 from apps.api.evidence.retrieve import EvidenceCandidate
-from apps.api.evidence.reverse_image import LocalPHashBackend, StaleImageResult
+from apps.api.evidence.reverse_image import (
+    LocalPHashBackend,
+    ReverseImageMatch,
+    StaleImageResult,
+)
 from apps.api.explain.reasons import REASON_TEMPLATES, build_reasons
 from apps.api.fusion.early import CombinedVerdict, combine_branch_results
 from apps.api.llm import mm_verifier
@@ -47,7 +51,9 @@ def _fuse(
     mm: MMVerifierOutput | None = None,
     mm_failed: bool = False,
     stale: bool = False,
+    camera_date: bool = False,
 ) -> CombinedVerdict:
+    match = ReverseImageMatch("https://boomlive.in/x", "BOOM", "2019-08-01") if stale else None
     ok = BranchResult(score=0.6, status="ok", summary="s")
     return combine_branch_results(
         text_res=ok,
@@ -65,7 +71,7 @@ def _fuse(
             )
             for s in stances
         ],
-        stale_result=StaleImageResult(stale, None, None, None, None),
+        stale_result=StaleImageResult(stale or camera_date, None, None, None, match),
         mm_output=mm,
         mm_failed=mm_failed,
     )
@@ -325,9 +331,25 @@ def test_the_ai_cannot_overrule_a_fact_checker() -> None:
 def test_an_old_photo_does_not_make_confirmed_news_false() -> None:
     confirmed = _fuse(["supports"], stale=True)
     assert confirmed.band == "uncertain" and confirmed.score <= 50
-    assert {"OLD_CAMERA_DATE", "SUPPORTING_SOURCES"} <= set(confirmed.reason_flags)
+    assert {"STALE_IMAGE", "SUPPORTING_SOURCES"} <= set(confirmed.reason_flags)
     assert _fuse([], stale=True).score <= 28
     assert _fuse(["supports", "contradicts"], stale=True).score <= 28
+
+
+@pytest.mark.parametrize("stances", [[], ["related"], ["supports"], ["contradicts"]])
+def test_a_camera_date_is_told_but_never_scored(stances: list[str]) -> None:
+    # A photo from the phone, posted two months later with a true caption, was "misleading".
+    with_date, without = _fuse(stances, camera_date=True), _fuse(stances)
+    assert (with_date.score, with_date.band) == (without.score, without.band)
+    assert with_date.reason_flags[0] == "OLD_CAMERA_DATE"
+    assert set(without.reason_flags) <= set(with_date.reason_flags)
+
+
+def test_the_ai_view_of_a_picture_alone_does_not_make_a_post_misleading() -> None:
+    for assessment, reason in (("ai_generated", "AI_IMAGE"), ("manipulated", "IMAGE_MANIPULATION")):
+        out = _fuse([], MMVerifierOutput(**{**ANSWER, "image_assessment": assessment}))
+        assert out.band == "uncertain" and out.insufficient_evidence is True
+        assert reason in out.reason_flags
 
 
 @pytest.mark.asyncio

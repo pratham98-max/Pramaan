@@ -7,7 +7,7 @@ import pytest
 
 from apps.api.branches.base import BranchResult
 from apps.api.evidence.retrieve import EvidenceCandidate
-from apps.api.evidence.reverse_image import StaleImageResult
+from apps.api.evidence.reverse_image import ReverseImageMatch, StaleImageResult
 from apps.api.evidence.stance import LexicalStanceClassifier
 from apps.api.explain.reasons import REASON_TEMPLATES, build_reasons
 from apps.api.fusion.early import CombinedVerdict, combine_branch_results
@@ -61,7 +61,13 @@ def _fuse(
             score=0.85, status="ok", summary="m", features={"allowlisted_source": allowlisted}
         ),
         evidence=evidence,
-        stale_result=StaleImageResult(stale, None, None, None, None),
+        stale_result=StaleImageResult(
+            stale,
+            None,
+            None,
+            None,
+            ReverseImageMatch("https://boomlive.in/x", "BOOM", "2019-08-01") if stale else None,
+        ),
         mm_output=mm,
     )
 
@@ -123,7 +129,7 @@ async def test_image_flags_still_apply_with_related_evidence() -> None:
         image_assessment="ai_generated",
     )
     ai = _fuse(items, mm=fake)
-    assert ai.score <= 32 and ai.insufficient_evidence is False
+    assert ai.band == "uncertain" and ai.insufficient_evidence is True
 
 
 def test_related_factchecks_reason_in_every_language() -> None:

@@ -217,8 +217,7 @@ def evaluate_stale_image(
 
     Args:
         claimed_date: Claimed post timestamp. Without one nothing is flagged: an old photo is
-            only "stale" relative to the date the post claims. `earliest_match` is then the first
-            time online, even if the camera date is older.
+            only "stale" relative to the date the post claims.
         exif_date: EXIF DateTimeOriginal / DateTime extracted from image.
         matches: Reverse-image lookup matches with `first_seen_date`.
         stale_days: Day threshold; defaults to `config/thresholds.yaml:stale_image.stale_days`.
@@ -250,8 +249,10 @@ def evaluate_stale_image(
 
     candidates.sort(key=lambda entry: entry[0])
     earliest_dt, earliest_str, earliest_match = candidates[0]
-    if claimed_dt is None:
-        earliest_match = next((match for _, _, match in candidates if match is not None), None)
+    online = next((entry for entry in candidates if entry[2] is not None), None)
+    # An earlier copy online proves more than the camera's clock, so an older clock never hides it.
+    if online and (claimed_dt is None or (claimed_dt - online[0]).days > threshold):
+        earliest_dt, earliest_str, earliest_match = online
     days_older = (claimed_dt - earliest_dt).days if claimed_dt is not None else None
     is_stale = days_older is not None and days_older > threshold
 

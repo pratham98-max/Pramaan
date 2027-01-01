@@ -278,7 +278,6 @@ def test_early_fusion_neutral_no_evidence_and_mm_llm_support() -> None:
             image_finding="Synthetic distorted text and unnatural lighting indicate AI generation.",
         ),
     )
-    assert ai_image_verdict.score <= 32
-    assert ai_image_verdict.band in {"false", "likely_false"}
+    assert ai_image_verdict.band == "uncertain"  # an AI picture is said, but proves no claim false
     assert "AI_IMAGE" in ai_image_verdict.reason_flags
     assert "AI generation" in (ai_image_verdict.reason_details.get("AI_IMAGE") or "")
