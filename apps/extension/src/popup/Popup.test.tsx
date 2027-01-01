@@ -6,6 +6,8 @@ import { HeatmapOverlay } from "../components/HeatmapOverlay";
 import i18n from "../i18n";
 import { EXAMPLES } from "../lib/examples";
 import { MOCK_MISLEADING_RESPONSE } from "../lib/mock";
+import { replyText } from "../lib/verdict";
+import type { EvidenceItemData } from "../types/api";
 import { Popup } from "./Popup";
 
 // jsdom has no object URLs.
@@ -25,7 +27,7 @@ const show = async (result: object, text = "Free laptops for all students") => {
   fireEvent.change(screen.getByLabelText("Post caption or claim"), { target: { value: text } });
   if (!text) addOwnPicture();
   fireEvent.click(screen.getByText("Verify post"));
-  await screen.findByRole("meter");
+  await screen.findByRole("tab", { name: "Result" });
 };
 
 describe("Popup Phase 8 full UI", () => {
@@ -96,12 +98,25 @@ describe("Popup Phase 8 full UI", () => {
     expect(container.textContent).not.toMatch(/%|unknown/);
   });
 
-  it("shows an uncertain result with notice and switches UI language to Marathi", async () => {
-    await show({ band: "uncertain", score: 50, insufficient_evidence: true });
+  it.each([
+    [["no_supporting_sources"], /We found no fact-check of this claim/],
+    [["related_factchecks", "mm_llm_verified"], /none that settles/],
+    [["related_factchecks", "ai_check_unavailable"], /We could not finish this check/],
+    [["search_unavailable"], /We could not finish this check/],
+    [["sources_disagree"], /Fact-checkers disagree/],
+    [["no_text_in_image", "related_factchecks"], /We cannot give a clear verdict/],
+  ])("says why there is no verdict, without a number: %s", async (ids, notice) => {
+    const reasons = ids.map((id) => ({ id, icon: "source", text: id }));
+    await show({ band: "uncertain", score: 52, insufficient_evidence: true, reasons });
+    expect(screen.getByText("Uncertain")).toBeInTheDocument();
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    expect(screen.queryByText("52")).not.toBeInTheDocument();
+  });
+
+  it("shows an uncertain result with evidence and switches UI language to Marathi", async () => {
+    await show({ band: "uncertain", score: 50 });
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
-    expect(
-      screen.getByText("We cannot give a clear verdict on this yet. Treat with caution.")
-    ).toBeInTheDocument();
 
     const select = screen.getByLabelText("Interface language");
     fireEvent.change(select, { target: { value: "mr" } });
@@ -113,7 +128,11 @@ describe("Popup Phase 8 full UI", () => {
     const notices = ["en", "hi", "mr", "ta", "bn"].map((lang) => {
       const select = screen.getByLabelText("Interface language");
       fireEvent.change(select, { target: { value: lang } });
-      const notice = screen.getByText(/Google.*Groq.*NewsAPI/).textContent;
+      const notice = screen.getByText(/Google.*Groq.*NewsAPI.*Wikipedia/).textContent;
+      const button = i18n.t("input.verifyBtn", { lng: lang });
+      expect(screen.getByRole("button", { name: button })).toBeInTheDocument();
+      expect(notice).toContain(`“${button}”`); // it named another button in Hindi and Marathi
+      expect(i18n.t("empty.body", { lng: lang })).toContain(`“${button}”`);
       fireEvent.change(select, { target: { value: "en" } });
       return notice;
     });
@@ -283,7 +302,126 @@ describe("Popup Phase 8 full UI", () => {
       expect(screen.getByText(/Add the picture in WhatsApp/)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
       expect(screen.getByText("Only the picture was checked.")).toBeInTheDocument();
-      expect(screen.queryByText(/No corroborating/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/No trusted source/)).not.toBeInTheDocument();
+    });
+
+    describe("names who checked the post, and gives a reply to paste", () => {
+      const check = (publisher: string, stance = "contradicts") => ({
+        title: `${publisher} says no`,
+        url: `https://example.org/${publisher}`,
+        publisher,
+        date: "2026-01-01",
+        stance,
+        similarity: 0.8,
+      });
+      const evidence = [check("BOOM"), check("AFP", "related"), check("BOOM"), check("Factly")];
+
+      it("shows only the fact-checkers whose rating decided", async () => {
+        await show({ evidence });
+        expect(screen.getByRole("link", { name: "BOOM" })).toHaveAttribute(
+          "href",
+          "https://example.org/BOOM"
+        );
+        expect(screen.getByRole("link", { name: "Factly" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "AFP" })).not.toBeInTheDocument();
+      });
+
+      it("copies the claim, the ratings and their links", async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+        try {
+          await show({ evidence });
+          fireEvent.click(screen.getByText("Copy a reply"));
+          expect(await screen.findByText(/Reply copied/)).toBeInTheDocument();
+          const reply = String(writeText.mock.calls[0][0]);
+          expect(reply).toContain("“Free laptops for all students”");
+          expect(reply).toContain("rated this message false or misleading");
+          expect(reply).toContain("BOOM: BOOM says no\nhttps://example.org/BOOM");
+          expect(reply).toContain("https://example.org/Factly");
+          expect(reply).not.toContain("AFP");
+          writeText.mockRejectedValueOnce(new Error("denied"));
+          fireEvent.click(screen.getByText("Copy a reply"));
+          expect(await screen.findByText("The reply could not be copied.")).toBeInTheDocument();
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      });
+
+      it("quotes the post without its links, which may be the scam", () => {
+        const post = "Good morning 🙏\nGet a free phone at http://win.example/a?b=1 or free-jio.in now";
+        const reply = replyText(i18n.t, post, [check("BOOM")] as EvidenceItemData[]);
+        expect(reply.split("\n")[0]).toBe("“Good morning 🙏 Get a free phone at … or … now”");
+        expect(reply.match(/https?:/g)).toHaveLength(1); // the fact-check
+      });
+
+      it.each([
+        ["Register at sbi-kyc-gift.in.", "Register at …."],
+        ["free-jio.com. जल्दी करें", "…. जल्दी करें"],
+        ["free-jio.com.जल्दी करें", "….जल्दी करें"],
+        ["फ्री.com पर जाएँ", "… पर जाएँ"],
+        ["jio-offer.vip, jio-gift.tk or my.bank-kyc.co.uk:80/a", "…, … or …"],
+        ["FREE-JIO.IN and HTTPS://X.CO/a and t.me/joinchat", "… and … and …"],
+        ["mail help@sbi-kyc.in", "mail help@…"],
+        ["free-jio.com-এ ক্লিক করুন, sbi-kyc.in-এর", "…-এ ক্লিক করুন, …-এর"],
+        ["मोफत रिचार्ज free-jio.comवर _free-jio.com_", "मोफत रिचार्ज …वर …_"],
+        // No links: the quote must stay as it was written.
+        ["B.Com, b.com, B.Tech/MBA pass: Rs.50000", "B.Com, b.com, B.Tech/MBA pass: Rs.50000"],
+        ["Banks closed.In Delhi 2.5 lakh at 6 p.m.", "Banks closed.In Delhi 2.5 lakh at 6 p.m."],
+        ["यह सच है.सबको बताएं", "यह सच है.सबको बताएं"],
+      ])("finds the links in %s", (post, quote) => {
+        const reply = replyText(i18n.t, post, [check("BOOM")] as EvidenceItemData[]);
+        expect(reply.split("\n")[0]).toBe(`“${quote}”`);
+      });
+
+      it("reads a very long post without a pause", () => {
+        const start = performance.now();
+        for (const post of ["a".repeat(10_000), "a.".repeat(5_000), "ab.".repeat(3_000)]) {
+          replyText(i18n.t, post, [check("BOOM")] as EvidenceItemData[]);
+        }
+        expect(performance.now() - start).toBeLessThan(500);
+      });
+
+      it.each([
+        { band: "uncertain", score: 50, insufficient_evidence: true },
+        { band: "uncertain", score: 50 }, // confirmed news with a fake picture
+        { evidence: [check("AFP", "related")] }, // decided by an earlier copy of the photo
+        { evidence: [check("BOOM"), check("AFP", "supports")] }, // the same, and they disagree
+      ])("offers no reply when no fact-checker decided: %o", async (result) => {
+        await show({ evidence, ...result });
+        expect(screen.queryByText("Copy a reply")).not.toBeInTheDocument();
+        expect(screen.queryByText(/Checked by/)).not.toBeInTheDocument();
+      });
+    });
+
+    it("shows Wikipedia's sentence apart from the verdict, with its own source", async () => {
+      const wikipedia = {
+        title: "Chandrayaan-3",
+        url: "https://en.wikipedia.org/w/index.php?title=Chandrayaan-3&oldid=77",
+        date: "2026-12-29",
+        sentence: "It touched down near the lunar south pole.",
+        translation: "",
+        lang: "en",
+      };
+      const unchecked = { band: "uncertain", score: 52, insufficient_evidence: true };
+      await show(unchecked);
+      expect(screen.queryByText("What Wikipedia says")).not.toBeInTheDocument();
+      cleanup();
+      await show({ ...unchecked, wikipedia });
+      expect(screen.getByText(/touched down near the lunar/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Chandrayaan-3.*2026-12-29/ })).toHaveAttribute(
+        "href",
+        wikipedia.url
+      );
+      expect(screen.getByText(/does not change the result/)).toBeInTheDocument();
+      expect(screen.queryByText("Translated by AI")).not.toBeInTheDocument();
+      cleanup();
+      const inHindi = { ...wikipedia, translation: "वह चांद पर उतरा।", lang: "hi" };
+      await show({ ...unchecked, wikipedia: inHindi });
+      expect(screen.queryByText("वह चांद पर उतरा।")).not.toBeInTheDocument(); // an English reader
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "hi" } });
+      expect(screen.getByText("वह चांद पर उतरा।")).toBeInTheDocument();
+      expect(screen.getByText("AI से अनुवादित")).toBeInTheDocument();
+      expect(screen.getByText(/touched down near the lunar/)).toBeInTheDocument();
     });
 
     it("shows an earlier photo even when it was not counted against the post", async () => {

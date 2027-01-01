@@ -10,6 +10,7 @@ import { Dropzone } from "../components/Dropzone";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { EvidenceItem } from "../components/EvidenceItem";
+import { FactCheckers } from "../components/FactCheckers";
 import { FeedbackSheet } from "../components/FeedbackSheet";
 import { HeatmapOverlay } from "../components/HeatmapOverlay";
 import { ImageCompare } from "../components/ImageCompare";
@@ -20,6 +21,8 @@ import { Skeleton } from "../components/Skeleton";
 import { Tabs, type TabOption } from "../components/Tabs";
 import { TextHighlight } from "../components/TextHighlight";
 import { Toast } from "../components/Toast";
+import { VerdictBadge } from "../components/VerdictBadge";
+import { WikipediaCard } from "../components/WikipediaCard";
 import type { ExtractedPost } from "../content/extractors";
 import { ApiError, type ApiErrorKind, submitFeedback, verifyPost } from "../lib/api";
 import { EXAMPLES } from "../lib/examples";
@@ -33,6 +36,7 @@ import {
   saveCheck,
   saveLanguage,
 } from "../lib/saved";
+import { decidingChecks, uncertainNotice } from "../lib/verdict";
 import type { FeedbackLabel, SupportedLang, VerifyMeta, VerifyResponse } from "../types/api";
 
 type ViewState = "empty" | "loading" | "result" | "error";
@@ -239,7 +243,7 @@ export function Popup() {
       const response = await verifyPost({
         text: candidate,
         image: imageFile,
-        imageUrl: imageFile ? null : extractedImageUrl,
+        imageUrl: extractedImageUrl,
         meta: { ...postMeta, ui_lang: uiLang },
         signal: controller.signal,
       });
@@ -387,6 +391,7 @@ export function Popup() {
   const hasImage = Boolean(imageFile || extractedImageUrl);
   const canVerify = Boolean(postText.trim()) || hasImage;
   const checkedText = result?.image_text ?? postText.trim();
+  const checks = result ? decidingChecks(result) : [];
 
   const tabs: Array<TabOption<ResultTab>> = [
     { id: "result", label: t("tabs.result") },
@@ -542,7 +547,11 @@ export function Popup() {
             {activeTab === "result" ? (
               <>
                 <Card className="flex flex-col items-center gap-3">
-                  <ScoreGauge score={result.score} band={result.band} />
+                  {result.insufficient_evidence ? (
+                    <VerdictBadge band={result.band} />
+                  ) : (
+                    <ScoreGauge score={result.score} band={result.band} />
+                  )}
                   {result.insufficient_evidence ? (
                     <p
                       style={{
@@ -552,8 +561,11 @@ export function Popup() {
                       }}
                       className="m-0 w-full px-3 py-2 text-center text-xs font-medium"
                     >
-                      {t("uncertain.notice")}
+                      {t(uncertainNotice(result.reasons))}
                     </p>
+                  ) : null}
+                  {checks.length > 0 ? (
+                    <FactCheckers checks={checks} text={checkedText} onCopied={setToastMsg} />
                   ) : null}
                   {result.band === "uncertain" && !result.is_stub ? (
                     <AskPib text={checkedText} hasImage={hasImage} />
@@ -570,6 +582,8 @@ export function Popup() {
                     <span>{t("meta.latency", { ms: result.latency_ms })}</span>
                   </div>
                 </Card>
+
+                {result.wikipedia ? <WikipediaCard note={result.wikipedia} /> : null}
 
                 {result.image_text ? (
                   <Card>
