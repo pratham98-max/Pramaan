@@ -186,18 +186,18 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
         code="SUPPORTING_SOURCES",
         icon="match",
         messages={
-            "en": "Claim aligns with reporting from allowlisted credible sources.",
-            "mr": "हा दावा मान्यताप्राप्त विश्वासार्ह बातम्यांच्या स्रोतांशी जुळतो.",
-            "hi": "यह दावा विश्वसनीय और प्रमाणित समाचार स्रोतों से मेल खाता है।",
-            "ta": "இந்தக் கூற்று நம்பகமான செய்தி ஆதாரங்களுடன் ஒத்துப்போகிறது.",
-            "bn": "এই দাবিটি অনুমোদিত বিশ্বস্ত সংবাদ উৎসের সাথে সামঞ্জস্যপূর্ণ।",
+            "en": "A trusted fact-checker rated this claim true.",
+            "mr": "एका विश्वासार्ह फॅक्ट-चेकरने हा दावा खरा ठरवला आहे.",
+            "hi": "एक विश्वसनीय फ़ैक्ट-चेकर ने इस दावे को सच बताया है।",
+            "ta": "நம்பகமான உண்மைச் சரிபார்ப்பாளர் ஒருவர் இந்தக் கூற்றை உண்மை என மதிப்பிட்டுள்ளார்.",
+            "bn": "একজন বিশ্বস্ত ফ্যাক্ট-চেকার এই দাবিকে সত্য বলেছেন।",
         },
     ),
     "NO_SUPPORTING_SOURCES": ReasonTemplate(
         code="NO_SUPPORTING_SOURCES",
         icon="source",
         messages={
-            "en": "We could not find reliable allowlisted sources on this claim yet.",
+            "en": "We could not find a trusted source on this claim yet.",
             "mr": "या दाव्याबाबत अद्याप विश्वासार्ह स्रोत उपलब्ध झालेले नाहीत.",
             "hi": "इस दावे पर अभी विश्वसनीय स्रोत उपलब्ध नहीं हो पाए हैं।",
             "ta": "இந்தக் கூற்றுக்கு நம்பகமான ஆதாரங்கள் இன்னும் கிடைக்கவில்லை.",
@@ -285,7 +285,7 @@ REASON_TEMPLATES: dict[str, ReasonTemplate] = {
         code="ALLOWLISTED_PUBLISHER",
         icon="match",
         messages={
-            "en": "Published on an allowlisted credible news or fact-checking domain.",
+            "en": "Published on the website of a trusted news outlet or fact-checker.",
             "mr": "मान्यताप्राप्त विश्वासार्ह बातम्यांच्या किंवा तथ्य-तपासणी संकेतस्थळावर प्रसिद्ध.",
             "hi": "विश्वसनीय समाचार या तथ्य-जांच डोमेन पर प्रकाशित।",
             "ta": "நம்பகமான செய்தி அல்லது உண்மைச் சரிபார்ப்புத் தளத்தில் வெளியிடப்பட்டது.",

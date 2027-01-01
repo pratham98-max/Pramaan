@@ -25,6 +25,7 @@ from apps.api.evidence.retrieve import EvidenceCandidate
 from apps.api.evidence.stance import content_tokens
 
 GOOGLE_FACTCHECK_ENDPOINT = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
+GOOGLE_PICTURE_ENDPOINT = "https://factchecktools.googleapis.com/v1alpha1/claims:imageSearch"
 NEWSAPI_ENDPOINT = "https://newsapi.org/v2/everything"
 _RSS_CACHE_TTL_SECONDS = 900.0
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -187,6 +188,32 @@ async def lookup_google_factcheck(
     if failed:  # the failed search may have held the matching rating
         raise SearchIncompleteError(other_claims)
     return other_claims
+
+
+async def lookup_factchecks_by_picture(
+    image_url: str, *, timeout: float = 8.0, transport: httpx.AsyncBaseTransport | None = None
+) -> list[EvidenceCandidate]:
+    """Fact-checks that show the picture at this public address; Google loads it from there.
+
+    The same picture can carry another claim, so a rating counts only if the AI confirms it. 404
+    means Google could not load the picture, as when its site blocks programs.
+    """
+    key = os.getenv("GOOGLE_FACTCHECK_API_KEY", "").strip()
+    if not key or len(image_url) > 2048:
+        return []
+    async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
+        resp = await client.get(GOOGLE_PICTURE_ENDPOINT, params={"imageUri": image_url, "key": key})
+    if resp.status_code == 404:
+        return []
+    if resp.status_code != 200:  # without the address and the key, which are in httpx's message
+        raise FactCheckUnavailableError(f"picture search answered {resp.status_code}")
+    results = resp.json().get("results") or []
+    found = _factcheck_candidates(
+        {"claims": [result.get("claim") for result in results]}, get_allowlisted_domains()
+    )
+    # The same picture says more than a similar claim, so it goes before Google's file in the list.
+    # At most three: only five sources go to the AI, and a much used picture has many fact-checks.
+    return [dataclasses.replace(cand, by_meaning=True, similarity=0.95) for cand in found[:3]]
 
 
 # Google returns claims that share words with the search, not necessarily the post's claim:

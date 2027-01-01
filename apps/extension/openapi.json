@@ -908,6 +908,17 @@
             "title": "Image Text",
             "description": "Words read from the picture and checked, for a post without text"
           },
+          "wikipedia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WikipediaNote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for a claim that no fact-checker's rating decided"
+          },
           "model_versions": {
             "additionalProperties": {
               "type": "string"
@@ -939,6 +950,57 @@
         ],
         "title": "VerifyResponse",
         "description": "Response schema for POST /v1/verify (PRD FR2)."
+      },
+      "WikipediaNote": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2083,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Url"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          },
+          "translation": {
+            "type": "string",
+            "title": "Translation",
+            "description": "By AI, in `lang`; empty for English or when it failed"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "en",
+              "mr",
+              "hi",
+              "ta",
+              "bn"
+            ],
+            "title": "Lang",
+            "description": "The reader's language when the post was checked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "date",
+          "sentence",
+          "translation",
+          "lang"
+        ],
+        "title": "WikipediaNote",
+        "description": "One sentence copied from Wikipedia, for the reader to compare. It never moves the score."
       }
     }
   }
