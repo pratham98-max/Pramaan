@@ -47,6 +47,12 @@ allowlist:
       name: "Snopes"
       languages: ["en"]
 
+    # Added 2027-01-01 with the user's approval: the main Tamil fact-checker, on the International
+    # Fact-Checking Network's list (verified 2026-01-14; the check is yearly, so look again).
+    - domain: "youturn.in"
+      name: "YouTurn"
+      languages: ["ta", "en"]
+
   news_outlets:
     - domain: "reuters.com"
       name: "Reuters"
