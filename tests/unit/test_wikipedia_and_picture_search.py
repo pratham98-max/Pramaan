@@ -14,6 +14,7 @@ import pytest
 from apps.api.evidence.live_lookup import lookup_factchecks_by_picture
 from apps.api.evidence.retrieve import EvidenceCandidate
 from apps.api.evidence.wikipedia import WikipediaUnavailableError, look_up
+from apps.api.llm.mm_verifier import verify_with_mm_llm
 from apps.api.routers import verify
 from tests.unit import test_picture_only as pictures
 from tests.unit import test_verification_state as base
@@ -365,6 +366,35 @@ async def test_a_much_used_picture_leaves_room_for_other_sources(
 
     found = await lookup_factchecks_by_picture(PICTURE, transport=httpx.MockTransport(many))
     assert len(found) == 3
+
+
+@pytest.mark.asyncio
+async def test_gemini_cannot_leave_out_a_rating() -> None:
+    """It did in 1 of 6 checks of the Hindi demo poster, which then read "uncertain"."""
+    sent: list[dict[str, Any]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)["generationConfig"]["responseSchema"])
+        return httpx.Response(400)  # not asked again
+
+    news = replace(_RATED, doc_id="n1", verdict_hint=None)
+    for evidence, picture in (([_RATED, news], None), ([news], b"x"), ([], None)):
+        await verify_with_mm_llm(
+            "x",
+            evidence,
+            image_bytes=picture,
+            use_mm_llm=True,
+            api_key="k",
+            groq_api_key="",
+            transport=httpx.MockTransport(answer),
+        )
+    ratings = sent[0]["properties"]["fact_checks"]
+    assert ratings["minItems"] == 1 and "fact_checks" in sent[0]["required"]
+    assert ratings["items"]["properties"]["doc_id"]["enum"] == ["f0"]  # not the news report
+    assert all("fact_checks" not in shape["properties"] for shape in sent[1:])
+    # An answer about a picture that says nothing about the picture would be thrown away.
+    about_picture = [shape["properties"]["image_matches_caption"]["nullable"] for shape in sent]
+    assert about_picture == [True, False, True]
 
 
 @pytest.mark.asyncio

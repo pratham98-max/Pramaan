@@ -11,7 +11,7 @@ import os
 import re
 import threading
 from io import BytesIO
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 import httpx
 from PIL import Image
@@ -159,12 +159,18 @@ def build_grounded_prompt(
         )
     )
     rated = any(ev.verdict_hint for ev in evidence)
+    ratings_key = (
+        ', "fact_checks": [{"doc_id": str, "checked": str, '
+        '"effect": "refutes"|"confirms"|"neither"}]'
+        if rated
+        else ""
+    )
     schema_hint = (
         '{"claim": str, "supported": "supported"|"contradicted"|"insufficient", '
         '"confidence": float from 0.0 to 1.0, "rationale": str, "cited_doc_ids": [str], '
         '"image_assessment": "authentic"|"ai_generated"|"manipulated"|"unclear"|"none", '
         '"image_finding": str | null, "image_matches_caption": bool | null, '
-        '"caption_finding": str | null}.'
+        f'"caption_finding": str | null{ratings_key}}}.'
     )
     # As JSON, so that a post cannot start a section of its own, such as EVIDENCE_SNIPPETS.
     post = json.dumps(post_text, ensure_ascii=False)
@@ -210,6 +216,53 @@ def build_grounded_prompt(
         f"matching keys: {schema_hint}\n\nPOST_TEXT:\n{post}\n\n"
         f"EVIDENCE_SNIPPETS:\n{json.dumps(snippets, ensure_ascii=False)}"
     )
+
+
+def _answer_shape(evidence: list[EvidenceCandidate], *, has_image: bool) -> dict[str, Any]:
+    """The answer as a Gemini `responseSchema`, which Google enforces while the model writes.
+
+    Asked for in words only, gemini-3.5-flash-lite left out `fact_checks` or broke the JSON in 7 of
+    38 answers about the Hindi demo poster, so a false post read "uncertain"; with this, 0 of 14.
+    """
+    text = {"type": "STRING"}
+    # Without a picture these are null. With one, an answer without them would be thrown away.
+    about_image = {"nullable": not has_image}
+
+    def one_of(*values: str) -> dict[str, Any]:
+        return {"type": "STRING", "enum": list(values)}
+
+    def shape(properties: dict[str, Any]) -> dict[str, Any]:
+        order = list(properties)
+        return {
+            "type": "OBJECT",
+            "properties": properties,
+            "required": order,
+            "propertyOrdering": order,
+        }
+
+    properties: dict[str, Any] = {
+        "claim": text,
+        "supported": one_of("supported", "contradicted", "insufficient"),
+        "confidence": {"type": "NUMBER"},
+        "rationale": text,
+        "cited_doc_ids": {"type": "ARRAY", "items": text},
+        "image_assessment": one_of(*get_args(ImageAssessment)),
+        "image_finding": text | about_image,
+        "image_matches_caption": {"type": "BOOLEAN"} | about_image,
+        "caption_finding": text | about_image,
+    }
+    if rated := [ev.doc_id for ev in evidence if ev.verdict_hint]:
+        check = {
+            "doc_id": one_of(*rated),
+            "checked": text,
+            "effect": one_of("refutes", "confirms", "neither"),
+        }
+        properties["fact_checks"] = {
+            "type": "ARRAY",
+            "minItems": len(rated),
+            "items": shape(check),
+        }
+    return shape(properties)
 
 
 def detect_classifier_disagreement(classifier_score: int, mm_output: MMVerifierOutput) -> bool:
@@ -429,6 +482,7 @@ async def _gemini_text(
     try_seconds: float = 15.0,
     *,
     as_json: bool = True,
+    shape: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
     """The reply and the model that wrote it: Google reroutes retired models to newer ones."""
     parts: list[dict[str, Any]] = [{"text": prompt}]
@@ -442,7 +496,8 @@ async def _gemini_text(
         "generationConfig": {
             "responseMimeType": "application/json" if as_json else "text/plain",
             "temperature": 0.1,
-        },
+        }
+        | ({"responseSchema": shape} if shape else {}),
     }
     url = f"{_GEMINI_API_BASE}/{model}:generateContent"
     reply = await _ask(url, {"x-goog-api-key": key}, body, seconds, transport, try_seconds)
@@ -545,6 +600,7 @@ async def verify_with_mm_llm(
                     key,
                     gemini_seconds,
                     transport,
+                    shape=_answer_shape(evidence, has_image=bool(image_bytes)),
                 )
             else:
                 text = await _groq_text(prompt, image_bytes, model, key, groq_seconds, transport)
