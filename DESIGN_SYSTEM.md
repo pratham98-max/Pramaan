@@ -7,7 +7,7 @@ Scope: Chrome extension popup / side panel (360–420 px wide) and the small adm
 **Personality:** calm, trustworthy, newsroom-meets-lab. Not alarmist: avoid red-siren aesthetics, so people don't panic or tune out. Feels like a careful fact-checker's notebook: warm paper background, ink-dark text, one confident accent, evidence presented like citations.
 
 **Principles**
-1. **Evidence before verdict-drama.** Score and reasons are always shown together.
+1. **Evidence before verdict-drama.** The verdict and its reasons are always shown together; a number only when a fact-check or an earlier copy of the picture decided it.
 2. **Plain language first, technical detail on demand.**
 3. **Regional scripts are first-class.** Devanagari, Tamil and Bengali get equal typographic care.
 4. **Never rely on colour alone.**
@@ -116,7 +116,7 @@ Prefer 1 px borders over shadows; shadows only for elevation (modals, dropdowns)
 | **Empty** | Illustration-free: icon + "Open a post and press Verify, or paste text below." |
 | **Error** | `ErrorState`: what happened, what to do, retry button; no stack traces. Distinguish: server down, image too large, unsupported language, timeout. |
 | **Partial** | If a branch fails, show others with "Image check unavailable" and lower confidence note. |
-| **Not enough evidence** | Uncertain band, neutral copy: "We couldn't find reliable sources on this yet. Treat with caution." Never show a number > 59 here. |
+| **Not enough evidence** | Uncertain badge, no number, and one neutral sentence that fits the cause, such as "We found no fact-check of this claim, so we cannot say whether it is true or false."  |
 
 ## 8. Responsive rules
 

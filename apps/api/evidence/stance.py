@@ -41,7 +41,7 @@ _REFUTE_MARKERS = (
     "মিথ্যা",
 )
 # Refute words that only count inside a rating.
-_RATING_REFUTE_MARKERS = (*_REFUTE_MARKERS, "scam", "incorrect")
+_RATING_REFUTE_MARKERS = (*_REFUTE_MARKERS, "scam", "incorrect", "old video")
 # Ratings that are affirmative as a whole ("Partly true" and "Not confirmed" are not).
 _AFFIRMATIVE_RATINGS = frozenset(
     {

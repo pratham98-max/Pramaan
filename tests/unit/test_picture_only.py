@@ -161,7 +161,7 @@ async def test_a_picture_made_with_ai_is_reported_without_any_words(
     _reads(monkeypatch, "")
     _judges(monkeypatch, image_assessment="ai_generated", image_finding="Melted fingers.")
     body = (await _check(api)).json()
-    assert body["band"] == "likely_false"
+    assert body["band"] == "uncertain"  # nothing was claimed, and only a fact-checker decides
     assert "ai_image" in [r["id"] for r in body["reasons"]]
 
 
@@ -305,7 +305,12 @@ def test_the_first_time_online_counts_even_when_the_camera_date_is_older() -> No
     undated = evaluate_stale_image(claimed_date=None, exif_date="2015-01-01", matches=[match])
     assert undated.earliest_match == match and not undated.stale_image_flag
     dated = evaluate_stale_image(claimed_date="2026-01-01", exif_date="2015-01-01", matches=[match])
-    assert dated.earliest_match is None  # the camera date is the older one
+    assert (
+        dated.earliest_match == match and dated.stale_image_flag
+    )  # the camera's clock proves less
+    # Posted days after the first copy online: only the camera's date is old.
+    new = evaluate_stale_image(claimed_date="2019-08-09", exif_date="2015-01-01", matches=[match])
+    assert new.earliest_match is None and new.stale_image_flag
 
 
 def test_the_new_reasons_exist_in_all_five_languages() -> None:

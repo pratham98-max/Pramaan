@@ -254,6 +254,12 @@ def test_a_search_that_failed_is_not_reported_as_nothing_found() -> None:
     ]
 
 
+def test_a_rating_nobody_judged_matters_only_while_none_decided() -> None:
+    both = ("contradicts", "related")
+    assert _fuse(both, unjudged_rating=True).reason_flags == ["CONTRADICTING_SOURCES"]
+    assert "AI_CHECK_UNAVAILABLE" in _fuse(("related",), unjudged_rating=True).reason_flags
+
+
 def test_the_ai_is_not_said_to_have_compared_sources_that_were_not_there() -> None:
     assert _fuse(ai=_ai()).reason_flags == ["NO_SUPPORTING_SOURCES", "MM_LLM_NO_SOURCES"]
     assert _fuse(("related",), ai=_ai()).reason_flags == ["RELATED_FACTCHECKS", "MM_LLM_VERIFIED"]
@@ -271,7 +277,8 @@ def test_an_old_photo_stays_misleading_and_says_how_we_know() -> None:
     before, after = _fuse(stale=online), _fuse(stale=online, ai=guess)
     assert before.band == after.band == "likely_false"
     assert after.reason_flags[0] == "STALE_IMAGE"
-    assert _fuse(stale=camera).reason_flags[0] == "OLD_CAMERA_DATE"
+    own_photo = _fuse(stale=camera)
+    assert own_photo.reason_flags[0] == "OLD_CAMERA_DATE" and own_photo.band == "uncertain"
     hindi = _fuse(stale=online, lang="hi").reason_details["STALE_IMAGE"]
     assert "2019-08-01" in hindi and "days" not in hindi
 

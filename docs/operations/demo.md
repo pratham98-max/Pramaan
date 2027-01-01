@@ -2,13 +2,15 @@
 title: Live demo guide
 type: operation
 created: 2026-12-15
-updated: 2026-12-25
+updated: 2027-01-01
 sources:
   - code: config/sources.yaml
   - code: apps/extension/src/popup/Popup.tsx
+  - code: apps/extension/src/lib/examples.ts
+  - code: apps/extension/src/lib/verdict.ts
   - code: retrieval/image_index.py
   - code: scripts/start_demo.py
-verified_at: 19df0f6
+verified_at: 9a162ba
 ---
 
 # Live demo guide
@@ -42,7 +44,7 @@ internet, Google's fact-checks and Gemini. Scores can move by a few points when 
    ```
 
    It starts the server, sends every post of this page as the popup would, and says for each whether the answer is as
-   expected and what is wrong if not. Go on when it says "12 of 12". It takes about two minutes and 18 of the 500
+   expected and what is wrong if not. Go on when it says "12 of 12". It takes about two minutes and 20 of the 500
    Gemini requests you have for the day. A post that fails is tried once more, so a "PROBLEM" followed by "ok" for the same
    post is fine. Leave the window open.
 3. Open the popup and check one post by hand.
@@ -57,16 +59,21 @@ internet, Google's fact-checks and Gemini. Scores can move by a few points when 
 > ⚠️ A kept answer belongs to one popup language. Use हिन्दी for the Hindi poster, मराठी for the flood photo and English for
 > the rest, and switch back after each: the popup remembers its language, and in another one the post is checked anew.
 
-> ⚠️ The three links "Demo: ..." and the button "Preview mock result" show made-up sample data. Do not
-> press them in front of examiners.
-
 > ⚠️ The API reads `retrieval/index/image_hashes.jsonl` only at startup: restart it after a rebuild.
 
 **If something fails.** No internet: the photo checks still work, and the popup says the fact-check search did not finish.
-Gemini does not answer (500 requests a day, 15 a minute): English posts still get their rating, others may read
-"Uncertain", and the words in a picture are not read; type them instead. The server stops: run the start command again. Keep a screen recording of a good run as a last resort.
+Gemini does not answer (500 requests a day, 15 a minute): most false posts then read "Uncertain", also in English, because only
+a fact-check found by the post's own words still counts, and the words in a picture are not read; type them instead. The server
+stops: run the start command again. Keep a screen recording of a good run as a last resort.
+
+> ⚠️ Run no measurements on the day before or the day of a demonstration. They use up the 500 requests, which come back at
+> about 13:30 Indian time. When that happened in a test on 2027-01-01, 5 of 23 false posts were caught instead of 21 (no true
+> post was called misleading).
 
 ## Posts that work (paste into the popup, press "Verify post")
+
+The links "Example: Health", "Example: 5G (HI)" and "Example: Metro" fill in three of these posts, so nothing has to be typed.
+They only fill in the form: press "Verify post" for the check, which is a real one.
 
 | Post | Result on 2026-12-25 | Why |
 |---|---|---|
@@ -76,7 +83,13 @@ Gemini does not answer (500 requests a day, 15 a minute): English posts still ge
 | Garlic cures coronavirus | 18, Misleading | a fact-checker rates it False |
 | UNESCO declared Jana Gana Mana the best national anthem in the world | 18, Misleading | several fact-checkers |
 | Bill Gates wants to implant microchips through the COVID vaccine | 18, Misleading | a fact-checker rates it False |
-| PM Modi inaugurated the new Pune metro line today | 52, Uncertain | No fact-check: shows the system saying it does not know |
+| PM Modi inaugurated the new Pune metro line today | Uncertain (52) | No fact-check: shows the system saying it does not know |
+
+The popup shows a number only when a fact-check or an earlier copy of the picture decided the result; the start command
+prints the number of an uncertain one too.
+
+Under a decided result stand the names of the fact-checkers, as links, and **Copy a reply**: it copies an answer for a
+family group, with the claim and the links. Paste it into Notepad to show it.
 
 Open the **Sources** tab to show the fact-check links, and **Why** for the branch scores and the
 highlighted words (the word model is marked experimental and does not change the score). Opening a source closes the
@@ -93,6 +106,15 @@ Most forwards look like this. The two pictures are our own samples; each says so
 
 > ⚠️ The words are read by Gemini, not by a model of ours. Say so if asked ([[adr-0019-words-in-a-picture]]).
 
+## A true post that nobody fact-checked
+
+Type "Droupadi Murmu is the President of India". It reads "Uncertain", because no fact-checker rated it, and under it
+stands one sentence from Wikipedia with a link (checked on 2027-01-01). In another popup language the sentence is also
+translated. Only 10 of 27 true posts in our last test had such a sentence ([[adr-0021-wikipedia-and-picture-search]]),
+so try any other post before the demonstration.
+
+> ⚠️ Say that the Wikipedia sentence does not count for the verdict, and that it was chosen and translated by an AI.
+
 ## Ask PIB Fact Check
 
 Check "PM Modi inaugurated the new Pune metro line today". It reads "Uncertain", and the button "Ask PIB Fact Check" opens
@@ -105,7 +127,7 @@ the Government's WhatsApp hotline with the text filled in. It appears only on un
 1. In the popup, switch the language to मराठी.
 2. Text: `पुणे येथे आज मोठा पूर आला आहे, हा फोटो आजचा आहे`
 3. Post date: today. Without a date the popup only tells that the photo was already online on 2019-08-22 and counts
-   nothing (the score is then about 50). Showing both, one after the other, explains the difference well.
+   nothing (it then reads "Uncertain"). Showing both, one after the other, explains the difference well.
 4. Drop the image `data/raw/clip_eval/images/324f3df85aec.png` (a photo BOOM fact-checked in 2019).
 5. Expected: 28, Likely misleading, with the reason "the attached photo appeared online before
    the claimed date" and the 2019 BOOM link under **Why**.
@@ -124,7 +146,7 @@ marked. TruFor was not trained on the first photo.
 
 > ⚠️ This needs TruFor (`python -m ml.image.trufor`, see `docs/artifacts.md`). TruFor misses many careful edits, so
 > never say that an unflagged photo is unedited. Say that TruFor is not ours, and credit GRIP-UNINA. With no
-> fact-check rating the score stays in the Uncertain range (40-59); the editing warning is a reason.
+> fact-check rating the result stays "Uncertain"; the editing warning is a reason.
 
 ## Say this if asked
 

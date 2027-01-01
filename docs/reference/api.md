@@ -2,14 +2,14 @@
 title: HTTP API
 type: reference
 created: 2026-12-16
-updated: 2026-12-25
+updated: 2027-01-01
 sources:
   - code: apps/api/routers/verify.py
   - code: apps/api/routers/feedback.py
   - code: apps/api/routers/health.py
   - code: apps/api/routers/admin.py
   - code: apps/api/schemas/verify.py
-verified_at: 19df0f6
+verified_at: 9a162ba
 ---
 
 # HTTP API
@@ -19,7 +19,7 @@ types are a hand-written copy ([[extension]]). Interactive docs: `http://localho
 
 | Method and path | Body | Returns |
 |---|---|---|
-| `POST /v1/verify` | form: `text`, `image` (file) or `image_url`, `meta` (JSON string). Text or a picture is required | `VerifyResponse` |
+| `POST /v1/verify` | form: `text`, `image` (file), `image_url`, `meta` (JSON string). Text or a picture is required. With both, the file is checked and the address is used to search for fact-checks | `VerifyResponse` |
 | `GET /v1/verify/{verification_id}/explain` | - | `ExplanationData` from the cache |
 | `POST /v1/feedback` | `FeedbackRequest` JSON | `FeedbackResponse` |
 | `GET /health` | - | `HealthResponse` (status, version, `models_loaded`, `use_mm_llm`) |
@@ -43,6 +43,7 @@ reasons; defaults to the detected language).
 | `branches` | score, status and summary per branch |
 | `reasons` | 1 to 5 reasons, each with an `id` and localised text |
 | `evidence` | up to 5 link-checked sources with `stance` supports, contradicts or related |
+| `wikipedia` | one sentence from Wikipedia with `title`, `url`, `date` of the version, `translation` (by AI, into `lang`; empty for English or when it failed), or null. Never part of the score ([[adr-0021-wikipedia-and-picture-search]]) |
 | `explanations` | highlighted words, heatmap PNG and alt text, earlier-image comparison |
 | `model_versions` | what was actually loaded; check this, not `/health` ([[request-flow]]) |
 | `latency_ms`, `is_stub` | timing; `is_stub` is false for every real response |

@@ -52,8 +52,9 @@ export async function verifyPost({
   form.append("text", text);
   if (image) {
     form.append("image", image);
-  } else if (imageUrl) {
-    form.append("image_url", imageUrl);
+  }
+  if (imageUrl) {
+    form.append("image_url", imageUrl); // also with the picture: fact-checks are found by its address
   }
   if (meta) {
     // The server refuses longer values (422), and a cut link would be a wrong link.

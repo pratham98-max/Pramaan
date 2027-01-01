@@ -39,7 +39,7 @@ def test_label(image: bytes, label: str | None) -> None:
     assert ai_label(image) == label
 
 
-def test_a_labelled_image_counts_without_gemini() -> None:
+def test_a_labelled_image_is_reported_without_gemini() -> None:
     ok = BranchResult(score=0.85, status="ok", summary="")
     image = BranchResult(score=0.85, status="ok", summary="", features={"ai_label": "ai_generated"})
     verdict = combine_branch_results(
@@ -50,4 +50,4 @@ def test_a_labelled_image_counts_without_gemini() -> None:
         evidence=[],
         stale_result=StaleImageResult(False, None, None, None, None),
     )
-    assert verdict.score <= 32 and "AI_IMAGE" in verdict.reason_flags
+    assert verdict.band == "uncertain" and "AI_IMAGE" in verdict.reason_flags

@@ -64,6 +64,15 @@ export interface ExplanationData {
   image_compare?: ImageComparison | null;
 }
 
+export interface WikipediaNote {
+  title: string;
+  url: string;
+  date: string;
+  sentence: string;
+  translation: string; // by AI, in `lang`; empty for English or when it failed
+  lang: string; // the reader's language when the post was checked
+}
+
 export interface VerifyResponse {
   verification_id: string;
   detected_lang: SupportedLang;
@@ -75,6 +84,7 @@ export interface VerifyResponse {
   evidence: EvidenceItemData[];
   explanations: ExplanationData;
   image_text?: string | null; // read from the picture, for a post without text
+  wikipedia?: WikipediaNote | null; // never part of the score
   model_versions: Record<string, string>;
   latency_ms: number;
   is_stub: boolean;

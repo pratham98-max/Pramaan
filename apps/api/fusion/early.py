@@ -36,6 +36,7 @@ def combine_branch_results(
     stale_result: StaleImageResult,
     mm_output: MMVerifierOutput | None = None,
     mm_failed: bool = False,
+    unjudged_rating: bool = False,
     evidence_complete: bool = True,
     missing_text: str | None = None,
     lang: SupportedLang = "en",
@@ -117,31 +118,27 @@ def combine_branch_results(
         ):
             p_credible = min(p_credible, 0.35)
 
-    if mm_ai_or_morph:
-        p_credible = min(p_credible, 0.50 if news_supported else 0.32)
-    elif mm_mismatch:
-        p_credible = min(p_credible, 0.50 if news_supported else 0.38)
-
-    if stale_result.stale_image_flag:
-        p_credible = min(p_credible, 0.50 if news_supported else 0.28)
+    # Only an earlier copy online proves the photo older than the post. The camera's date does not:
+    # an ordinary phone photo with a true caption is often posted weeks later (ADR-0020).
+    seen_earlier = stale_result.stale_image_flag and stale_result.earliest_match is not None
+    if news_supported and (mm_ai_or_morph or mm_mismatch or seen_earlier):
+        p_credible = min(p_credible, 0.50)
+    elif seen_earlier:
+        p_credible = min(p_credible, 0.28)
     if refuted:
         p_credible = min(p_credible, 0.30)
 
-    insufficient = (
-        (unjudged or disputed) and not stale_result.stale_image_flag and not mm_ai_or_morph
-    )
+    insufficient = (unjudged or disputed) and not seen_earlier
 
     flags: list[str] = []
     details: dict[str, str] = {}
 
     if stale_result.stale_image_flag:
-        # Without a match online the date comes from the camera, which proves less.
-        found_online = stale_result.earliest_match is not None
-        code = "STALE_IMAGE" if found_online else "OLD_CAMERA_DATE"
+        code = "STALE_IMAGE" if seen_earlier else "OLD_CAMERA_DATE"
         flags.append(code)
         if stale_result.earliest_seen_date and stale_result.days_older is not None:
             details[code] = reason_detail(
-                "earliest" if found_online else "camera_date",
+                "earliest" if seen_earlier else "camera_date",
                 lang,
                 date=stale_result.earliest_seen_date,
                 days=stale_result.days_older,
@@ -156,8 +153,12 @@ def combine_branch_results(
         flags.append(missing_text)
         if missing_text == "NO_TEXT_IN_IMAGE":
             details[missing_text] = reason_detail("type_the_text", lang)
+        if related_cnt > 0:  # found by the picture itself
+            flags.append("RELATED_FACTCHECKS")
+        if not evidence_complete:
+            flags.append("SEARCH_UNAVAILABLE")
     elif unjudged:
-        if allowlisted_source and not stale_result.stale_image_flag and not mm_ai_or_morph:
+        if allowlisted_source and not seen_earlier and not mm_ai_or_morph:
             flags.append("ALLOWLISTED_PUBLISHER")
         if related_cnt > 0:
             flags.append("RELATED_FACTCHECKS")
@@ -170,9 +171,9 @@ def combine_branch_results(
         flags.append("PHOTO_SEEN_BEFORE")  # said, never scored: the post gives no date to compare
         details["PHOTO_SEEN_BEFORE"] = reason_detail("old_photo", lang)
 
-    if mm_failed:
+    if mm_failed or (unjudged_rating and unjudged):  # a rating that decided needs no second one
         flags.append("AI_CHECK_UNAVAILABLE")
-        if image_res.status == "ok":
+        if mm_failed and image_res.status == "ok":
             details["AI_CHECK_UNAVAILABLE"] = reason_detail("image_not_checked", lang)
     if mm_ai_or_morph:
         code = "AI_IMAGE" if assessment == "ai_generated" else "IMAGE_MANIPULATION"
@@ -183,7 +184,7 @@ def combine_branch_results(
             details[code] = mm_output.image_finding
     elif image_res.status == "ok" and image_res.features.get("manipulation_flag"):
         flags.append("IMAGE_MANIPULATION")
-    elif assessment in {"authentic", "unclear"} and not stale_result.stale_image_flag:
+    elif assessment in {"authentic", "unclear"} and not seen_earlier:
         clean = assessment == "authentic"
         flags.append("NO_AI_SIGNS" if clean else "AI_CHECK_UNCLEAR")
     if (consistency_res.status == "ok" and consistency_res.features.get("low_clip_sim")) or (
@@ -200,7 +201,7 @@ def combine_branch_results(
             flags.append("MM_LLM_DISAGREEMENT")
             # Fact-checkers decide, and so does an old photo, which the AI is never told about:
             # the AI disagreeing with them is said, not obeyed.
-            decided = refuted or news_supported or stale_result.stale_image_flag
+            decided = refuted or news_supported or seen_earlier
             insufficient = insufficient or not decided
         if mm_output.rationale.strip():
             code = "MM_LLM_VERIFIED" if evidence else "MM_LLM_NO_SOURCES"

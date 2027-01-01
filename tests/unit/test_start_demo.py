@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import socket
 from typing import Any
 
-from scripts.start_demo import FALSE, DemoPost, port_user, problems
+from scripts.start_demo import FALSE, POSTS, ROOT, DemoPost, port_user, problems
 
 
 def _body(band: str, reasons: list[str], search: str = "ok", image: str = "trufor") -> Any:
@@ -41,3 +42,10 @@ def test_a_used_port_is_noticed() -> None:
         port = server.getsockname()[1]
         assert port_user(port)
     assert port_user(port) is None
+
+
+def test_the_examples_in_the_popup_are_checked_before_a_demonstration() -> None:
+    source = (ROOT / "apps/extension/src/lib/examples.ts").read_text(encoding="utf-8")
+    examples = re.findall(r'text: "(.+)"', source)
+    assert len(examples) == source.count("id:") > 0
+    assert set(examples) <= {post.text for post in POSTS if not post.image}

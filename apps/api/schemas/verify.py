@@ -89,6 +89,17 @@ class ExplanationData(BaseModel):
     image_compare: ImageComparison | None = None
 
 
+class WikipediaNote(BaseModel):
+    """One sentence copied from Wikipedia, for the reader to compare. It never moves the score."""
+
+    title: str
+    url: HttpUrl
+    date: str
+    sentence: str
+    translation: str = Field(description="By AI, in `lang`; empty for English or when it failed")
+    lang: SupportedLang = Field(description="The reader's language when the post was checked")
+
+
 class VerifyResponse(BaseModel):
     """Response schema for POST /v1/verify (PRD FR2)."""
 
@@ -103,6 +114,9 @@ class VerifyResponse(BaseModel):
     explanations: ExplanationData = Field(default_factory=ExplanationData)
     image_text: str | None = Field(
         default=None, description="Words read from the picture and checked, for a post without text"
+    )
+    wikipedia: WikipediaNote | None = Field(
+        default=None, description="Only for a claim that no fact-checker's rating decided"
     )
     model_versions: dict[str, str]
     latency_ms: int = Field(ge=0)

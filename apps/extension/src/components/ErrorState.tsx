@@ -8,10 +8,9 @@ import { Card } from "./Card";
 export interface ErrorStateProps {
   kind: ApiErrorKind;
   onRetry: () => void;
-  onUseMock?: () => void;
 }
 
-export function ErrorState({ kind, onRetry, onUseMock }: ErrorStateProps) {
+export function ErrorState({ kind, onRetry }: ErrorStateProps) {
   const { t } = useTranslation();
 
   return (
@@ -34,11 +33,6 @@ export function ErrorState({ kind, onRetry, onUseMock }: ErrorStateProps) {
         <Button variant="primary" size="sm" icon={<RefreshCw size={14} />} onClick={onRetry}>
           {t("error.retry")}
         </Button>
-        {onUseMock ? (
-          <Button variant="secondary" size="sm" onClick={onUseMock}>
-            {t("error.useMock")}
-          </Button>
-        ) : null}
       </div>
     </Card>
   );

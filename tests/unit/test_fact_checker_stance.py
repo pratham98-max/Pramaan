@@ -22,6 +22,7 @@ NEUTRAL = "Official: government giving free laptops to all students"
         (NEUTRAL, None, "rss", "related"),
         (NEUTRAL, "Incorrect", "factcheck_api", "contradicts"),
         (NEUTRAL, "Scam", "factcheck_api", "contradicts"),
+        (NEUTRAL, "Old video", "factcheck_api", "contradicts"),
         (NEUTRAL, None, "factcheck_api", "related"),
         (NEUTRAL, "गलत", "factcheck_api", "contradicts"),
         (NEUTRAL, "Partly true", "factcheck_api", "related"),

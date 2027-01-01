@@ -179,7 +179,7 @@ def main() -> int:
                 except httpx.HTTPError:
                     time.sleep(1)
             print("Checking the demo posts ...")
-            # One after the other: the posts need 18 Gemini requests, and 15 a minute are allowed.
+            # One after the other: the posts need 20 Gemini requests, and 15 a minute are allowed.
             # A failed post gets a second try, because Google is slow now and then.
             good = sum(check(client, post) or check(client, post) for post in POSTS)
         print(f"{good} of {len(POSTS)} posts are as in the demo guide.")

@@ -2,7 +2,7 @@
 title: Storage, privacy and API security
 type: subsystem
 created: 2026-12-16
-updated: 2026-12-25
+updated: 2027-01-01
 sources:
   - code: apps/api/db/models.py
   - code: apps/api/db/session.py
@@ -16,7 +16,7 @@ sources:
   - code: apps/api/routers/feedback.py
   - code: apps/api/main.py
   - code: apps/api/evidence/link_check.py
-verified_at: 19df0f6
+verified_at: 9a162ba
 ---
 
 # Storage, privacy and API security
@@ -31,14 +31,16 @@ and timings only (`apps/api/core/logging.py`).
 
 ## What leaves the server
 
-- **Google Fact Check**: the post's main claim. **NewsAPI**: keywords from it, only with `NEWS_API_KEY`.
+- **Google Fact Check**: the post's main claim, and the public address of its picture; Google loads the picture from there.
+  An address inside this network, or one with a password in it, is not sent ([[adr-0021-wikipedia-and-picture-search]]).
+- **Wikipedia**: the main claim in English, only when no rating decided the result and `USE_MM_LLM` is on. **NewsAPI**: keywords from it, only with `NEWS_API_KEY`.
 - **Gemini, with Groq as backup**: the post's text and image, only with `USE_MM_LLM` on. For a post that is only a
   picture, Gemini also copies out its words, which then go to the services above ([[adr-0019-words-in-a-picture]]).
 - **WhatsApp**: only when the user clicks "Ask PIB Fact Check"; the browser opens a link that holds the post's text.
 - A reverse-image service gets the image and its hash, only if one is configured; none is by default, and the
   notice does not name it.
 
-The popup says this under the Verify button (`input.privacyNotice`, `apps/extension/src/popup/Popup.tsx:734`).
+The popup says this under the Verify button (`input.privacyNotice`, `apps/extension/src/popup/Popup.tsx:735`).
 
 Nothing is sent before the user presses Verify ([[adr-0018-nothing-sent-until-verify]]).
 

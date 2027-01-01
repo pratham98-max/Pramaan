@@ -23,7 +23,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 ## architecture
 
 - [[request-flow]] -- one verification from startup to response, and what `/health` does not tell you
-- [[state-machines]] -- the 29 implicit state machines in the API and popup, and their gaps
+- [[state-machines]] -- the 31 implicit state machines in the API and popup, and their gaps
 
 ## subsystems
 
@@ -32,7 +32,7 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[image-branch]] -- ViT tampering model, EXIF, heatmap, CASIA training
 - [[consistency-branch]] -- multilingual CLIP caption check and its FactDrill test set
 - [[evidence-index]] -- FactDrill e5 index and the fact-checked image index
-- [[extension]] -- the Chrome popup, page extractors and mock data
+- [[extension]] -- the Chrome popup, page extractors and examples
 - [[scraper]] -- offline dataset builder (never run live)
 - [[evaluation]] -- which results are real, which are smoke runs, and their scripts
 - [[storage-and-security]] -- what is stored, SSRF and upload guards, admin token
@@ -58,6 +58,8 @@ _No pages yet: the product concepts are in `PRD.md`._
 - [[adr-0017-english-search-for-every-regional-post]] -- every regional post is also searched in English
 - [[adr-0018-nothing-sent-until-verify]] -- opening the popup only shows the post
 - [[adr-0019-words-in-a-picture]] -- a post that is only a picture is checked by the words in it
+- [[adr-0020-what-a-picture-can-prove]] -- a camera date or the AI's opinion of a picture no longer makes a post misleading
+- [[adr-0021-wikipedia-and-picture-search]] -- Wikipedia's sentence beside an unrated post; fact-checks found by the picture
 - [[known-defects]] -- open bugs; read before a demo or a release
 - [[system-audit-2026-12-25]] -- every problem found in the whole-system audit, open and fixed
 

@@ -241,3 +241,26 @@ branch `fix/verdict-bugs`. Existing documents under `docs/` were not moved.
   the lemon claim in all six. `scripts/start_demo.py` now has 12 posts; the rehearsal in real Chrome passed.
 - [[request-flow]], [[state-machines]], [[api]], [[demo]], [[storage-and-security]], [[evidence-index]] and [[known-defects]]
   updated.
+
+## [2026-12-31] change | Real examples instead of made-up results
+
+- The three "Demo: ..." links showed invented results, and so did "Preview mock result" on the error screen. The links are now
+  "Example: ..." and fill in a real post, which is checked when the user presses Verify; the button is gone.
+- [[extension]], [[demo]] and [[state-machines]] updated.
+
+## [2027-01-01] feature | Clearer results, Wikipedia, search by picture, YouTurn, a reply to copy
+
+- [[adr-0020-what-a-picture-can-prove]]: an ordinary phone photo with an old camera date came out as "Likely misleading". Now only
+  an earlier copy online does that; the camera's date and the AI's opinion of a picture are reasons without effect.
+- [[adr-0021-wikipedia-and-picture-search]]: one sentence from Wikipedia beside a post nobody rated, and Google's search for
+  fact-checks by the picture. The API has a new field, `wikipedia`. Government press releases (PIB) were planned too, but
+  that site refuses programs.
+- YouTurn, a Tamil fact-checker, added to `config/sources.yaml`; the index of Google's file has 35,462 ratings instead of
+  28,369 ([[evidence-index]]).
+- The popup shows no number when nothing decided the result, says why, names the fact-checkers under the verdict and can
+  copy a reply for a group chat ([[extension]]).
+- The Hindi demo poster sometimes read "uncertain", because Gemini left out the ratings or broke the JSON. It now gets a fixed
+  answer shape: right in 8 of 8 checks ([[verdict-and-evidence]]).
+- Reviewed three times by fresh reviewers; the real findings were fixed, each with a test.
+- [[verdict-and-evidence]], [[request-flow]], [[state-machines]], [[api]], [[storage-and-security]], [[demo]] and
+  [[known-defects]] updated.

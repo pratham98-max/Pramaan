@@ -87,13 +87,13 @@ Known measurement flaws are listed in [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
 ## 7. System Architecture & UI
 
 - **Backend**: FastAPI (`apps/api/main.py`) loading branches and indexes once at lifespan startup, executing CPU inference in threadpools and external lookups asynchronously in parallel, with 24 h TTL LRU caching, per-IP rate limiting (`429`), SQLAlchemy persistence (salted post hashes only), and bearer-protected `/v1/admin/feedback`.
-- **Extension**: Chrome MV3 extension (`apps/extension/`) built with React 18, TypeScript (`strict: true`), Vite, locally bundled `@fontsource` Latin/Devanagari/Tamil/Bengali fonts, CSS design tokens ([DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md)), 5-language `i18next`, content-script DOM extractors (`X`, `Facebook`, `OpenGraph`), `Dropzone`, `HeatmapOverlay`, `ImageCompare`, `FeedbackSheet`, and offline demo presets.
+- **Extension**: Chrome MV3 extension (`apps/extension/`) built with React 18, TypeScript (`strict: true`), Vite, locally bundled `@fontsource` Latin/Devanagari/Tamil/Bengali fonts, CSS design tokens ([DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md)), 5-language `i18next`, content-script DOM extractors (`X`, `Facebook`, `OpenGraph`), `Dropzone`, `HeatmapOverlay`, `ImageCompare`, `FeedbackSheet`, and links that fill in real example posts.
 
 ---
 
 ## 8. Ethics, Privacy & Limitations
 
-- **Privacy**: Raw post text is never stored in `verifications` or logs; only salted SHA-256 hashes are persisted unless a user explicitly submits feedback. To check a post, its claim goes to Google Fact Check and NewsAPI, and with the AI check on its text and image go to Google Gemini or Groq; the popup says so. Nothing is sent before the user presses Verify.
+- **Privacy**: Raw post text is never stored in `verifications` or logs; only salted SHA-256 hashes are persisted unless a user explicitly submits feedback. To check a post, its claim and the address of its picture go to Google Fact Check, the claim to NewsAPI and Wikipedia, and with the AI check on its text and image go to Google Gemini or Groq; the popup says so. Nothing is sent before the user presses Verify.
 - **Security**: SSRF IP blocking with the checked address used for the download, 5 s external timeout, 5 MB upload and 20-megapixel limits, 20 requests a minute per address, EXIF stripping after extraction, no example secrets in production, and server-side-only API keys. The Docker setup still cannot give a real verdict.
 - **Limitations**:
   - Social platforms (X, Facebook) restrict automated scraping; dataset collection prioritizes fact-checkers and public APIs.
@@ -113,7 +113,7 @@ Known measurement flaws are listed in [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
 
 Small sets of well-known claims, so not accuracy figures.
 
-**Google's downloadable fact-check collection: added** (28,369 rated claims on our allowlist, searched by meaning). A first test found more false posts (regional 17 of 21 instead of 13, English 20 of 28 instead of 14) but called 3 of 38 true posts misleading instead of 1. The cause was the question to Gemini, which now asks what each fact-check proves about the post. On 50 new posts with the same evidence, the old question counted a rating against 6 of 27 true posts and the new one against 1 of 27; both caught 20 of 23 false ones. Through the whole live app, with Gemini on, the new version called 1 of the 27 true posts and 21 of the 23 false ones misleading; the other 26 true posts read "uncertain", not credible ([held_out_posts.md](../results/held_out_posts.md), [ADR-0014](../decisions/adr-0014-what-a-fact-check-proves.md)). The collection's licence still has to be confirmed.
+**Google's downloadable fact-check collection: added** (28,369 rated claims on our allowlist, searched by meaning). A first test found more false posts (regional 17 of 21 instead of 13, English 20 of 28 instead of 14) but called 3 of 38 true posts misleading instead of 1. The cause was the question to Gemini, which now asks what each fact-check proves about the post. On 50 new posts with the same evidence, the old question counted a rating against 6 of 27 true posts and the new one against 1 of 27; both caught 20 of 23 false ones. Through the whole live app, with Gemini on, the new version called 1 of the 27 true posts and 21 of the 23 false ones misleading; the other 26 true posts read "uncertain", not credible; repeated on 2027-01-01 with one more publisher (35,462 claims), it called none of the 27 and again 21 of the 23 misleading ([held_out_posts.md](../results/held_out_posts.md), [ADR-0014](../decisions/adr-0014-what-a-fact-check-proves.md)). The collection's licence still has to be confirmed.
 
 **Community Forensics**, an open AI-image detector (CVPR 2025): it caught 2 of 20 AI images, where Gemini flagged 8 of the same 20 (7 as AI-generated, 1 as edited), and flagged none of 180 real photos. Our copy gave the same scores as its authors on their five example images. Not added.
 

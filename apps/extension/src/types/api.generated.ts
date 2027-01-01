@@ -390,6 +390,8 @@ export interface components {
              * @description Words read from the picture and checked, for a post without text
              */
             image_text?: string | null;
+            /** @description Only for a claim that no fact-checker's rating decided */
+            wikipedia?: components["schemas"]["WikipediaNote"] | null;
             /** Model Versions */
             model_versions: {
                 [key: string]: string;
@@ -401,6 +403,34 @@ export interface components {
              * @default true
              */
             is_stub: boolean;
+        };
+        /**
+         * WikipediaNote
+         * @description One sentence copied from Wikipedia, for the reader to compare. It never moves the score.
+         */
+        WikipediaNote: {
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * Format: uri
+             */
+            url: string;
+            /** Date */
+            date: string;
+            /** Sentence */
+            sentence: string;
+            /**
+             * Translation
+             * @description By AI, in `lang`; empty for English or when it failed
+             */
+            translation: string;
+            /**
+             * Lang
+             * @description The reader's language when the post was checked
+             * @enum {string}
+             */
+            lang: "en" | "mr" | "hi" | "ta" | "bn";
         };
     };
     responses: never;

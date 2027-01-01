@@ -10,10 +10,10 @@ import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from io import BytesIO
 from typing import Annotated, Any, TypeVar
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -30,7 +30,7 @@ from apps.api.core.lang import (
 )
 from apps.api.core.logging import log_verification_event
 from apps.api.core.rate_limit import enforce_rate_limit
-from apps.api.core.security import hash_text, public_address
+from apps.api.core.security import hash_text, is_safe_public_url, public_address
 from apps.api.db.models import VerificationRecord
 from apps.api.evidence.claim_extract import extract_claims
 from apps.api.evidence.link_check import validate_evidence_url
@@ -40,6 +40,7 @@ from apps.api.evidence.live_lookup import (
     is_rated_factcheck,
     lookup_allowlisted_news,
     lookup_allowlisted_rss,
+    lookup_factchecks_by_picture,
     lookup_google_factcheck,
 )
 from apps.api.evidence.retrieve import EvidenceCandidate
@@ -48,12 +49,15 @@ from apps.api.evidence.reverse_image import (
     evaluate_stale_image,
 )
 from apps.api.evidence.stance import post_negates
+from apps.api.evidence.wikipedia import look_up
 from apps.api.explain.reasons import build_reasons
 from apps.api.explain.text_shap import explain_text_shap
 from apps.api.fusion.early import combine_branch_results
 from apps.api.llm.mm_verifier import (
     claim_in_english,
+    gemini_enabled,
     mm_llm_enabled,
+    pick_sentence,
     read_image_text,
     verify_with_mm_llm,
 )
@@ -66,6 +70,7 @@ from apps.api.schemas.verify import (
     TokenHighlight,
     VerifyMeta,
     VerifyResponse,
+    WikipediaNote,
 )
 from ml.image.ela import compute_dhash
 
@@ -191,6 +196,63 @@ def _main_claim(claims: list[str], text: str) -> str:
     return claims[0] if claims else text[:200]
 
 
+async def _search_by_picture(request: Request, image_url: str | None) -> list[EvidenceCandidate]:
+    """Fact-checks that show the post's picture.
+
+    An address inside this network, or one with a password in it, stays here.
+    """
+    if not image_url or urlsplit(image_url).username is not None:
+        return []
+    if getattr(request.app.state, "require_public_dns", True) and not await asyncio.to_thread(
+        is_safe_public_url, image_url
+    ):
+        return []
+    transport = getattr(request.app.state, "factcheck_transport", None)
+    return await lookup_factchecks_by_picture(image_url, transport=transport)
+
+
+WIKIPEDIA_SECONDS = 10.0  # an extra: a slow one must not hold back the result
+ANSWER_BY_SECONDS = 50.0  # no extras after this: the popup gives up after 60 s
+
+
+async def _ask_wikipedia(
+    request: Request,
+    claim: str,
+    lang: SupportedLang,
+    translation: Translation,
+    reader_lang: SupportedLang,
+    seconds: float,
+) -> tuple[WikipediaNote | None, bool]:
+    """Wikipedia's sentence about the claim, if one settles it, and whether the search completed."""
+    state = request.app.state
+
+    async def pick(english: str, sentences: list[str]) -> tuple[int, str] | None:
+        gemini = getattr(state, "gemini_transport", None)
+        return await pick_sentence(
+            english, sentences, lang=reader_lang, translate_by=translate_by, transport=gemini
+        )
+
+    if not gemini_enabled():
+        return None, True
+    if seconds <= 0:
+        return None, False
+    # A little earlier than the limit for all of it, which would throw the found sentence away.
+    translate_by = asyncio.get_running_loop().time() + seconds - 0.5
+    try:
+        async with asyncio.timeout(seconds):
+            own_words = lang == "en" and not is_romanised_indic(claim)
+            english = claim if own_words else await translation()
+            transport = getattr(state, "wikipedia_transport", None)
+            found = await look_up(english, pick, transport=transport) if english else None
+    except Exception as exc:
+        logger.warning("Wikipedia not used: %s", type(exc).__name__)
+        return None, False
+    if found is None:
+        return None, True
+    note = WikipediaNote.model_validate(asdict(found) | {"lang": reader_lang})
+    return note, reader_lang == "en" or bool(note.translation)
+
+
 async def _gather_evidence(
     *,
     request: Request,
@@ -198,6 +260,7 @@ async def _gather_evidence(
     lang: SupportedLang,
     text: str,
     translation: Translation | None = None,
+    image_url: str | None = None,
 ) -> tuple[list[EvidenceItem], list[EvidenceCandidate], bool]:
     """Return the shown evidence, its candidates, and whether every search for ratings completed."""
     query = _main_claim(claims, text)
@@ -236,18 +299,27 @@ async def _gather_evidence(
         else asyncio.sleep(0, result=[])
     )
 
+    picture_task = _search_by_picture(request, image_url)
+
     ev_batches: list[Any] = list(
         await asyncio.gather(
-            local_task, fc_task, feed_task, news_task, rss_task, return_exceptions=True
+            local_task,
+            fc_task,
+            feed_task,
+            news_task,
+            rss_task,
+            picture_task,
+            return_exceptions=True,
         )
     )
     fc_complete = True
     if isinstance(ev_batches[1], tuple):
         ev_batches[1], fc_complete = ev_batches[1]
     # Only a fact-checker's rating moves the verdict, so only a lost rating makes it incomplete.
-    # Ratings come from our index, from Google's search and from Google's file.
-    complete = fc_complete and not any(isinstance(b, BaseException) for b in ev_batches[:3])
-    names = ("index", "fact-check", "fact-check file", "news", "RSS")
+    # Ratings come from our index, Google's search, Google's file and Google's search by picture.
+    ratings = (*ev_batches[:3], ev_batches[5])
+    complete = fc_complete and not any(isinstance(b, BaseException) for b in ratings)
+    names = ("index", "fact-check", "fact-check file", "news", "RSS", "picture")
     for name, batch in zip(names, ev_batches, strict=True):
         if isinstance(batch, BaseException):
             logger.warning("%s search failed: %s", name, type(batch).__name__)
@@ -625,7 +697,14 @@ async def verify_post(
     post_hash = hash_text(normalized_text or image_key, settings.hash_salt)
     # As JSON: joined with ":", another date and link could give the same key.
     cache_key = json.dumps(
-        [post_hash, image_key, reason_lang, parsed_meta.claimed_date, parsed_meta.source_url]
+        [
+            post_hash,
+            image_key,
+            reason_lang,
+            parsed_meta.claimed_date,
+            parsed_meta.source_url,
+            hash_text(image_url, settings.hash_salt) if image_url else None,
+        ]
     )
 
     verify_cache = getattr(request.app.state, "verify_cache", None)
@@ -687,8 +766,9 @@ async def verify_post(
             lang=detected_lang,
             text=normalized_text,
             translation=translation,
+            image_url=image_url,
         )
-        if normalized_text
+        if normalized_text or image_url
         else asyncio.sleep(0, result=([], [], True))
     )
     rev_task = _gather_reverse_matches(request, image_bytes, dhash)
@@ -743,8 +823,15 @@ async def verify_post(
             for item, cand in zip(evidence_items, mm_candidates, strict=True)
         ):
             mm_complete = False  # a rating counts, but Gemini did not say it is about this claim
-    proves = mm_output.proves if mm_output is not None else {}
+    # A picture without words claims nothing that a rating could prove or refute.
+    proves = mm_output.proves if mm_output is not None and not missing_text else {}
     unsure = mm_output is not None and mm_output.supported == "insufficient"
+    unjudged = any(
+        item.stance in ("supports", "contradicts")
+        and cand.doc_id not in proves
+        and not _rating_counts(item, cand, proves)
+        for item, cand in zip(evidence_items, mm_candidates, strict=True)
+    )
     evidence_items = [
         (
             item
@@ -764,12 +851,28 @@ async def verify_post(
         stale_result=stale_res,
         mm_output=mm_output,
         mm_failed=mm_failed,
+        unjudged_rating=unjudged and mm_output is not None and not missing_text,
         evidence_complete=evidence_complete,
         missing_text=missing_text,
         lang=reason_lang,
     )
 
     judged = any(ev.stance in ("supports", "contradicts") for ev in evidence_items)
+
+    wikipedia, wikipedia_complete = None, True
+    if combined.insufficient_evidence and normalized_text:
+        # Gemini chooses the sentence. If it could not check the post, it will not answer now.
+        backup = settings.models_config.get("llm", {}).get("backup_model")
+        gemini_down = mm_output is None or mm_output.answered_by == backup
+        spent = (time.perf_counter_ns() - start_ns) / 1e9
+        wikipedia, wikipedia_complete = await _ask_wikipedia(
+            request,
+            _main_claim(claims, normalized_text),
+            detected_lang,
+            translation,
+            reason_lang,
+            0.0 if gemini_down else min(WIKIPEDIA_SECONDS, ANSWER_BY_SECONDS - spent),
+        )
 
     # Generate explanations (SHAP + edit map + localized plain-language reasons)
     predict_fn = text_res.features.get("predict_credible_fn")
@@ -823,7 +926,7 @@ async def verify_post(
             else "Fact-check search unavailable; try again"
         ),
     )
-    if missing_text:
+    if missing_text and not evidence_items and retrieval_ok:
         retrieval_branch_score = BranchScore(
             score=combined.retrieval_score, status="skipped", summary="No text to search for"
         )
@@ -847,6 +950,7 @@ async def verify_post(
         evidence=evidence_items,
         explanations=explanation,
         image_text=image_text or None,
+        wikipedia=wikipedia,
         model_versions={
             "pipeline": str(settings.models_config.get("version", "0.1.0")),
             "text": text_branch.model_name,
@@ -861,7 +965,12 @@ async def verify_post(
     saved = _persist_verification(request, response, post_hash)
     # Never cache a result made without a check that was down: the outage would last 24 hours.
     # Nor one that was not saved: a repeat would get an id that has no record.
-    complete = evidence_complete and mm_complete and missing_text != "IMAGE_TEXT_NOT_READ"
+    complete = (
+        evidence_complete
+        and mm_complete
+        and wikipedia_complete
+        and missing_text != "IMAGE_TEXT_NOT_READ"
+    )
     if verify_cache is not None and complete and not crashed and saved:
         verify_cache.set(cache_key, response)
     explain_cache = getattr(request.app.state, "explain_cache", None)
